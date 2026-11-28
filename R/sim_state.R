@@ -172,9 +172,11 @@ sim_alloc_state <- function(nticks, npatches) {
 #' @param tick Tick index just written (1-based row into the state series).
 #' @param compartments Character vector of compartments in play; \code{N} is
 #'   checked against the sum of exactly these.
+#' @param tol Relative tolerance on N == sum(compartments): 0 (exact) in the
+#'   integer modes, positive in the expected-value mode (continuous values).
 #' @return Invisibly \code{TRUE}; errors on violation.
 #' @keywords internal
-sim_check_invariants <- function(state, tick, compartments) {
+sim_check_invariants <- function(state, tick, compartments, tol = 0) {
 
      # The row environment is looked up once; every check below addresses
      # channels by name within it.
@@ -209,7 +211,10 @@ sim_check_invariants <- function(state, tick, compartments) {
                expected <- expected + r[[compartments[k]]]
           }
           actual <- r$N
-          bad <- which(actual != expected)
+          # Exact in the integer modes. Expected-value mode (tol > 0) keeps
+          # continuous compartments, where moving x from S to E after the census
+          # changes S + E by an ulp, so equality is relative to `tol`.
+          bad <- if (tol > 0) which(abs(actual - expected) > tol * pmax(1, abs(expected))) else which(actual != expected)
           if (length(bad)) {
                stop(sprintf("Tick %d: N does not equal the sum of %s at patch(es) %s (N %s vs sum %s).",
                             tick, paste(compartments, collapse = "+"),

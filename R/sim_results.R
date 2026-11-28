@@ -16,7 +16,8 @@
 #' }
 #'
 #' Storage mode is per field: counts are \code{integer}, rates and hazards are
-#' \code{double}. No dimnames -- the Python return has none and no consumer
+#' \code{double}. In \code{rng = "expected"} mode the counts are continuous,
+#' and every count channel is \code{double}. No dimnames -- the Python return has none and no consumer
 #' reads any.
 #'
 #' @param state State environment from the run loop.

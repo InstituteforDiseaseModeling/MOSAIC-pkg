@@ -5,7 +5,7 @@
 \title{Create a draw controller for one simulation}
 \usage{
 sim_draws(
-  mode = c("rng", "replay"),
+  mode = c("rng", "replay", "expected"),
   seed = NULL,
   record = NULL,
   tol_rel = 1e-06,
@@ -13,8 +13,9 @@ sim_draws(
 )
 }
 \arguments{
-\item{mode}{Either \code{"rng"} (draw from R's generator) or \code{"replay"}
-(pop recorded draws from \code{record} and assert they match).}
+\item{mode}{\code{"rng"} (draw from R's generator), \code{"replay"} (pop
+recorded draws from \code{record} and assert they match) or
+\code{"expected"} (return each draw's mean: \code{n p} or \code{lambda}).}
 
 \item{seed}{Integer seed. Used in \code{"rng"} mode.}
 

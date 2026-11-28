@@ -109,3 +109,14 @@ test_that("the check is wired into the engine and on by default", {
   ), components = c("Susceptible", "Census"))
   expect_true(par$check_invariants)
 })
+
+test_that("with tol > 0 (expected mode), N may differ by rounding but a real leak and a negative value still fire", {
+  st <- mk_state(); r <- row1(st)
+  for (nm in COMP) r[[nm]] <- rep(10, 3); r$N <- rep(70 * (1 + 1e-14), 3)
+  expect_true(sim_check_invariants(st, 1L, COMP, tol = 1e-12))
+  expect_error(sim_check_invariants(st, 1L, COMP), "N does not equal the sum")       # exact in the integer modes
+  r$N <- rep(70 * (1 + 1e-9), 3)
+  expect_error(sim_check_invariants(st, 1L, COMP, tol = 1e-12), "N does not equal the sum")
+  r$N <- rep(70, 3); r$E[2] <- -1e-13; r$S[2] <- 10 + 1e-13                         # N still balances
+  expect_error(sim_check_invariants(st, 1L, COMP, tol = 1e-12), "E is negative")    # negativity stays strict
+})

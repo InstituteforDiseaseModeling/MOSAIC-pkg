@@ -13,7 +13,8 @@ harness. Any site listed here is a DELIBERATE divergence: a variate the R
 engine draws in \code{"rng"} mode that Python never drew.
 }
 \details{
-Such a site must be drawn ONLY in \code{"rng"} mode. Drawing it under
+Such a site must never be drawn in \code{"replay"} mode (it is drawn in
+\code{"rng"}, and in \code{"expected"} takes its mean). Drawing it under
 \code{"replay"} would consume a variate the fixture has no record of and
 desynchronise every subsequent draw, destroying parity for the 22 oracle sites.
 

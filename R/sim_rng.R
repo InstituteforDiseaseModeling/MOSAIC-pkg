@@ -68,7 +68,8 @@ NULL
 #' harness. Any site listed here is a DELIBERATE divergence: a variate the R
 #' engine draws in \code{"rng"} mode that Python never drew.
 #'
-#' Such a site must be drawn ONLY in \code{"rng"} mode. Drawing it under
+#' Such a site must never be drawn in \code{"replay"} mode (it is drawn in
+#' \code{"rng"}, and in \code{"expected"} takes its mean). Drawing it under
 #' \code{"replay"} would consume a variate the fixture has no record of and
 #' desynchronise every subsequent draw, destroying parity for the 22 oracle sites.
 #'
@@ -138,8 +139,9 @@ NULL
 
 #' Create a draw controller for one simulation
 #'
-#' @param mode Either \code{"rng"} (draw from R's generator) or \code{"replay"}
-#'   (pop recorded draws from \code{record} and assert they match).
+#' @param mode \code{"rng"} (draw from R's generator), \code{"replay"} (pop
+#'   recorded draws from \code{record} and assert they match) or
+#'   \code{"expected"} (return each draw's mean: \code{n p} or \code{lambda}).
 #' @param seed Integer seed. Used in \code{"rng"} mode.
 #' @param record Replay record from \code{sim_read_fixture()}. Required when
 #'   \code{mode = "replay"}.
@@ -149,7 +151,7 @@ NULL
 #'   exactly zero in low-transmission patches.
 #' @return A draw controller (an environment).
 #' @keywords internal
-sim_draws <- function(mode = c("rng", "replay"),
+sim_draws <- function(mode = c("rng", "replay", "expected"),
                       seed = NULL,
                       record = NULL,
                       tol_rel = 1e-6,
@@ -184,6 +186,11 @@ sim_draws <- function(mode = c("rng", "replay"),
      # `rbinom()`, i.e. 20% of engine runtime, most of it the per-call closure
      # allocation and the extra frame rather than the bookkeeping itself.
      ctl$fast      <- identical(mode, "rng")
+     # Expected-value mode (v1.8.0): every draw returns its mean (binomial n p,
+     # Poisson lambda) and the engine's integer roundings are skipped, so the
+     # run is the deterministic mean-field version of the same equations. It
+     # consumes no randomness. Tested separately from the two modes above.
+     ctl$expected  <- identical(mode, "expected")
 
      if (mode == "replay") {
           if (is.null(record)) {
@@ -199,7 +206,8 @@ sim_draws <- function(mode = c("rng", "replay"),
 #' Stamp the current tick and phase onto a draw controller
 #'
 #' Called by the engine loop before each phase so that a replay mismatch can
-#' report where it happened. A no-op in \code{"rng"} mode -- see the body.
+#' report where it happened. A no-op in \code{"rng"} and \code{"expected"}
+#' mode -- see the body.
 #' @keywords internal
 .sim_at <- function(ctl, tick, phase) {
      # Only replay reads these: they exist so a draw mismatch can name the tick
@@ -207,8 +215,9 @@ sim_draws <- function(mode = c("rng", "replay"),
      # ticks is 8% of engine runtime, paid in production to populate fields
      # nothing in production reads. Skipped on the fast path, which leaves
      # `ctl$tick`/`ctl$phase` at NA in `"rng"` mode -- do not instrument
-     # against them without forcing `mode = "replay"`.
-     if (ctl$fast) return(invisible(NULL))
+     # against them without forcing `mode = "replay"`. Expected mode has no
+     # draws to mismatch, so it skips the stamp too.
+     if (ctl$fast || ctl$expected) return(invisible(NULL))
      ctl$tick  <- tick
      ctl$phase <- phase
      invisible(NULL)
@@ -220,7 +229,8 @@ sim_draws <- function(mode = c("rng", "replay"),
 #' @param site Draw-site label; must be one of \code{.SIM_DRAW_SITES}.
 #' @param n Integer vector of trial counts, length \code{npatches}.
 #' @param p Numeric vector (or scalar) of success probabilities.
-#' @return Integer vector of length \code{npatches}.
+#' @return Integer vector of length \code{npatches}; in \code{"expected"} mode
+#'   the double \code{n * p}.
 #' @keywords internal
 .sim_binom <- function(ctl, site, n, p) {
      if (ctl$fast) {
@@ -236,6 +246,12 @@ sim_draws <- function(mode = c("rng", "replay"),
           if (is.null(cnt)) .sim_unknown_site(site)
           ctl$coverage[[site]] <- cnt + 1L
           return(as.integer(rbinom(length(n), n, p)))
+     }
+     if (ctl$expected) {
+          cnt <- ctl$coverage[[site]]
+          if (is.null(cnt)) .sim_unknown_site(site)
+          ctl$coverage[[site]] <- cnt + 1L
+          return(n * p)                 # the binomial mean; double, not integer
      }
      npatch <- length(n)
      if (length(p) == 1L) p <- rep(p, npatch)
@@ -265,6 +281,12 @@ sim_draws <- function(mode = c("rng", "replay"),
           if (is.null(cnt)) .sim_unknown_site(site)
           ctl$coverage[[site]] <- cnt + 1L
           return(rpois(npatches, lambda))
+     }
+     if (ctl$expected) {
+          cnt <- ctl$coverage[[site]]
+          if (is.null(cnt)) .sim_unknown_site(site)
+          ctl$coverage[[site]] <- cnt + 1L
+          return(if (length(lambda) == 1L) rep(lambda, npatches) else lambda)   # the Poisson mean
      }
      if (length(lambda) == 1L) lambda <- rep(lambda, npatches)
      .sim_consume(ctl, site, "poisson", NULL, lambda,

@@ -11,7 +11,7 @@ sim_seed_state(state, par, ctl)
 
 \item{par}{Parameters from \code{sim_params()}.}
 
-\item{ctl}{Draw controller from \code{sim_draws()} (required); \code{"replay"} keeps the oracle's deterministic \code{round()} split of \code{I_j_initial}, any other mode draws it.}
+\item{ctl}{Draw controller from \code{sim_draws()} (required); \code{"replay"} keeps the oracle's deterministic \code{round()} split of \code{I_j_initial}, \code{"rng"} draws it and \code{"expected"} takes its mean.}
 }
 \value{
 The state environment with row 1 seeded.

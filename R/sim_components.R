@@ -59,9 +59,8 @@ sim_phase_susceptible <- function(state, par, ctl, tick) {
      # Births feed an int32 compartment in the engine
      # (`.astype(S_next.dtype)`), so coerce here -- .sim_pois returns a double
      # because the environmental sites overflow int32.
-     births <- as.integer(.sim_pois(ctl, "susceptible/births",
-                                      rh$N * par$b_jt[here, ],
-                                      state$.npatches))
+     births <- .sim_pois(ctl, "susceptible/births", rh$N * par$b_jt[here, ], state$.npatches)
+     if (!ctl$expected) births <- as.integer(births)    # expected mode: continuous
      s_next <- s_next + births
      rh$births <- births
 
@@ -308,7 +307,7 @@ sim_phase_infectious <- function(state, par, ctl, tick) {
           drawn <- .sim_binom(ctl, "infectious/reported_cases",
                               state$rows[[probe]]$new_symptomatic, par$rho)
           rh$reported_cases <- rh$reported_cases +
-               as.integer(round(drawn / chi_eff))
+               (if (ctl$expected) drawn / chi_eff else as.integer(round(drawn / chi_eff)))
      }
 
      state
@@ -353,7 +352,7 @@ sim_phase_vaccinated <- function(state, par, ctl, tick) {
      # S -> V1 -> V2 within a single tick (vaccinated.py:178-180).
      nu2 <- par$nu_2_jt[here, ]
      if (any(nu2 != 0)) {
-          doses2 <- as.integer(round(nu2))
+          doses2 <- if (ctl$expected) nu2 else as.integer(round(nu2))
           # The schedule is clamped to the donor pool. The engine logs this at
           # DEBUG and carries on; the clamp itself is the observable behaviour.
           doses2 <- pmin(doses2, v1_next)
@@ -361,7 +360,7 @@ sim_phase_vaccinated <- function(state, par, ctl, tick) {
 
           # Only the phi_2-effective fraction transits; ineffective doses leave
           # the recipient in V1.
-          immunized2 <- as.integer(round(par$phi_2 * doses2))
+          immunized2 <- if (ctl$expected) par$phi_2 * doses2 else as.integer(round(par$phi_2 * doses2))
           v1_next <- v1_next - immunized2
           v2_next <- v2_next + immunized2
      }
@@ -369,7 +368,7 @@ sim_phase_vaccinated <- function(state, par, ctl, tick) {
      # -- first doses ----------------------------------------------------------
      nu1 <- par$nu_1_jt[here, ]
      if (any(nu1 != 0)) {
-          doses1 <- as.integer(round(nu1))
+          doses1 <- if (ctl$expected) nu1 else as.integer(round(nu1))
 
           # Donor populations are read at tick + 1, as a snapshot: the pro-rata
           # fractions below all divide the SAME snapshot, so decrementing one
@@ -380,24 +379,42 @@ sim_phase_vaccinated <- function(state, par, ctl, tick) {
           if (state$.npatches == 1L) pop <- matrix(pop, nrow = 1L)
           available <- rowSums(pop)
 
-          doses1 <- pmin(doses1, as.integer(available))
+          doses1 <- pmin(doses1, if (ctl$expected) available else as.integer(available))
           rh$dose_one_doses <- doses1
 
-          # Floor the denominator at 1 to avoid 0/0 where a patch has no donors
-          # left; the numerator is 0 there anyway, so the share is 0.
-          denom <- pmax(available, 1)
+          if (ctl$expected) {
+               # Continuous donors: each source gives the same share q of itself,
+               # q = doses1 / available <= 1 (0 where no donors are left). Written
+               # as pop * q, not doses1 * pop / available: when the campaign
+               # exhausts the donors (doses1 == available) the latter can round
+               # one ulp above pop, and at phi_1 = 1 that leaves the donor
+               # compartment negative. And no floor at 1 on the denominator, which
+               # in continuous mode would withhold doses where 0 < available < 1.
+               q <- ifelse(available > 0, doses1 / available, 0)
+               total_immunized <- numeric(state$.npatches)
+               for (k in seq_along(sources)) {
+                    nm <- sources[[k]]
+                    effective <- par$phi_1 * (pop[, k] * q)
+                    rn[[nm]] <- rn[[nm]] - effective
+                    total_immunized <- total_immunized + effective
+               }
+          } else {
+               # Floor the denominator at 1 to avoid 0/0 where a patch has no
+               # donors left; the numerator is 0 there anyway, so the share is 0.
+               denom <- pmax(available, 1)
 
-          total_immunized <- rep(0L, state$.npatches)
-          for (k in seq_along(sources)) {
-               nm <- sources[[k]]
-               fraction <- pop[, k] / denom
-               # Two independent roundings, in this order, per compartment --
-               # the split is not renormalised afterwards, so the per-source
-               # doses need not sum to `doses1`. Reproduced, not corrected.
-               comp_doses <- as.integer(round(doses1 * fraction))
-               effective  <- as.integer(round(par$phi_1 * comp_doses))
-               rn[[nm]] <- rn[[nm]] - effective
-               total_immunized <- total_immunized + effective
+               total_immunized <- rep(0L, state$.npatches)
+               for (k in seq_along(sources)) {
+                    nm <- sources[[k]]
+                    fraction <- pop[, k] / denom
+                    # Two independent roundings, in this order, per compartment --
+                    # the split is not renormalised afterwards, so the per-source
+                    # doses need not sum to `doses1`. Reproduced, not corrected.
+                    comp_doses <- as.integer(round(doses1 * fraction))
+                    effective  <- as.integer(round(par$phi_1 * comp_doses))
+                    rn[[nm]] <- rn[[nm]] - effective
+                    total_immunized <- total_immunized + effective
+               }
           }
           v1_next <- v1_next + total_immunized
      }
@@ -442,7 +459,7 @@ sim_phase_human_to_human <- function(state, par, ctl, tick) {
 
      # Drawn on S[tick + 1], after mortality and the waning inflows.
      s_next <- rn$S
-     local <- as.integer(round(local_frac * s_next))
+     local <- if (ctl$expected) local_frac * s_next else as.integer(round(local_frac * s_next))
      new_infections <- .sim_binom(ctl, "humantohuman/infection",
                                   local, -expm1(-rate))
 
@@ -513,7 +530,7 @@ sim_phase_env_to_human <- function(state, par, ctl, tick) {
 
      local_frac <- par$local_frac      # float32-precision `1 - tau_i`
      s_next <- rn$S
-     local_s <- as.integer(round(local_frac * s_next))
+     local_s <- if (ctl$expected) local_frac * s_next else as.integer(round(local_frac * s_next))
      new_infections <- .sim_binom(ctl, "envtohuman/infection",
                                   local_s, -expm1(-psi))
 
