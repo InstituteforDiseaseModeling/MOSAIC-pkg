@@ -24,6 +24,8 @@
 #'     (\code{delta_reporting_deaths} is not used) (v0.96.0).
 #' }
 #' The internal \code{.SIM_RNG_ONLY_CORRECTIONS} registry lists these.
+#' \code{rng = "expected"} follows the \code{"rng"} equations, corrections
+#' included.
 #'
 #' @param config Config list, or a path to a \code{.json} / \code{.json.gz}
 #'   file. See \code{sim_params()} for the normalisation and validation
@@ -38,8 +40,21 @@
 #'   Defaults to the full dynamics pipeline. Used by the parity harness to
 #'   compare a component at a time against the oracle; production callers
 #'   should not set it.
-#' @param rng Either \code{"rng"} (draw normally) or \code{"replay"} (consume
-#'   \code{record} and assert every draw matches). Replay is a test mode.
+#' @param rng \code{"rng"} (draw normally; every production run),
+#'   \code{"replay"} (consume \code{record} and assert every draw matches; a
+#'   test mode), or \code{"expected"} (deterministic expected-value run: every
+#'   binomial and Poisson transition takes its mean and the integer roundings
+#'   are skipped, so compartments and counts are continuous; the equations are
+#'   those of \code{"rng"}, and no random numbers are drawn, so \code{seed} has
+#'   no effect, and the returned \code{seed} is \code{NA}). The expected-value
+#'   run is the mean-field version of the model, not the mean of stochastic
+#'   runs. They agree where counts stay large and diverge, always UPWARD, where
+#'   counts get small: the mean-field run has no extinction, so a patch whose
+#'   infectious count falls to a fraction of a person keeps it, and keeps
+#'   shedding, through the trough, then regrows when transmission rises, where
+#'   stochastic runs go extinct (on \code{config_default}, reported cases are 69
+#'   times the stochastic mean in total and 1,156 times in South Sudan). Initial
+#'   conditions must still be integers.
 #' @param record Replay fixture from \code{sim_read_fixture()}.
 #' @param ... Reserved. Supplying an argument removed with the Python engine
 #'   (\code{py_module}, \code{visualize}, \code{pdf}, \code{outdir}) raises an
@@ -68,7 +83,7 @@ run_simulation <- function(config,
                            seed       = NULL,
                            quiet      = FALSE,
                            components = SIM_PIPELINE,
-                           rng        = c("rng", "replay"),
+                           rng        = c("rng", "replay", "expected"),
                            record     = NULL,
                            ...) {
 
@@ -135,16 +150,28 @@ run_simulation <- function(config,
                state <- phase(state, par, ctl, tick)
           }
           if (isTRUE(par$check_invariants)) {
-               sim_check_invariants(state, tick + 1L, par$compartments)
+               sim_check_invariants(state, tick + 1L, par$compartments,
+                                    tol = if (rng == "expected") 1e-12 else 0)
           }
      }
 
      if (rng == "replay") sim_assert_replay_complete(ctl)
 
+     results <- sim_results(state, par)
+     # Expected mode: every count channel is double, whatever the config. A
+     # channel nothing writes to (the dose channels in a config without doses)
+     # would otherwise keep the integer zeros it was allocated with, so its
+     # storage mode would depend on the config.
+     if (rng == "expected") {
+          for (nm in intersect(SIM_CHANNELS_INTEGER, names(results))) {
+               storage.mode(results[[nm]]) <- "double"
+          }
+     }
+
      out <- list(
           params  = par$config,
-          results = sim_results(state, par),
-          seed    = seed
+          results = results,
+          seed    = if (rng == "expected") NA_integer_ else seed   # expected mode draws nothing
      )
      attr(out, "sim_provenance") <- list(
           r_version   = R.version.string,
@@ -152,7 +179,8 @@ run_simulation <- function(config,
           mosaic_version = tryCatch(
                as.character(utils::packageVersion("MOSAIC")),
                error = function(e) NA_character_),
-          components  = components
+          components  = components,
+          rng         = rng
      )
      attr(out, "sim_coverage") <- sim_draw_coverage(ctl)
      out

@@ -241,9 +241,11 @@ sim_precompute <- function(par) {
           par$pi_ij <- sim_pi_ij(par$N_j_gravity, d, par$mobility_omega,
                                  par$mobility_gamma)
           par$beta_jt_human <- sim_beta_jt_human(par)
+          if (!is.null(par$beta_jt_multiplier)) par$beta_jt_human <- par$beta_jt_human * par$beta_jt_multiplier
      }
      if ("EnvToHuman" %in% par$components) {
           par$beta_jt_env <- sim_beta_jt_env(par)
+          if (!is.null(par$beta_jt_multiplier)) par$beta_jt_env <- par$beta_jt_env * par$beta_jt_multiplier
      }
      if ("Environmental" %in% par$components) {
           par$delta_jt <- sim_delta_jt(par)

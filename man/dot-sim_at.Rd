@@ -8,6 +8,7 @@
 }
 \description{
 Called by the engine loop before each phase so that a replay mismatch can
-report where it happened. A no-op in \code{"rng"} mode -- see the body.
+report where it happened. A no-op in \code{"rng"} and \code{"expected"}
+mode -- see the body.
 }
 \keyword{internal}

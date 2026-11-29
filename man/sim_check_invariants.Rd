@@ -4,7 +4,7 @@
 \alias{sim_check_invariants}
 \title{Assert per-tick invariants on engine state}
 \usage{
-sim_check_invariants(state, tick, compartments)
+sim_check_invariants(state, tick, compartments, tol = 0)
 }
 \arguments{
 \item{state}{State environment from \code{sim_alloc_state()}.}
@@ -13,6 +13,9 @@ sim_check_invariants(state, tick, compartments)
 
 \item{compartments}{Character vector of compartments in play; \code{N} is
 checked against the sum of exactly these.}
+
+\item{tol}{Relative tolerance on N == sum(compartments): 0 (exact) in the
+integer modes, positive in the expected-value mode (continuous values).}
 }
 \value{
 Invisibly \code{TRUE}; errors on violation.

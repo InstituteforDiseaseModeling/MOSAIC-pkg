@@ -19,13 +19,14 @@
 #'   file.
 #' @param components Pipeline subset that will be run; determines which
 #'   compartments \code{Census} sums and which parameters are required.
-#' @param mode \code{"rng"} (production) or \code{"replay"} (the laser-cholera
-#'   parity harness); decides which mortality inputs are read.
+#' @param mode \code{"rng"} (production), \code{"replay"} (the laser-cholera
+#'   parity harness) or \code{"expected"} (deterministic expected-value run, read
+#'   as \code{"rng"}); decides which mortality inputs are read.
 #' @return A list of validated engine parameters, including the config as
 #'   supplied (a file path is parsed, a list is kept unchanged) under
 #'   \code{$config}.
 #' @keywords internal
-sim_params <- function(config, components = SIM_PIPELINE, mode = c("rng", "replay")) {
+sim_params <- function(config, components = SIM_PIPELINE, mode = c("rng", "replay", "expected")) {
 
      mode <- match.arg(mode)
      config <- .sim_load_config(config)
@@ -63,6 +64,18 @@ sim_params <- function(config, components = SIM_PIPELINE, mode = c("rng", "repla
           if (any(par$psi_jt < 0 | par$psi_jt > 1)) {
                stop("`psi_jt` must lie in [0, 1]; the beta-CDF decay map and the ",
                     "psi-normalisation both assume it.", call. = FALSE)
+          }
+     }
+     # Optional per-patch, per-day multiplier on BOTH transmission rates
+     # (v1.8.0): beta_jt_human and beta_jt_env are multiplied by it after they
+     # are built (sim_precompute). Absent = 1 everywhere, i.e. no change. Used to
+     # impose a spatial risk map on a model whose patches share parameters (the
+     # E11 ABC k model in MOSAIC-OCV). Same shapes as psi_jt.
+     if (!is.null(config$beta_jt_multiplier)) {
+          par$beta_jt_multiplier <- .sim_time_matrix(config$beta_jt_multiplier, "beta_jt_multiplier",
+                                                     par$nticks, par$npatches)
+          if (any(!is.finite(par$beta_jt_multiplier)) || any(par$beta_jt_multiplier < 0)) {
+               stop("`beta_jt_multiplier` must be finite and non-negative.", call. = FALSE)
           }
      }
 
@@ -670,7 +683,7 @@ sim_params <- function(config, components = SIM_PIPELINE, mode = c("rng", "repla
 #'
 #' @param state State environment from \code{sim_alloc_state()}.
 #' @param par Parameters from \code{sim_params()}.
-#' @param ctl Draw controller from \code{sim_draws()} (required); \code{"replay"} keeps the oracle's deterministic \code{round()} split of \code{I_j_initial}, any other mode draws it.
+#' @param ctl Draw controller from \code{sim_draws()} (required); \code{"replay"} keeps the oracle's deterministic \code{round()} split of \code{I_j_initial}, \code{"rng"} draws it and \code{"expected"} takes its mean.
 #' @return The state environment with row 1 seeded.
 #' @keywords internal
 sim_seed_state <- function(state, par, ctl) {

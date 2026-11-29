@@ -16,7 +16,8 @@
 \item{p}{Numeric vector (or scalar) of success probabilities.}
 }
 \value{
-Integer vector of length \code{npatches}.
+Integer vector of length \code{npatches}; in \code{"expected"} mode
+the double \code{n * p}.
 }
 \description{
 Draw binomial counts
