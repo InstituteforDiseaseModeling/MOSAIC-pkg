@@ -55,5 +55,6 @@ Named list of `[npatches, nticks]` matrices.
   `nticks`-shaped and are only transposed.
 
 Storage mode is per field: counts are `integer`, rates and hazards are
-`double`. No dimnames – the Python return has none and no consumer reads
-any.
+`double`. In `rng = "expected"` mode the counts are continuous, and
+every count channel is `double`. No dimnames – the Python return has
+none and no consumer reads any.

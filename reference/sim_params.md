@@ -12,7 +12,11 @@ This is that somewhere.
 ## Usage
 
 ``` r
-sim_params(config, components = SIM_PIPELINE, mode = c("rng", "replay"))
+sim_params(
+  config,
+  components = SIM_PIPELINE,
+  mode = c("rng", "replay", "expected")
+)
 ```
 
 ## Arguments
@@ -28,7 +32,8 @@ sim_params(config, components = SIM_PIPELINE, mode = c("rng", "replay"))
 
 - mode:
 
-  `"rng"` (production) or `"replay"` (the laser-cholera parity harness);
+  `"rng"` (production), `"replay"` (the laser-cholera parity harness) or
+  `"expected"` (deterministic expected-value run, read as `"rng"`);
   decides which mortality inputs are read.
 
 ## Value

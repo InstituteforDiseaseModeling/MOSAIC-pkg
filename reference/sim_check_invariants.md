@@ -8,7 +8,7 @@ the oracle is gone.
 ## Usage
 
 ``` r
-sim_check_invariants(state, tick, compartments)
+sim_check_invariants(state, tick, compartments, tol = 0)
 ```
 
 ## Arguments
@@ -26,6 +26,11 @@ sim_check_invariants(state, tick, compartments)
 
   Character vector of compartments in play; `N` is checked against the
   sum of exactly these.
+
+- tol:
+
+  Relative tolerance on N == sum(compartments): 0 (exact) in the integer
+  modes, positive in the expected-value mode (continuous values).
 
 ## Value
 

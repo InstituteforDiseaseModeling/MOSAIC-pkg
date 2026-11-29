@@ -13,7 +13,8 @@ variate the R engine draws in `"rng"` mode that Python never drew.
 
 ## Details
 
-Such a site must be drawn ONLY in `"rng"` mode. Drawing it under
+Such a site must never be drawn in `"replay"` mode (it is drawn in
+`"rng"`, and in `"expected"` takes its mean). Drawing it under
 `"replay"` would consume a variate the fixture has no record of and
 desynchronise every subsequent draw, destroying parity for the 22 oracle
 sites.

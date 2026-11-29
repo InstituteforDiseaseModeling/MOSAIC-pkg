@@ -13,7 +13,7 @@ engine draws in &quot;rng&quot; mode that Python never drew."><meta property="og
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,7 +59,8 @@ engine draws in <code>"rng"</code> mode that Python never drew.</p>
 
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Such a site must be drawn ONLY in <code>"rng"</code> mode. Drawing it under
+    <p>Such a site must never be drawn in <code>"replay"</code> mode (it is drawn in
+<code>"rng"</code>, and in <code>"expected"</code> takes its mean). Drawing it under
 <code>"replay"</code> would consume a variate the fixture has no record of and
 desynchronise every subsequent draw, destroying parity for the 22 oracle sites.</p>
 <p><code>infectious/sigma_split</code> (v0.89.0): the spec specifies a stochastic

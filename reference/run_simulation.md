@@ -14,7 +14,7 @@ run_simulation(
   seed = NULL,
   quiet = FALSE,
   components = SIM_PIPELINE,
-  rng = c("rng", "replay"),
+  rng = c("rng", "replay", "expected"),
   record = NULL,
   ...
 )
@@ -49,8 +49,21 @@ run_simulation(
 
 - rng:
 
-  Either `"rng"` (draw normally) or `"replay"` (consume `record` and
-  assert every draw matches). Replay is a test mode.
+  `"rng"` (draw normally; every production run), `"replay"` (consume
+  `record` and assert every draw matches; a test mode), or `"expected"`
+  (deterministic expected-value run: every binomial and Poisson
+  transition takes its mean and the integer roundings are skipped, so
+  compartments and counts are continuous; the equations are those of
+  `"rng"`, and no random numbers are drawn, so `seed` has no effect, and
+  the returned `seed` is `NA`). The expected-value run is the mean-field
+  version of the model, not the mean of stochastic runs. They agree
+  where counts stay large and diverge, always UPWARD, where counts get
+  small: the mean-field run has no extinction, so a patch whose
+  infectious count falls to a fraction of a person keeps it, and keeps
+  shedding, through the trough, then regrows when transmission rises,
+  where stochastic runs go extinct (on `config_default`, reported cases
+  are 69 times the stochastic mean in total and 1,156 times in South
+  Sudan). Initial conditions must still be integers.
 
 - record:
 
@@ -90,6 +103,7 @@ against `laser-cholera` and is not expected to match it:
   (`delta_reporting_deaths` is not used) (v0.96.0).
 
 The internal `.SIM_RNG_ONLY_CORRECTIONS` registry lists these.
+`rng = "expected"` follows the `"rng"` equations, corrections included.
 
 ## Examples
 

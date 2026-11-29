@@ -29,4 +29,5 @@ Draw binomial counts
 
 ## Value
 
-Integer vector of length `npatches`.
+Integer vector of length `npatches`; in `"expected"` mode the double
+`n * p`.

@@ -28,7 +28,7 @@ sim_seed_state(state, par, ctl)
   [`sim_draws()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sim_draws.md)
   (required); `"replay"` keeps the oracle's deterministic
   [`round()`](https://rdrr.io/r/base/Round.html) split of `I_j_initial`,
-  any other mode draws it.
+  `"rng"` draws it and `"expected"` takes its mean.
 
 ## Value
 

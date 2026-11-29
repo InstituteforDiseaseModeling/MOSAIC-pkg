@@ -13,7 +13,7 @@ interchangeable and are reproduced exactly from model.py:82-165:"><meta property
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -100,7 +100,8 @@ interchangeable and are reproduced exactly from <code>model.py:82-165</code>:</p
 <li><p>doses and the precomputed beta/delta matrices are already
 <code>nticks</code>-shaped and are only transposed.</p></li>
 </ul><p>Storage mode is per field: counts are <code>integer</code>, rates and hazards are
-<code>double</code>. No dimnames – the Python return has none and no consumer
+<code>double</code>. In <code>rng = "expected"</code> mode the counts are continuous,
+and every count channel is <code>double</code>. No dimnames – the Python return has none and no consumer
 reads any.</p>
     </div>
 

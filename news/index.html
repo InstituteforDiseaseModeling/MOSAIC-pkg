@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,6 +38,56 @@
       <small>Source: <a href="https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.8.0" id="mosaic-180">MOSAIC 1.8.0<a class="anchor" aria-label="anchor" href="#mosaic-180"></a></h2>
+<ul><li>
+<strong>Deterministic expected-value engine mode: <code>run_simulation(config, rng = "expected")</code>.</strong> Every binomial transition takes its mean (n p) and every Poisson draw its rate, and the engine’s integer roundings (births, the local-susceptible share in both forces of infection, reported cases, vaccine doses and their pro-rata split) are skipped, so compartments and counts are continuous. The equations are those of the production <code>"rng"</code> mode; no random number is drawn, so <code>seed</code> has no effect and the caller’s RNG is untouched. Use: fast deterministic runs of exactly the MOSAIC model for emulators and bridging (the E11 ABC k model in MOSAIC-OCV).</li>
+<li>
+<strong>It is the mean-field model, not the mean of stochastic runs, and where counts get small it is biased UPWARD.</strong>
+<ul><li>The cause is that the mean-field run has no extinction. A patch whose infectious count falls to a fraction of a person keeps it, and keeps shedding into the reservoir, through the trough, then regrows when transmission rises; stochastic runs go extinct there. It is not the concavity of I^alpha_1: replacing I^alpha_1 by its expectation under Poisson counts leaves South Sudan unchanged (incidence 2,547x against 2,660x), while removing E and I below one person brings it to 1.06x (the 40 countries to 1.01x, but the 5,000-20,000-person test config to 0.13x, so no such cutoff is applied).</li>
+<li>Agreement where counts stay large: national Kenya v2026-10-08.01 medoid, 37,206 reported cases against a stochastic mean of 37,011 over 200 seeds (ratio 1.01, weekly correlation 1.00, same peak week); the Kenya 8-province model (MOSAIC-Kenya stage2-v3 medoid), 145,206 against 139,706 (1.04, 0.99, same peak week, province shares within 1.5 points); the 3-patch test config scaled up 1,000-fold agrees to 0.01%.</li>
+<li>Divergence where they do not: <code>config_default</code> (40 countries), reported cases 125,283 against a 30-seed stochastic mean of 1,806 (69x). South Sudan is 1,156x: its infectious count falls to 0.21 people, then grows into an epidemic. 16 of 40 locations are above 3x and none is below 1.18x. The unscaled test config is 11% above.</li>
+<li>Check the mean-field run against stochastic runs before using it in a low-count setting (small units, sporadic transmission).</li>
+</ul></li>
+<li>
+<strong>First doses in expected mode.</strong> Each donor compartment gives the same share q = doses / available of itself, so the effective doses total exactly phi_1 x doses, with no floor of 1 on the denominator. That floor withheld doses where fewer than one donor remained, and doses x pop / available could land one ulp above a donor that the campaign used up, leaving it negative at phi_1 = 1.</li>
+<li>
+<strong>New optional config field <code>beta_jt_multiplier</code></strong> (locations x days, the same shapes as <code>psi_jt</code>). It multiplies both transmission rates, <code>beta_jt_human</code> and <code>beta_jt_env</code>, after they are built, in every mode. Absent means no change.
+<ul><li>Purpose: impose a spatial risk map on a model whose locations share parameters (the E11 ABC k model).</li>
+<li>It must be finite and non-negative. A multiplier of 1 is bit-identical to none, and 2 equals doubling <code>beta_j0_hum</code> and <code>beta_j0_env</code>.</li>
+</ul></li>
+<li>
+<strong>Unchanged.</strong> <code>"rng"</code> and <code>"replay"</code> are untouched.
+<ul><li>
+<code>"rng"</code> output is bit-identical to 1.7.0: national Kenya, the 8-province model, <code>config_simulation_epidemic</code> and <code>config_default</code>, same seeds.</li>
+<li>Interleaved paired timing shows no slowdown.</li>
+</ul></li>
+<li>
+<strong>Smaller changes.</strong>
+<ul><li>
+<code><a href="../reference/sim_check_invariants.html">sim_check_invariants()</a></code> gains <code>tol</code>: 0 (exact) in the integer modes; 1e-12 relative in expected mode, where moving people between compartments after the census changes N by an ulp (largest measured gap 4.4e-16). Negativity stays strict.</li>
+<li>The result’s provenance records <code>rng</code>, and expected mode returns <code>seed = NA</code>.</li>
+<li>In expected mode every count channel is double, including a dose channel the config never writes to (it used to keep its integer zeros, so the storage mode depended on the config).</li>
+</ul></li>
+<li>
+<strong>Tests.</strong>
+<ul><li>
+<code>test-sim_expected_mode.R</code>:
+<ul><li>determinism and RNG isolation;</li>
+<li>continuous non-negative compartments and the population balance;</li>
+<li>agreement with the stochastic mean at large counts (incidence, reported cases, reported deaths);</li>
+<li>vaccination without rounding, a campaign that uses up every donor at phi_1 = 1, and doses to fewer than one donor;</li>
+<li>one-tick closed-form values for births, both forces of infection and second doses;</li>
+<li>every non-replay draw site exercised;</li>
+<li>
+<code>"rng"</code> pinned to golden sums from 1.7.0;</li>
+<li>every count channel double in expected mode, with or without doses.</li>
+</ul></li>
+<li>
+<code>test-sim_check_invariants.R</code>: the <code>tol</code> branch.</li>
+<li>Reviewed by an independent maintainer pass. It confirmed <code>"rng"</code> and <code>"replay"</code> unchanged, and that restoring a single rounding now fails a test.</li>
+</ul></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.7.0" id="mosaic-170">MOSAIC 1.7.0<a class="anchor" aria-label="anchor" href="#mosaic-170"></a></h2>
 <ul><li><p><strong>Location names no longer have to be three-letter codes.</strong> <code>config$location_name</code> can hold any unique names that start with a letter and contain only letters (any script), digits, <code>_</code>, <code>.</code> or <code>-</code>, for example <code>"MOZ_Cabo_Delgado"</code>, <code>"MOZ_Zambézia"</code>, <code>"Lusaka-1"</code> or <code>"KAA"</code>. ISO-coded runs behave exactly as before.</p></li>

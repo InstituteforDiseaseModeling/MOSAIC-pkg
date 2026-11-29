@@ -6,7 +6,7 @@ Create a draw controller for one simulation
 
 ``` r
 sim_draws(
-  mode = c("rng", "replay"),
+  mode = c("rng", "replay", "expected"),
   seed = NULL,
   record = NULL,
   tol_rel = 1e-06,
@@ -18,8 +18,9 @@ sim_draws(
 
 - mode:
 
-  Either `"rng"` (draw from R's generator) or `"replay"` (pop recorded
-  draws from `record` and assert they match).
+  `"rng"` (draw from R's generator), `"replay"` (pop recorded draws from
+  `record` and assert they match) or `"expected"` (return each draw's
+  mean: `n p` or `lambda`).
 
 - seed:
 

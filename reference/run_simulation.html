@@ -15,7 +15,7 @@ Python laser-cholera package; it is now pure R."><meta property="og:image" conte
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,7 +62,7 @@ Python <code>laser-cholera</code> package; it is now pure R.</p>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  quiet <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  components <span class="op">=</span> <span class="va">SIM_PIPELINE</span>,</span>
-<span>  rng <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rng"</span>, <span class="st">"replay"</span><span class="op">)</span>,</span>
+<span>  rng <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rng"</span>, <span class="st">"replay"</span>, <span class="st">"expected"</span><span class="op">)</span>,</span>
 <span>  record <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -98,8 +98,21 @@ should not set it.</p></dd>
 
 
 <dt id="arg-rng">rng<a class="anchor" aria-label="anchor" href="#arg-rng"></a></dt>
-<dd><p>Either <code>"rng"</code> (draw normally) or <code>"replay"</code> (consume
-<code>record</code> and assert every draw matches). Replay is a test mode.</p></dd>
+<dd><p><code>"rng"</code> (draw normally; every production run),
+<code>"replay"</code> (consume <code>record</code> and assert every draw matches; a
+test mode), or <code>"expected"</code> (deterministic expected-value run: every
+binomial and Poisson transition takes its mean and the integer roundings
+are skipped, so compartments and counts are continuous; the equations are
+those of <code>"rng"</code>, and no random numbers are drawn, so <code>seed</code> has
+no effect, and the returned <code>seed</code> is <code>NA</code>). The expected-value
+run is the mean-field version of the model, not the mean of stochastic
+runs. They agree where counts stay large and diverge, always UPWARD, where
+counts get small: the mean-field run has no extinction, so a patch whose
+infectious count falls to a fraction of a person keeps it, and keeps
+shedding, through the trough, then regrows when transmission rises, where
+stochastic runs go extinct (on <code>config_default</code>, reported cases are 69
+times the stochastic mean in total and 1,156 times in South Sudan). Initial
+conditions must still be integers.</p></dd>
 
 
 <dt id="arg-record">record<a class="anchor" aria-label="anchor" href="#arg-record"></a></dt>
@@ -138,7 +151,9 @@ at t = 0, is a binomial draw rather than <code>round(sigma * n)</code>
 <li><p>each symptomatic onset's fate is drawn at onset from the reported
 CFR <code>mu_jt</code>, and deaths are reported on the case lag
 (<code>delta_reporting_deaths</code> is not used) (v0.96.0).</p></li>
-</ul><p>The internal <code>.SIM_RNG_ONLY_CORRECTIONS</code> registry lists these.</p>
+</ul><p>The internal <code>.SIM_RNG_ONLY_CORRECTIONS</code> registry lists these.
+<code>rng = "expected"</code> follows the <code>"rng"</code> equations, corrections
+included.</p>
     </div>
 
     <div class="section level2">

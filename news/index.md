@@ -1,5 +1,92 @@
 # Changelog
 
+## MOSAIC 1.8.0
+
+- **Deterministic expected-value engine mode:
+  `run_simulation(config, rng = "expected")`.** Every binomial
+  transition takes its mean (n p) and every Poisson draw its rate, and
+  the engine’s integer roundings (births, the local-susceptible share in
+  both forces of infection, reported cases, vaccine doses and their
+  pro-rata split) are skipped, so compartments and counts are
+  continuous. The equations are those of the production `"rng"` mode; no
+  random number is drawn, so `seed` has no effect and the caller’s RNG
+  is untouched. Use: fast deterministic runs of exactly the MOSAIC model
+  for emulators and bridging (the E11 ABC k model in MOSAIC-OCV).
+- **It is the mean-field model, not the mean of stochastic runs, and
+  where counts get small it is biased UPWARD.**
+  - The cause is that the mean-field run has no extinction. A patch
+    whose infectious count falls to a fraction of a person keeps it, and
+    keeps shedding into the reservoir, through the trough, then regrows
+    when transmission rises; stochastic runs go extinct there. It is not
+    the concavity of I^alpha_1: replacing I^alpha_1 by its expectation
+    under Poisson counts leaves South Sudan unchanged (incidence 2,547x
+    against 2,660x), while removing E and I below one person brings it
+    to 1.06x (the 40 countries to 1.01x, but the 5,000-20,000-person
+    test config to 0.13x, so no such cutoff is applied).
+  - Agreement where counts stay large: national Kenya v2026-10-08.01
+    medoid, 37,206 reported cases against a stochastic mean of 37,011
+    over 200 seeds (ratio 1.01, weekly correlation 1.00, same peak
+    week); the Kenya 8-province model (MOSAIC-Kenya stage2-v3 medoid),
+    145,206 against 139,706 (1.04, 0.99, same peak week, province shares
+    within 1.5 points); the 3-patch test config scaled up 1,000-fold
+    agrees to 0.01%.
+  - Divergence where they do not: `config_default` (40 countries),
+    reported cases 125,283 against a 30-seed stochastic mean of 1,806
+    (69x). South Sudan is 1,156x: its infectious count falls to 0.21
+    people, then grows into an epidemic. 16 of 40 locations are above 3x
+    and none is below 1.18x. The unscaled test config is 11% above.
+  - Check the mean-field run against stochastic runs before using it in
+    a low-count setting (small units, sporadic transmission).
+- **First doses in expected mode.** Each donor compartment gives the
+  same share q = doses / available of itself, so the effective doses
+  total exactly phi_1 x doses, with no floor of 1 on the denominator.
+  That floor withheld doses where fewer than one donor remained, and
+  doses x pop / available could land one ulp above a donor that the
+  campaign used up, leaving it negative at phi_1 = 1.
+- **New optional config field `beta_jt_multiplier`** (locations x days,
+  the same shapes as `psi_jt`). It multiplies both transmission rates,
+  `beta_jt_human` and `beta_jt_env`, after they are built, in every
+  mode. Absent means no change.
+  - Purpose: impose a spatial risk map on a model whose locations share
+    parameters (the E11 ABC k model).
+  - It must be finite and non-negative. A multiplier of 1 is
+    bit-identical to none, and 2 equals doubling `beta_j0_hum` and
+    `beta_j0_env`.
+- **Unchanged.** `"rng"` and `"replay"` are untouched.
+  - `"rng"` output is bit-identical to 1.7.0: national Kenya, the
+    8-province model, `config_simulation_epidemic` and `config_default`,
+    same seeds.
+  - Interleaved paired timing shows no slowdown.
+- **Smaller changes.**
+  - [`sim_check_invariants()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sim_check_invariants.md)
+    gains `tol`: 0 (exact) in the integer modes; 1e-12 relative in
+    expected mode, where moving people between compartments after the
+    census changes N by an ulp (largest measured gap 4.4e-16).
+    Negativity stays strict.
+  - The result’s provenance records `rng`, and expected mode returns
+    `seed = NA`.
+  - In expected mode every count channel is double, including a dose
+    channel the config never writes to (it used to keep its integer
+    zeros, so the storage mode depended on the config).
+- **Tests.**
+  - `test-sim_expected_mode.R`:
+    - determinism and RNG isolation;
+    - continuous non-negative compartments and the population balance;
+    - agreement with the stochastic mean at large counts (incidence,
+      reported cases, reported deaths);
+    - vaccination without rounding, a campaign that uses up every donor
+      at phi_1 = 1, and doses to fewer than one donor;
+    - one-tick closed-form values for births, both forces of infection
+      and second doses;
+    - every non-replay draw site exercised;
+    - `"rng"` pinned to golden sums from 1.7.0;
+    - every count channel double in expected mode, with or without
+      doses.
+  - `test-sim_check_invariants.R`: the `tol` branch.
+  - Reviewed by an independent maintainer pass. It confirmed `"rng"` and
+    `"replay"` unchanged, and that restoring a single rounding now fails
+    a test.
+
 ## MOSAIC 1.7.0
 
 - **Location names no longer have to be three-letter codes.**
