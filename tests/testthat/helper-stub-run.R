@@ -11,20 +11,31 @@
 # v1.3.0 tree for fixtures/stub_posterior_golden_v130.rds, so each fixture and
 # its test run the same calibration.
 
+# The inputs the golden fixtures (stub_posterior_golden_v121.rds, _v130.rds) were made
+# on: config_default v7.1 and priors_default v18.1, MOZ only. Frozen at the
+# November 2026 rebuild (config v8.0, MOSAIC 1.9.0), which changed both objects.
+.stub_golden_inputs <- function() {
+  readRDS(test_path("fixtures", "stub_inputs_config71_priors181_MOZ.rds"))
+}
+
 .stub_run_mosaic <- function(dir_output, weighting = NULL, mode = c("fixed", "auto"),
                              n_sims = 150L, optimize_subset = NULL, targets_extra = list(),
                              plots = FALSE, ll_mode = c("normal", "onegood"),
                              calib_extra = list(), predictions_extra = list(), keep_tier = FALSE,
                              assign_targets = FALSE, resume = FALSE, clean_output = NULL,
-                             io_extra = list(), iso = "MOZ") {
+                             io_extra = list(), iso = "MOZ", inputs = NULL) {
   mode <- match.arg(mode)
   ll_mode <- match.arg(ll_mode)
-  config <- get_location_config(iso = iso, config = MOSAIC::config_default)
+  # `inputs` (list(config, priors)) replaces the shipped config_default and
+  # priors_default. The golden comparisons pass .stub_golden_inputs(), the MOZ
+  # inputs their fixtures were made on, so a rebuild of the data objects does
+  # not move them; every other caller runs on the shipped objects.
+  config <- get_location_config(iso = iso, config = if (is.null(inputs)) MOSAIC::config_default else inputs$config)
   drop <- c("metadata", "zeta_ratio", "decay_days_spread", "reported_cases_weight",
             "reported_deaths_weight", "reported_tier", "output_file_path")
   if (isTRUE(keep_tier)) drop <- setdiff(drop, "reported_tier")
   for (f in drop) config[[f]] <- NULL
-  priors <- get_location_priors(iso = iso, priors = MOSAIC::priors_default)
+  priors <- get_location_priors(iso = iso, priors = if (is.null(inputs)) MOSAIC::priors_default else inputs$priors)
   n_loc <- length(config$location_name)
   n_t <- as.integer(as.Date(config$date_stop) - as.Date(config$date_start)) + 1L
   oc <- matrix(as.numeric(config$reported_cases), nrow = n_loc)

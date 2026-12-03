@@ -2013,8 +2013,11 @@
 #'   stamped "R/v0.101.0+clamped_k_trend") are refused. v1.1.0 re-derives the
 #'   panel trend on config_default v7.1 (the refreshed AI-enhanced
 #'   surveillance), which changes the k of every location that takes it, so
-#'   shards scored with the v7.0 constants are refused.
-.mosaic_likelihood_impl_version <- function() "R/v1.1.0+v7.1_k_trend"
+#'   shards scored with the v7.0 constants are refused. v1.9.0 re-derives it
+#'   on config_default v8.0 (the November 2026 data refresh; AGO, CMR and GHA
+#'   join the locations that take it), so shards scored with the v7.1
+#'   constants are refused.
+.mosaic_likelihood_impl_version <- function() "R/v1.9.0+v8.0_k_trend"
 
 #' R Engine Semantics Version
 #'

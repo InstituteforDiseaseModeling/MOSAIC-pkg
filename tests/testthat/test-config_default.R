@@ -104,10 +104,15 @@ test_that("the shipped config_default and priors_default are one build", {
     cfg$prop_R_initial + cfg$prop_V1_initial + cfg$prop_V2_initial
   expect_true(all(abs(props - 1) < 1e-9))
 
-  # Doses are whole and non-negative, and no request delivered from 2023 has a
-  # second round (the ICG suspended two-dose outbreak response in October 2022).
+  # Doses are whole and non-negative. The ICG suspended two-dose outbreak response in
+  # October 2022, so from 2023 second rounds are rare: in the GTFCC log to 2026-11-03
+  # (config v8.0) only the preventive campaigns of COD (2025-G01, round 2 in May 2026)
+  # and MOZ (2025-G03, April 2026) and ZMB's outbreak request 2024-I03 (campaign 9,
+  # round 2; part of its July 2024 delivery is allocated to that round) have one, so
+  # only those three locations may carry second doses from 2023.
   nu <- cfg$nu_1_jt + cfg$nu_2_jt
   expect_true(all(is.finite(nu)) && all(cfg$nu_1_jt >= 0) && all(cfg$nu_2_jt >= 0) && all(nu == round(nu)))
   dates <- as.Date(cfg$date_start) + seq_len(ncol(cfg$nu_2_jt)) - 1L
-  expect_true(all(cfg$nu_2_jt[, dates >= as.Date("2023-01-01")] == 0))
+  later <- cfg$nu_2_jt[, dates >= as.Date("2023-01-01"), drop = FALSE]
+  expect_setequal(cfg$location_name[rowSums(later) > 0], c("COD", "MOZ", "ZMB"))
 })
