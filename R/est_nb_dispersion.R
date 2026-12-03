@@ -61,29 +61,30 @@
 # Cross-country trend of the weekly cases dispersion on the series level,
 # log k = intercept + slope * log(mean weekly cases), taken by a location whose
 # own fit gives no usable estimate (see est_nb_dispersion(), argument
-# panel_trend). Fitted on 2026-10-07 by .nb_disp_panel_trend_fit() on
-# config_default v7.1 (window from 2018-01-01, the refreshed AI-enhanced
-# surveillance), reported_cases on observed (tier-1) weeks of reported_tier,
-# scored from day 46 (burn_in_days = 45, the production setting): 22 locations
-# with an estimate of their own, residual SD 0.88 on log k, slope 0.03 -- a
-# flat, noisy panel, so the trend is a prior centre of about 1.2 rather than a
-# precise prediction. On config_default v7.1 it gives ZAF 1.18 (too few observed
-# weeks) and BEN 1.19, MWI 1.32, TGO 1.15 and UGA 1.22 (their fits collapse),
-# the five locations without a usable estimate of their own there. No v7.1 fit
-# is clamped at or near the lower bound; a clamped or near-bound fit takes the
-# trend because it is censoring rather than a measurement, and is left out of
-# fitting it (see est_nb_dispersion()). The AI documented zeros of v7.1 are
-# observed weeks, so they enter the fits and flatten the trend: v7.0 had
-# intercept -0.294, slope 0.226, SD 0.93, n 22 (v6.1, 2023-01-01 window:
-# intercept -0.355, slope 0.220, SD 1.19, n 22; v6.0, on every week: intercept
-# -0.195, slope 0.143, SD 1.56, n 23).
+# panel_trend). Fitted on 2026-12-03 by .nb_disp_panel_trend_fit() on
+# config_default v8.0 (window 2018-01-01 to 2027-07-01, the November 2026 data
+# refresh), reported_cases on observed (tier-1) weeks of reported_tier, scored
+# from day 46 (burn_in_days = 45, the production setting): 19 locations with an
+# estimate of their own, residual SD 0.92 on log k, slope 0.02 -- a flat, noisy
+# panel, so the trend is a prior centre of about 1.3 rather than a precise
+# prediction. On config_default v8.0 it gives ZAF 1.29 (too few observed weeks)
+# and AGO 1.38, BEN 1.31, CMR 1.37, GHA 1.34, MWI 1.39, TGO 1.27 and UGA 1.32
+# (their fits collapse), the eight locations without a usable estimate of their
+# own there (AGO, CMR and GHA had one on v7.1). No v8.0 fit is clamped at or
+# near the lower bound; a clamped or near-bound fit takes the trend because it
+# is censoring rather than a measurement, and is left out of fitting it (see
+# est_nb_dispersion()). Earlier constants: v7.1 intercept 0.127, slope 0.031,
+# SD 0.88, n 22 (the AI documented zeros of v7.1 are observed weeks, so they
+# enter the fits and flatten the trend); v7.0 intercept -0.294, slope 0.226,
+# SD 0.93, n 22 (v6.1, 2023-01-01 window: intercept -0.355, slope 0.220, SD
+# 1.19, n 22; v6.0, on every week: intercept -0.195, slope 0.143, SD 1.56, n 23).
 #
 # The constants assume burn_in_days = 45; run_MOSAIC() applies them whatever the
 # run's burn-in. Refitted from day 31 (the control default burn_in_days = 30) the
-# trend is intercept 0.61, slope -0.05, residual SD 0.93 on 20 locations (GHA
-# and ZWE also collapse from day 31), which gives BEN/MWI/TGO/UGA/ZAF
-# 1.70/1.43/1.82/1.64/1.74 against 1.19/1.32/1.14/1.22/1.18 from the constants:
-# differences of up to 0.46 on log k (TGO).
+# v8.0 trend is intercept 0.66, slope -0.07, residual SD 0.98 on 20 locations
+# (MWI has an estimate of its own from day 31). On v7.1 the day-31 refit gave
+# intercept 0.61, slope -0.05, SD 0.93 on 20 locations, which moved the
+# trend takers' k by up to 0.46 on log k (TGO) against the shipped constants.
 #
 # The fit is derived on macOS. Most locations' fits agree across platforms to
 # ~1e-12, but MASS::glm.nb converging or failing on a rung of a very sparse
@@ -104,11 +105,11 @@
 #      locations and k from that fit's table (observed weeks only once the
 #      config carries reported_tier) and need no edit, but must pass after the
 #      constants are pasted.
-.NB_DISP_PANEL_TREND <- list(intercept = 0.126624294000834,
-                             slope     = 0.0308850225911451,
-                             sigma     = 0.879626380713652,
-                             n         = 22L,
-                             source    = "config_default v7.1, reported_cases, observed weeks, burn_in_days 45")
+.NB_DISP_PANEL_TREND <- list(intercept = 0.234647779820985,
+                             slope     = 0.0198234404057472,
+                             sigma     = 0.917471710862402,
+                             n         = 19L,
+                             source    = "config_default v8.0, reported_cases, observed weeks, burn_in_days 45")
 
 # Weekly blocks must never be anchored on the first observation: whenever a
 # series starts off the reporting-week boundary, anchoring there splits every

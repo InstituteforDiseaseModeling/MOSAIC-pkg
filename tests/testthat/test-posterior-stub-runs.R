@@ -30,7 +30,8 @@ test_that("posterior_weighting = 'saturated' reproduces v1.2.1: posterior, ensem
   d <- withr::local_tempdir()
   # v1.2.1 defaulted optimize_subset to TRUE (1.2.0); 1.3.0 reverts it, so the
   # reproduction asks for it explicitly.
-  .stub_run_mosaic(d, weighting = "saturated", mode = "fixed", optimize_subset = TRUE, assign_targets = assign)
+  .stub_run_mosaic(d, weighting = "saturated", mode = "fixed", optimize_subset = TRUE, assign_targets = assign,
+                   inputs = .stub_golden_inputs())
   snap <- .stub_posterior_snapshot(d)
   for (k in c("samples", "posteriors", "ensemble_candidate", "ensemble_optimized", "medoid_seed"))
     .expect_golden(snap[[k]], golden[[k]], info = paste(k, if (assign) "(assignment)" else "(targets =)"),
@@ -55,7 +56,8 @@ test_that("posterior_weighting = 'coarsened' reproduces v1.3.0: posterior, ensem
   golden <- readRDS(test_path("fixtures", "stub_posterior_golden_v130.rds"))
   d <- withr::local_tempdir()
   .stub_run_mosaic(d, weighting = "coarsened", mode = "fixed",
-                   targets_extra = list(min_ensemble_members = 10L, max_ensemble_members = 60L))
+                   targets_extra = list(min_ensemble_members = 10L, max_ensemble_members = 60L),
+                   inputs = .stub_golden_inputs())
   snap <- .stub_posterior_snapshot(d)
   for (k in c("samples", "posteriors", "ensemble_candidate", "ensemble_optimized", "medoid_seed"))
     .expect_golden(snap[[k]], golden[[k]], info = k, tolerance = if (k == "posteriors") 1e-6 else 1e-8)
