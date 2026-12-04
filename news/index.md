@@ -1,5 +1,70 @@
 # Changelog
 
+## MOSAIC 1.9.0
+
+The default data objects are rebuilt on the November 2026 data refresh,
+the “November version”: every automatable input re-run with observations
+up to 2026-11-30 (`config_default` v8.0, `priors_default` v19.0, psi E).
+No function changes; the only code edits are the re-derived NB
+dispersion panel trend and the likelihood implementation tag.
+
+### Data
+
+- `update_mosaic_data(skip = c("1A", "1C"), refresh_repos = FALSE)` on
+  2026-12-03, after the scraper repos were pulled (ees-cholera-mapping
+  `203e1d3`, ai-cholera-data-mining `f6133476`, enso-data `3ff888b`,
+  open-meteo-pipeline `77a362b4`) and the EM-DAT export of 2026-11-30
+  was added to `raw/EMDAT/`. All 49 steps ran without error in 16
+  minutes. Geography (1A shapefiles and similarity, 1C DEM and
+  elevation) is October’s. MOSAIC-data `3260473` (branch
+  `data/november-2026`).
+- Surveillance ends at the week of 2026-11-22 (WHO weekly to 2026-W42;
+  the AI series to mid/late November). The last observed day moves later
+  in 19 of 40 locations. The AI rerun’s national builder now keys weeks
+  at their midpoint, which moves some reconstructed pre-2018 series by
+  one week.
+- OCV doses from the GTFCC log to 2026-11-03: first doses over
+  2018-01-01 to 2027-04-29 137.07M -\> 170.09M (2026: 1.14M -\> 32.79M),
+  second doses 32.08M -\> 36.91M.
+- `param_seasonal_dynamics.csv` re-estimated (CIV, SSD and UGA move by
+  at most 0.006). `param_vaccine_effectiveness.csv` is kept as
+  committed: its literature inputs did not change.
+
+### Environmental suitability (psi E)
+
+- psi C3/D’s model and compile call on the refreshed inputs, fitted on
+  dugong (10 seeds, 27 minutes) with a disjoint-seed replicate. Fit
+  2015-01-01 to 2026-11-19, predictions to 2027-07-01.
+- The 2026-11-01 Nino 3, 3.4 and 4 anchors, which enso-data’s compile
+  took from BOM’s relative indices, are replaced by the compile’s own
+  NMME anchors, as C3 did for 2026-09-01 (ENSO4 0.64 -\> 2.19).
+  Provenance: MOSAIC-data `processed/psi_provenance/v1.9.0_E/`.
+- Against psi D the history agrees within the seed noise (r 0.96 to
+  September 2026); the forecast months differ (r 0.63, October 2026 to
+  April 2027).
+
+### Data objects
+
+- `config_default` v8.0: window 2018-01-01 to 2027-07-01 (3,469 days,
+  from 3,406). See its version note for the field-by-field changes.
+- `priors_default` v19.0: the seasonal priors of CIV, SSD and UGA,
+  epidemic_threshold in 11 locations (by at most 9%) and the
+  initial-condition priors of ETH and ZMB change; every other prior is
+  identical.
+- `epidemic_peaks`: 225 rows (223); in the config window BDI 2026-10-18
+  is added, COD 2026-09-06 is removed, and CMR 2026 and ETH 2020 move by
+  one week.
+
+### Likelihood
+
+- `.NB_DISP_PANEL_TREND` re-derived on config v8.0: intercept 0.235,
+  slope 0.020, residual SD 0.92, 19 locations (v7.1: 0.127, 0.031, 0.88,
+  22). AGO, CMR and GHA no longer have a usable cases dispersion
+  estimate of their own and take the trend, with BEN, MWI, TGO, UGA and
+  ZAF.
+- `.mosaic_likelihood_impl_version()` is `"R/v1.9.0+v8.0_k_trend"`, so a
+  resume refuses shards scored with the v7.1 constants.
+
 ## MOSAIC 1.8.0
 
 - **Deterministic expected-value engine mode:

@@ -125,15 +125,15 @@ for visualization
 data(epidemic_peaks)
 head(epidemic_peaks)
 #>     iso_code peak_start  peak_date  peak_stop reported_cases
-#> 1        AGO 2006-03-27 2006-04-23 2006-05-23            757
-#> 174      AGO 2018-01-01 2018-01-04 2018-01-31             24
+#> 1        AGO 2006-04-03 2006-04-30 2006-05-30            757
+#> 176      AGO 2018-01-01 2018-01-04 2018-01-31             24
 #> 2        AGO 2025-04-09 2025-04-28 2025-05-25            303
 #> 3        AGO 2025-10-02 2025-10-13 2025-10-24            149
 #> 4        AGO 2026-04-18 2026-04-27 2026-05-12            106
 #> 5        BDI 1980-02-02 1980-02-10 1980-02-18             15
 #>     outbreak_interval_days
 #> 1                       57
-#> 174                     30
+#> 176                     30
 #> 2                       46
 #> 3                       22
 #> 4                       24
@@ -142,17 +142,17 @@ head(epidemic_peaks)
 # Countries with epidemic data
 unique(epidemic_peaks$iso_code)
 #>  [1] "AGO" "BDI" "BEN" "BFA" "CAF" "CIV" "CMR" "COD" "COG" "COM" "ETH" "GHA"
-#> [13] "GIN" "GNB" "KEN" "LBR" "MLI" "MOZ" "MWI" "NER" "NGA" "RWA" "SDN" "SEN"
-#> [25] "SLE" "SOM" "SSD" "TCD" "TGO" "TZA" "UGA" "ZAF" "ZMB" "ZWE"
+#> [13] "GIN" "GNB" "KEN" "LBR" "MLI" "MOZ" "MWI" "NER" "NGA" "NPL" "RWA" "SDN"
+#> [25] "SEN" "SLE" "SOM" "SSD" "TCD" "TGO" "TZA" "UGA" "ZAF" "ZMB" "ZWE"
 
 # Recent peaks (2024-2025)
 recent_peaks <- epidemic_peaks[epidemic_peaks$peak_date >= as.Date("2024-01-01"), ]
 table(recent_peaks$iso_code)
 #> 
-#> AGO BDI CAF CIV CMR COD COG COM ETH GHA KEN MOZ NER NGA RWA SDN SOM SSD TCD TZA 
-#>   3   4   1   1   1   3   1   1   3   1   3   3   1   3   1   4   2   3   2   3 
-#> UGA ZMB ZWE 
-#>   3   2   2 
+#> AGO BDI CAF CIV CMR COD COG COM ETH GHA KEN MOZ NER NGA NPL RWA SDN SOM SSD TCD 
+#>   3   5   1   1   1   2   1   1   3   1   3   3   1   3   1   1   4   2   3   2 
+#> TZA UGA ZMB ZWE 
+#>   3   3   2   2 
 
 # Peak duration calculation
 epidemic_peaks$duration <- as.numeric(
@@ -160,5 +160,5 @@ epidemic_peaks$duration <- as.numeric(
 )
 summary(epidemic_peaks$duration)
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>    2.00   16.00   25.00   29.34   44.00  117.00 
+#>    2.00   16.00   24.00   29.12   43.00  117.00 
 ```
