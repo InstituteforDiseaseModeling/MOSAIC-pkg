@@ -90,8 +90,11 @@ transform is never applied twice.
 \item sample_initial_conditions: Initial condition proportions (default TRUE).
 V1, V2, E, I and R are drawn from their per-location priors and S is
 the residual, so the \code{prop_S_initial} prior is not used.
-\item ic_moment_match: Derive E/I from observed week-1 cases and the sampled
-reporting chain (sigma, rho, chi_endemic, iota). Only active when
+\item ic_moment_match: Derive E and I from the first week of reported
+cases that starts within the first 28 days of the window and the sampled
+reporting chain (sigma, rho, chi_endemic, iota, gamma_1, gamma_2), as the
+stocks in balance with that incidence; a location with no reported case
+in its first 28 days keeps its prior E and I. Only active when
 sample_initial_conditions is TRUE. (default FALSE)
 }
 If NULL, the defaults listed above are used: every parameter is sampled

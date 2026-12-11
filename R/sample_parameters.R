@@ -75,8 +75,11 @@
 #'     \item sample_initial_conditions: Initial condition proportions (default TRUE).
 #'       V1, V2, E, I and R are drawn from their per-location priors and S is
 #'       the residual, so the \code{prop_S_initial} prior is not used.
-#'     \item ic_moment_match: Derive E/I from observed week-1 cases and the sampled
-#'       reporting chain (sigma, rho, chi_endemic, iota). Only active when
+#'     \item ic_moment_match: Derive E and I from the first week of reported
+#'       cases that starts within the first 28 days of the window and the sampled
+#'       reporting chain (sigma, rho, chi_endemic, iota, gamma_1, gamma_2), as the
+#'       stocks in balance with that incidence; a location with no reported case
+#'       in its first 28 days keeps its prior E and I. Only active when
 #'       sample_initial_conditions is TRUE. (default FALSE)
 #'   }
 #'   If NULL, the defaults listed above are used: every parameter is sampled
@@ -392,7 +395,7 @@ sample_parameters <- function(
 
     # === INITIAL CONDITIONS ===
     sample_initial_conditions = TRUE,  # Initial compartment proportions (S, V1, V2, E, I, R)
-    ic_moment_match = FALSE            # Derive E/I from observed week-1 cases + reporting chain
+    ic_moment_match = FALSE            # Derive E/I from the first case week (within 28 days) + reporting chain
   )
 }
 
@@ -721,8 +724,8 @@ sample_parameters <- function(
   # Sample proportions for each compartment
   sampled_props <- .sample_ic_proportions(location_params, locations, verbose)
 
-  # Moment-match: override E and I proportions using observed week-1 cases
-  # and the already-sampled reporting chain parameters
+  # Moment-match: override E and I proportions using the first week of reported
+  # cases (within the first 28 days) and the already-sampled reporting chain
 
   if (isTRUE(ic_moment_match)) {
     sampled_props <- .moment_match_E_I(config_sampled, sampled_props, locations, verbose)
@@ -893,9 +896,12 @@ sample_parameters <- function(
 
 #' Moment-match E and I initial proportions
 #'
-#' Derives E and I proportions from observed week-1 cases and the already-sampled
-#' reporting chain parameters (sigma, rho, chi_endemic, iota), then re-normalises
-#' all compartments to sum to 1.
+#' Derives E and I proportions from the first week of reported cases that starts
+#' within the first 28 days of the window and the already-sampled reporting chain
+#' (sigma, rho, chi_endemic, iota, gamma_1, gamma_2), then re-normalises all
+#' compartments to sum to 1. E and I are the engine's stocks in balance with that
+#' incidence (I is the total, which the engine splits by sigma). A location with
+#' no reported case in its first 28 days keeps its prior E and I.
 #'
 #' @param config_sampled Config list with already-sampled parameters and reported_cases.
 #' @param sampled_props Matrix of IC proportions (rows = locations, cols = S/V1/V2/E/I/R).
@@ -911,6 +917,7 @@ sample_parameters <- function(
   chi_endemic <- config_sampled$chi_endemic  # PPV among suspected cases
   iota        <- config_sampled$iota         # incubation rate (E -> I)
   gamma_1     <- config_sampled$gamma_1      # symptomatic recovery rate (Isym -> R)
+  gamma_2     <- config_sampled$gamma_2      # asymptomatic recovery rate (Iasym -> R)
 
   # reported_cases is a matrix (n_locations x T). Compute the first-week
   # window per location -- prior versions of this function unlist()ed the
@@ -934,30 +941,39 @@ sample_parameters <- function(
     return(sampled_props)
   }
 
-  # Guard: need positive gamma_1, sigma, iota for the steady-state E formula.
+  # Guard: need positive gamma_1, gamma_2, sigma, iota for the flow-balance stocks.
   # isTRUE() coerces NA/NULL/non-logical to FALSE so the if() never sees NA
-  # (e.g. when a config omits gamma_1 entirely).
+  # (e.g. when a config omits gamma_1 or gamma_2 entirely).
   if (!isTRUE(is.finite(gamma_1) && gamma_1 > 0) ||
+      !isTRUE(is.finite(gamma_2) && gamma_2 > 0) ||
       !isTRUE(is.finite(iota)    && iota    > 0) ||
       !isTRUE(is.finite(sigma)   && sigma   > 0)) {
-    if (verbose) cat("  - ic_moment_match: gamma_1/sigma/iota non-positive, using prior ICs\n")
+    if (verbose) cat("  - ic_moment_match: gamma_1/gamma_2/sigma/iota non-positive, using prior ICs\n")
     return(sampled_props)
   }
 
-  # Invert the v0.14.0 observation model reported = Binom(new_symptomatic, rho) /
-  # chi_endemic to recover the daily incidence of new symptomatic infections,
-  # then map that incidence to steady-state E and Isym stocks below.
+  # Invert the engine's reporting draw, reported = Binom(new_symptomatic, rho) /
+  # chi_endemic, to recover the daily onsets, then map them to the E and I stocks
+  # in balance with that incidence below.
   N_j <- config_sampled$N_j_initial
   n_locations <- length(locations)
 
+  # Only a case reported within the first 28 days anchors the match: the length of
+  # the est_initial_E_I() window (14 days before t0 and 14 from it) on which the
+  # shipped E/I priors are estimated. A location whose first case comes later is
+  # quiet at t0 and keeps its prior E/I; matching it to an outbreak months or years
+  # into the window would start that outbreak at t0.
+  max_lead_days <- 28L
+
   for (j in seq_along(locations)) {
 
-    # Per-location first-week-of-positives window
+    # Per-location first-week-of-positives window, starting within the lead days
     obs_row <- as.numeric(obs_mat[j, ])
-    positive_idx_j <- which(!is.na(obs_row) & obs_row > 0)
+    lead <- obs_row[seq_len(min(max_lead_days, length(obs_row)))]
+    positive_idx_j <- which(!is.na(lead) & lead > 0)
     if (length(positive_idx_j) == 0) {
-      if (verbose) cat(sprintf("  - ic_moment_match [%s]: no positive obs, using prior IC\n",
-                               locations[j]))
+      if (verbose) cat(sprintf("  - ic_moment_match [%s]: no positive obs in the first %d days, using prior IC\n",
+                               locations[j], max_lead_days))
       next
     }
     first_pos_j  <- positive_idx_j[1]
@@ -969,19 +985,22 @@ sample_parameters <- function(
       next
     }
 
-    # laser-cholera v0.14.0 reports INCIDENT new symptomatic infections, not the
-    # Isym prevalence stock (issue #67): reported = Binom(new_symptomatic, rho) /
-    # chi_endemic. Invert for the daily incidence of new symptomatic infections.
+    # The engine reports INCIDENT symptomatic onsets, not the Isym stock:
+    # reported = Binom(new_symptomatic, rho) / chi_endemic. Invert for the daily
+    # symptomatic onsets, and divide by sigma for all onsets (both arms).
     new_symptomatic <- obs_week1_j * chi_endemic / rho
-    # Steady-state Isym stock: inflow (new_symptomatic) = outflow (gamma_1 * Isym).
-    Isym_count <- new_symptomatic / gamma_1
-    I_count    <- Isym_count   # kept for the verbose message + downstream prop_I
+    onsets <- new_symptomatic / sigma
 
-    # Steady-state E balance: inflow to Isym = sigma * iota * E = new_symptomatic,
-    # so E = new_symptomatic / (sigma * iota). This preserves the E:Isym ratio
-    # gamma_1 / (sigma * iota); only the observation anchor moved from the
-    # (pre-v0.14, now-removed) Isym-prevalence path to the incidence path.
-    E_count <- new_symptomatic / (sigma * iota)
+    # Flow-balance stocks of the engine's daily chain, whose per-tick
+    # probabilities are -expm1(-rate) (sim_params()). E progresses with
+    # probability -expm1(-iota) a day, so onsets = E * -expm1(-iota). Each
+    # infectious arm recovers with probability -expm1(-gamma) a day, drawn on the
+    # stock at the start of the tick, before that tick's onsets join it
+    # (sim_phase_infectious()), so each arm's stock in balance is its onsets /
+    # -expm1(-gamma).
+    # I is the TOTAL infectious stock: the engine splits I_j_initial by sigma.
+    E_count <- onsets / -expm1(-iota)
+    I_count <- onsets * (sigma / -expm1(-gamma_1) + (1 - sigma) / -expm1(-gamma_2))
     obs_week1 <- obs_week1_j  # for the verbose message below
 
     # Convert to proportions of population
