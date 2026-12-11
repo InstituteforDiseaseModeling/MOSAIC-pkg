@@ -6,6 +6,11 @@
 #' date-stamped CSV into \code{PATHS$DATA_EMDAT_RAW}. Also appends a row to
 #' that directory's \code{PROVENANCE.md} ledger.
 #'
+#' A pull that ends before the \code{total_available} count the API reports
+#' is an error: nothing is written or logged, so a truncated pull can never
+#' become the newest extract. All three sources write their file atomically
+#' (to a temporary file beside the target, then renamed into place).
+#'
 #' @param PATHS List of paths from \code{\link{get_paths}}. Must include
 #'   \code{DATA_EMDAT_RAW}.
 #' @param source Which distribution to pull.
@@ -225,6 +230,14 @@ download_EMDAT_data <- function(PATHS,
           if (!is.na(total) && offset >= total) break
      }
 
+     # An empty page before the reported total means the pull was cut short;
+     # a partial file would outrank the last complete extract.
+     if (!is.na(total) && offset < total) {
+          stop(sprintf(paste0("EM-DAT API returned %d of the %d events it reported; ",
+                              "refusing to write a partial snapshot (%s). Nothing was ",
+                              "written or logged."), offset, total, basename(dest)),
+               call. = FALSE)
+     }
      if (!length(pages)) stop("EM-DAT API returned no rows.", call. = FALSE)
 
      d <- do.call(rbind, lapply(pages, as.data.frame, stringsAsFactors = FALSE))
@@ -455,10 +468,9 @@ download_EMDAT_data <- function(PATHS,
                                " (pass overwrite = TRUE to refetch)")
           return(dest)
      }
-     dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
-     ok <- file.copy(tmp, dest, overwrite = TRUE)
-     unlink(tmp)
-     if (!ok) stop("Failed to write ", dest, call. = FALSE)
+     tryCatch(.write_file_atomic(dest, function(t) {
+          if (!file.copy(tmp, t, overwrite = TRUE)) stop("Failed to write ", dest, call. = FALSE)
+     }), finally = unlink(tmp))
 
      lag_days <- as.integer(Sys.Date() - as.Date(cutoff))
      if (!is.na(lag_days) && lag_days > 180L) {
@@ -613,11 +625,9 @@ download_EMDAT_data <- function(PATHS,
                call. = FALSE)
      })
 
-     dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
-     if (!file.copy(tmp, dest, overwrite = TRUE)) {
-          unlink(tmp); stop("Failed to write ", dest, call. = FALSE)
-     }
-     unlink(tmp)
+     tryCatch(.write_file_atomic(dest, function(t) {
+          if (!file.copy(tmp, t, overwrite = TRUE)) stop("Failed to write ", dest, call. = FALSE)
+     }), finally = unlink(tmp))
 
      d_all <- suppressWarnings(readxl::read_excel(dest, sheet = "EM-DAT Data"))
      cutoff <- .emdat_max_start_date(d_all)
