@@ -93,9 +93,12 @@ test_that("est_initial_E_I_location handles zero cases", {
 })
 
 test_that("est_initial_E_I_location mathematical consistency", {
-  # Under constant incidence E and I are the steady-state stocks of the
+  # Under constant incidence E and I are the flow-balance stocks of the
   # engine's daily chain: E = lambda / (1 - exp(-iota)) and
-  # I = lambda * sum_{a >= 1} survival(a), lambda = cases * chi / (rho * sigma).
+  # I = lambda * sum_{a >= 0} survival(a), lambda = cases * chi / (rho * sigma).
+  # The engine draws a tick's recoveries before that tick's onsets join I, so
+  # the cohort that joins at t0 (age 0) is in I(t0); before MOSAIC 1.9.2 the sum
+  # started at age 1.
   # Days without a row are unobserved, not zero, so ten observed days of the
   # default 60-day window give the same stocks as the full window.
   t0 <- as.Date("2024-01-15")
@@ -105,8 +108,7 @@ test_that("est_initial_E_I_location mathematical consistency", {
     do.call(est_initial_E_I_location, c(list(cases = cases, dates = dates, t0 = t0), p))
   }
   lambda <- p$chi / (p$rho * p$sigma)
-  survival_sum <- p$sigma * exp(-p$gamma_1) / -expm1(-p$gamma_1) +
-    (1 - p$sigma) * exp(-p$gamma_2) / -expm1(-p$gamma_2)
+  survival_sum <- p$sigma / -expm1(-p$gamma_1) + (1 - p$sigma) / -expm1(-p$gamma_2)
   expected <- list(E = round(lambda / -expm1(-p$iota)), I = round(lambda * survival_sum))
   expect_equal(run(rep(1, 60), seq(t0 - 60, t0 - 1, by = "day")), expected)
   expect_equal(run(rep(1, 10), as.Date("2024-01-01") + 0:9), expected)
