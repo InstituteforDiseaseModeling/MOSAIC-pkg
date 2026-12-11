@@ -1,133 +1,113 @@
-# Provenance: the production psi in config_default (psi C3, MOSAIC v0.101.0; re-corrected in v0.102.0)
+# Provenance: the production psi in config_default (psi E, MOSAIC 1.9.0)
 
-`config_default` v6.2 and v7.0 carry the environmental-suitability series `psi_jt` of the
-production refit **C3**, with its bias correction re-applied under the v0.102.0 rule (see the
-section of that name below): CIV, GMB, TGO and UGA fall back to the identity correction, and the
-other 36 countries carry C3's psi unchanged. v7.0's window starts on 2018-01-01, C3's prediction
-start, which is the builder's psi floor. `data-raw/make_config_default.R` builds `psi_jt`
-from `model/input/pred_psi_suitability_day.csv`.
+`config_default` v8.0 carries the environmental-suitability series `psi_jt` of **psi E**: the
+model, settings and compile call of the earlier production fits C3 and D, refitted on the
+November 2026 data refresh (observations to 2026-11-30) and built on 2026-12-03.
+`data-raw/make_config_default.R` builds `psi_jt` from `model/input/pred_psi_suitability_day.csv`,
+and v8.0's window, 2018-01-01 to 2027-07-01, is that file's coverage.
 
-The full provenance bundle is in MOSAIC-data `processed/psi_provenance/v0.101.0_C3/`,
-added in `b5feb59` (its `build_nino4_C.R` path case was corrected in `2ee3725`). It holds the
-scripts, logs, md5s, the variant ENSO input and the repository revisions. Its `README.md` gives
-the step-by-step rebuild and its `PROVENANCE.md` the full record. This note summarises it. The
-v0.102.0 re-correction has its own bundle, MOSAIC-data
-`processed/psi_provenance/v0.102.0_C3_recorrected/` (`4957df4`): the re-application script, the
-old-vs-new and package checks, the amplitude analysis, the before/after table and the release
-red team's caveats.
+The full record is MOSAIC-data `processed/psi_provenance/v1.9.0_E/PROVENANCE.md` (MOSAIC-data
+`3260473`), next to the scripts, logs, `MD5SUMS.txt` and the patched ENSO input it describes.
+This note summarises it.
 
-| file in `model/input/` | md5 (v0.102.0) | C3 as run (v0.101.0) |
-|---|---|---|
-| `pred_psi_suitability_day.csv` (the source of `psi_jt`) | `eac62fb99bf04c1dd8ff547388a0c1b1` | `d0eb1e2da04c24a8b2cbf43d548c0413` |
-| `pred_psi_suitability_week.csv` | `617c34f67f2b6e8b1e2ade6be445b276` | `6a0f85cd17b2d4cecf3bf026b1807b82` |
-| `psi_suitability_config.json` (the run manifest without its per-fold predictions) | `a8ef948cd3fb69d16d6762ddb6050597` | `e098f115724b4c0cd183cd051e0c6083` |
+**History.** C3 (MOSAIC 0.101.0, re-corrected in 0.102.0; `config_default` v6.2 and v7.0) ->
+D (1.1.0, v7.1: C3 retrained on the refreshed AI-enhanced surveillance) -> E (1.9.0, v8.0).
+Their bundles are `v0.101.0_C3/`, `v0.102.0_C3_recorrected/`, `v1.1.0_D/` and `v1.9.0_E/` in the
+same MOSAIC-data directory.
 
-The other psi files in `model/input/` (`pred_psi_suitability.csv`,
-`pred_psi_suitability_day_extended.csv`, `psi_lstm_best.weights.h5`) are older artifacts, not
-outputs of C3.
+| file in `model/input/` | md5 |
+|---|---|
+| `pred_psi_suitability_day.csv` (the source of `psi_jt`) | `6b776f2c6e18bc1b5bcc0510def5f300` |
+| `pred_psi_suitability_week.csv` | `2cc936309282a3a7f23c68dcb2c9c0eb` |
+| `psi_suitability_config.json` (the run manifest without its per-fold predictions) | `4295651d43ee941565a04e8bba14fb01` |
+| `data_psi_suitability.csv` (gitignored, local only) | `a3a5c0554d55f81e3c67a8922a0a4d11` |
 
-## The v0.102.0 re-correction
-
-`calibrate_psi_predictions()` (v0.102.0, commit `1e4a1f149`) no longer applies a per-country fit
-that would shrink psi's logit-scale amplitude below `amp_range[1]` (0.5) of the model's. The
-corrected series is affine in the input, so the rule is exactly "clamped slope below 0.5"; it
-does not test whether the slope is identified. Such a country falls back to the identity
-correction, `psi = pred_bias_corrected = pred_smooth`. Up to v0.101.0 such a fit was blended
-toward identity until it sat on the 0.5x floor. For CIV and GMB the guard constants set that map
-(slope 0.505, offset -2.64: 0.66 times the slope and offset clamps, 0.25 and -4); UGA's slope
-was clamped but its offset fitted (-1.21); TGO's (0.501, 0.624) was an unclamped fit blended to
-the floor.
-
-- **Which countries.** In C3, CIV, GMB, TGO and UGA sat on that floor.
-- **How it was applied.** The rule was re-applied to C3's stored predictions without retraining.
-  For those four, the `psi` and `pred_bias_corrected` fields were replaced by the row's own
-  `pred_smooth`. Every other row of the day and week files is C3's, byte for byte.
-- **Where it is recorded.** The manifest's `bias_correction_reapplied` record holds the rule, the
-  four countries, their C3 maps, the source md5s and the code commit. Its `source` and `script`
-  fields name the laptop scratch paths the re-application ran from; the scripts themselves are
-  in the MOSAIC-data bundle `processed/psi_provenance/v0.102.0_C3_recorrected/work/`.
-- **Mean psi over the config window:**
-  - CIV 0.011 -> 0.029
-  - GMB 0.007 -> 0.010
-  - TGO 0.256 -> 0.068
-  - UGA 0.091 -> 0.123
-- **TGO is borderline.** It sat on the floor in C3 only, of the seven 2026 refits, so its level
-  depends on which side of the floor a run lands.
+The `psi_jt` fingerprint of `config_default` v8.0 (md5 of its values as little-endian doubles,
+the bundle's `psi_fingerprint.R`) is `cc8a579aac7d3afd332423f656c16e1c`. The other psi files in
+`model/input/` (`pred_psi_suitability.csv`, `pred_psi_suitability_day_extended.csv`,
+`psi_lstm_best.weights.h5`) are older artifacts, not outputs of psi E.
 
 ## The fit
 
-`est_suitability()`, run on dugong with MOSAIC 0.100.1 @ `14433d851`. That version's
-`est_suitability()` code path was checked byte-identical to MOSAIC-pkg `fix/v0101-trust`
-(bundle `PROVENANCE.md` section 4). The bundle's `run_psi.R` makes this call:
+`est_suitability()`, run on dugong with MOSAIC 1.8.0. Its suitability functions deparse to the
+same digest as MOSAIC-pkg `data/november-2026`, and no psi code changed between 1.8.0 and 1.9.x.
+The bundle's `run_psi.R` makes this call, with seed base 11:
 
 ```r
 est_suitability(PATHS,
                 fit_date_start  = NULL,          # 2015-01-01
-                fit_date_stop   = NULL,          # 2026-09-17: last week with cases and complete ENSO
+                fit_date_stop   = NULL,          # 2026-11-19: last week with cases and complete ENSO
                 pred_date_start = "2018-01-01",
-                pred_date_stop  = NULL,          # 2027-04-29: last ENSO-complete week
+                pred_date_stop  = NULL,          # 2027-07-01: last ENSO-complete day
                 feature_set     = "v7.3",
                 response_var    = "target_D_rate_per_country_floored",
                 bias_correct    = TRUE,
                 architecture    = "lstm_v2_hierarchical_film",
                 arch_control    = list(n_seeds = 10L, region_map = "snf_k5",
                                        parallel_seeds = 10L, seed_base = 11L),
-                source_csv      = "<panel C, below>")
+                source_csv      = "<panel E, below>")
 ```
 
-- **Seeds:** 10 seeds, 11, 22, ..., 110, combined by the cross-seed median on the logit scale.
-  Confidence weights are on (`use_confidence_weight = TRUE`, the default).
-- **Windows:** fit 2015-01-01 to 2026-09-17; predictions 2018-01-01 to 2027-04-29.
+- **Seeds:** 10 seeds, 11, 22, ..., 110, all of which succeeded, combined by the cross-seed median
+  on the logit scale. Confidence weights are on (`use_confidence_weight = TRUE`, the default).
+- **Windows:** fit 2015-01-01 to 2026-11-19, with the target anchors computed through 2026-10-22;
+  predictions 2018-01-01 to 2027-07-01.
 - **Rolling CV:** 12 steps (4-week gap, 1-month step, 5-month test; `rw_subsample` 6).
-- **Replicate:** C3B used the disjoint seeds 121..220. Over 2023+ it agrees with C3 at a median
-  per-country r of 0.972 and a median per-country mean |difference| of 0.024.
-- **Reproducibility:** the fit reproduces statistically, not bitwise, because keras recurrent
-  dropout is non-deterministic. The panel rebuilds bitwise.
+- **Bias correction:** the run log reports six countries guarded (a slope or offset clamped, or an
+  inflated amplitude shrunk toward identity) and three (CAF, ERI, UGA) left at the identity
+  correction because their clamped slope was below 0.5.
+- **Weak signal:** psi sits at the 0.01 floor of the seed ensemble on 23% of location-days,
+  on every day for BFA and SEN and on more than 90% for GIN, GNB, MRT and GMB. Where it does, the
+  model has learned no seasonal shape.
+- **Replicate:** EB used the disjoint seeds 121..220. Over 2023-01-01 to 2027-07-01 it agrees with
+  E at a median per-location r of 0.945 and a median per-location mean |difference| of 0.026.
+- **Reproducibility:** psi E cannot be refitted exactly. Up to MOSAIC 1.9.x the LSTM fit seeded
+  TensorFlow and NumPy but not Python's `random` module, from which Keras 3 draws its
+  initializer and dropout seeds, so a seed did not reproduce its fit. The explanation given
+  before, that keras recurrent dropout is non-deterministic, was wrong, and the EB replicate
+  measures run-to-run variation as well as seed variation. Since MOSAIC 1.10.0 the fit seeds
+  through `keras3::set_random_seed()`, and a seed reproduces its fit, within a process and
+  across processes, for the same TensorFlow thread configuration (bitwise identity across
+  different thread counts is not guaranteed).
 
-## The panel (panel C)
+## The panel (panel E)
 
-- **Compiled by** `compile_suitability_data(PATHS, cutoff = NULL, use_epidemic_peaks = TRUE,
-  date_start = "2000-01-01", date_stop = NULL, forecast_mode = TRUE, forecast_horizon = 9,
-  include_lags = TRUE)`. These are the arguments `update_mosaic_data()` uses, and
-  `backfill_case_gaps` stays at its default, `FALSE`.
-- **Code and inputs:** MOSAIC-pkg `b65cee162` on MOSAIC-data `04a6d0f`, with
-  `PATHS$DATA_ENSO` pointed at the Nino4 variant below.
+- **Compiled by** the bundle's `compile_panel_E.R`: `compile_suitability_data(PATHS, cutoff = NULL,
+  use_epidemic_peaks = TRUE, date_start = "2000-01-01", date_stop = NULL, forecast_mode = TRUE,
+  forecast_horizon = 9, include_lags = TRUE)`, with `PATHS$DATA_ENSO` pointed at the patched
+  ENSO input below. These are the arguments `update_mosaic_data()` uses.
+- **Inputs:** `update_mosaic_data(skip = c("1A", "1C"))` on the source revisions the bundle lists;
+  the combined surveillance ends at the week of 2026-11-22.
 - **Output:** `cholera_country_weekly_suitability_data.csv`, md5
-  `2c575f8c3ea05273d33b0280b5c9c7d5`. It is gitignored and not committed.
-- **Surveillance:** the AI-enhanced combined weekly file, as `update_mosaic_data()` builds it
-  with `process_cholera_surveillance_data(PATHS, include_ai = TRUE)`.
-- **Release revision:** `config_default` v6.1, v6.2 and v7.0 were built on MOSAIC-data `922ef89` data
-  (v7.0 at `4957df4`, whose later commits add only the two provenance bundles).
-  The panel compiled there differs only in two ZAF 2023 deaths cells, which psi never reads.
+  `481acfd1827cff84722f99ff14f6babe`, 57,200 rows x 300 columns, 40 locations, 2000-01-06 to
+  2027-07-01. It is not committed (229 MB). Against the canonical compile on the published ENSO,
+  only the 68 ENSO-derived columns differ.
 
-## The Nino4 NMME gap-fill variant of the ENSO input
+## The ENSO patch
 
-The panel's ENSO input is the canonical `processed/ENSO/enso_weekly.csv` (enso-data `3729c87`)
-with 10 weekly ENSO4 values replaced, 2026-W31 to W40.
+enso-data anchors each month on its first day, with priority NOAA > BOM observed > NMME. NOAA ends
+at 2026-10-01, so every Nino anchor on 2026-11-01 fell to BOM's *relative* indices, which gave
+ENSO4 a spurious dip (1.62 / 0.64 / 2.12 on 1 October / November / December) and ENSO3 a spike.
 
-- **The problem.** NOAA PSL Nino4 ends in August 2026, so the canonical compile anchored
-  1 September on BOM's relative Nino4 index, which sits about one degree below NOAA. That anchor
-  (0.49, between NOAA's 1.29 for August and NMME's 2.13 for October) put a spurious dip into
-  August-September 2026.
-- **The variant.** It takes that anchor from the compile's next source, the NMME ensemble mean
-  baselined to NOAA (1.8762).
-- **Against observations.** The variant is closer to NOAA CPC's weekly observations (weekly
-  ENSO4 mean absolute error 0.28-0.34, against 0.41-0.47), but it over-corrects: its September
-  is NMME's lead-0 forecast.
-- **Effect.** Its effect on psi is essentially confined to the forecast window, after the last
-  observed week (2026-09-17).
-- **Rebuild.** The bundle's `nmme_gapfill_anchor.py` and `build_nino4_C.R` rebuild it as
-  `enso_C/enso_weekly.csv`.
+- **The fix.** The bundle's `nmme_gapfill_anchor_E.py` re-derives each 2026-11-01 anchor from the
+  next-priority source, the NMME ensemble mean baselined to NOAA: ENSO4 0.64 -> 2.1935,
+  ENSO3 4.26 -> 3.6190, ENSO34 2.94 -> 3.6651. IOD is untouched.
+- **The file.** `build_enso_E.R` replaces only the 29 weeks that change, giving
+  `enso_E/enso_weekly.csv`, md5 `a1066cc5daf8b3cdbbbad4bd78ddb547`.
+- **Precedent.** The same artefact on 2026-09-01 was patched for C3.
+- **The canonical file is not patched.** MOSAIC-data `processed/ENSO/enso_weekly.csv` (md5
+  `c13f3e6da2fb2eab021e4b86bfa9fc48`) still holds the published values, so a refit from the
+  canonical panel does not use psi E's ENSO.
 
 ## Rebuilding
 
-Follow the bundle's `README.md`, section Reproduce: the variant ENSO input, the panel, the fit.
-A fit run with MOSAIC >= 0.102.0 applies the collapse rule itself. Then copy the day file into
-`model/input/` and run `data-raw/make_config_default.R`. Do not inject `psi_jt` into a config by
-hand.
+Follow the bundle's `PROVENANCE.md`: the patched ENSO input, the panel (`compile_panel_E.R`), then
+the fit (`run_psi.R E <panel> 11`). Copy the day file into `model/input/` and run
+`data-raw/make_config_default.R`. Do not inject `psi_jt` into a config by hand. Because of the
+seeding described above, a rebuild gives a statistical replicate of psi E, not psi E itself.
 
-`model/LAUNCH_sanitized.R` step 4B carries C3's `est_suitability()` call. On the canonical ENSO
-input it fits C3's specification, not C3's psi.
+`model/LAUNCH_sanitized.R` step 4B carries the same `est_suitability()` call. On the canonical
+ENSO input it fits psi E's specification, not psi E's psi.
 
 ## Training-data fields
 
@@ -145,8 +125,8 @@ input it fits C3's specification, not C3's psi.
     seasonal reconstructions of annual or quarterly totals, with no climate input.
   - `process_AI_cholera_data()` drops `assumed_zero` AI rows.
 - **The calibration target** has kept `fourier_*` weeks since v0.47.1, down-weighted through
-  `confidence_weight`; `config_default` v7.0 has 15,365 imputed location-days in its 2018-01-01 to
-  2027-04-29 window (v6.1 and v6.2: 638 over 2023-01-01 to 2027-04-29).
+  `confidence_weight`; `config_default` v8.0 has 30,513 imputed location-days (`reported_tier`
+  3) in its 2018-01-01 to 2027-07-01 window.
   - Since v0.101.0, `config_default$reported_tier` (1 observed, 2 reconstructed, 3 imputed)
     keeps reconstructed and imputed weeks out of the dispersion estimates.
   - The deaths dispersion falls back to every scored week where the observed weeks are too few.
