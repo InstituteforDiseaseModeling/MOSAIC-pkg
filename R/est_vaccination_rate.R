@@ -1,4 +1,4 @@
-#' Estimate OCV Vaccination Rates
+#' Estimate Daily OCV Doses Administered
 #'
 #' This function processes vaccination data from WHO or GTFCC, redistributes doses based on a maximum daily rate, splits them into first and second doses, and calculates vaccination parameters for use in the MOSAIC cholera model. The processed data includes redistributed daily doses, cumulative doses, and the proportion of the population vaccinated. The results are saved as CSV files for downstream modeling.
 #'
@@ -16,8 +16,8 @@
 #' @return This function does not return an R object but saves the following files to the directory specified in \code{PATHS$MODEL_INPUT}:
 #' \itemize{
 #'   \item A redistributed vaccination data file named \code{"data_vaccinations_<suffix>_redistributed.csv"} where suffix is WHO, GTFCC, or GTFCC_WHO; its \code{doses_distributed_dose1} and \code{doses_distributed_dose2} columns split \code{doses_distributed} into first and second doses.
-#'   \item A parameter data frame for the vaccination rate (nu, all doses) named \code{"param_nu_vaccination_rate_<suffix>.csv"}.
-#'   \item Parameter data frames for the first-dose (\code{nu_1}) and second-dose (\code{nu_2}) rates named \code{"param_nu_1_vaccination_rate_<suffix>.csv"} and \code{"param_nu_2_vaccination_rate_<suffix>.csv"}; on every location-day \code{nu_1 + nu_2 = nu}.
+#'   \item A parameter data frame of the OCV doses administered per day (nu, all doses) named \code{"param_nu_vaccination_rate_<suffix>.csv"}.
+#'   \item Parameter data frames of the first-dose (\code{nu_1}) and second-dose (\code{nu_2}) doses per day named \code{"param_nu_1_vaccination_rate_<suffix>.csv"} and \code{"param_nu_2_vaccination_rate_<suffix>.csv"}; on every location-day \code{nu_1 + nu_2 = nu}.
 #' }
 #'
 #' @details
@@ -283,16 +283,16 @@ est_vaccination_rate <- function(PATHS,
      message(paste("Redistributed vaccination data saved to:", data_path))
 
 
-     # Parameter data frames for the vaccination rate: all doses (nu), first
-     # doses (nu_1) and second doses (nu_2)
+     # Parameter data frames of the OCV doses administered per day: all doses
+     # (nu), first doses (nu_1) and second doses (nu_2)
      nu_files <- .vacc_nu_files(PATHS$MODEL_INPUT, suffix)
      nu_params <- list(
           nu   = list(value = 'doses_distributed',
-                      description = 'vaccination rate absolute value'),
+                      description = 'OCV doses administered per day (all doses)'),
           nu_1 = list(value = 'doses_distributed_dose1',
-                      description = 'first-dose vaccination rate absolute value'),
+                      description = 'first-dose OCV doses administered per day'),
           nu_2 = list(value = 'doses_distributed_dose2',
-                      description = 'second-dose vaccination rate absolute value')
+                      description = 'second-dose OCV doses administered per day')
      )
      for (nm in names(nu_params)) {
           param_df <- MOSAIC::make_param_df(
@@ -305,7 +305,7 @@ est_vaccination_rate <- function(PATHS,
                parameter_value = redistributed_data_square[[nu_params[[nm]]$value]]
           )
           write.csv(param_df, nu_files[[nm]], row.names = FALSE)
-          message(glue::glue("Parameter data frame for vaccination rate ({nm}) saved to: {nu_files[[nm]]}"))
+          message(glue::glue("Parameter data frame of daily OCV doses ({nm}) saved to: {nu_files[[nm]]}"))
      }
 
 

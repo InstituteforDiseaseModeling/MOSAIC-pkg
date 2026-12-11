@@ -2,7 +2,7 @@
 % Please edit documentation in R/est_vaccination_rate.R
 \name{est_vaccination_rate}
 \alias{est_vaccination_rate}
-\title{Estimate OCV Vaccination Rates}
+\title{Estimate Daily OCV Doses Administered}
 \usage{
 est_vaccination_rate(
   PATHS,
@@ -32,8 +32,8 @@ est_vaccination_rate(
 This function does not return an R object but saves the following files to the directory specified in \code{PATHS$MODEL_INPUT}:
 \itemize{
 \item A redistributed vaccination data file named \code{"data_vaccinations_<suffix>_redistributed.csv"} where suffix is WHO, GTFCC, or GTFCC_WHO; its \code{doses_distributed_dose1} and \code{doses_distributed_dose2} columns split \code{doses_distributed} into first and second doses.
-\item A parameter data frame for the vaccination rate (nu, all doses) named \code{"param_nu_vaccination_rate_<suffix>.csv"}.
-\item Parameter data frames for the first-dose (\code{nu_1}) and second-dose (\code{nu_2}) rates named \code{"param_nu_1_vaccination_rate_<suffix>.csv"} and \code{"param_nu_2_vaccination_rate_<suffix>.csv"}; on every location-day \code{nu_1 + nu_2 = nu}.
+\item A parameter data frame of the OCV doses administered per day (nu, all doses) named \code{"param_nu_vaccination_rate_<suffix>.csv"}.
+\item Parameter data frames of the first-dose (\code{nu_1}) and second-dose (\code{nu_2}) doses per day named \code{"param_nu_1_vaccination_rate_<suffix>.csv"} and \code{"param_nu_2_vaccination_rate_<suffix>.csv"}; on every location-day \code{nu_1 + nu_2 = nu}.
 }
 }
 \description{
