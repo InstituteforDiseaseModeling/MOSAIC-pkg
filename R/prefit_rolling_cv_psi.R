@@ -4,7 +4,7 @@
 #' \code{T} (with \code{fit_date_stop = T}) and freezes each fit's daily psi
 #' prediction into a per-cutoff CSV under \code{dir_cache}. The frozen cache is
 #' consumed by \code{\link{run_rolling_cv}} via its \code{psi_cache} argument, so
-#' the (non-deterministic, expensive) psi fit is run exactly once per cutoff and
+#' the (expensive) psi fit is run exactly once per cutoff and
 #' the calibration backtest reuses the identical frozen psi across reruns.
 #'
 #' @details
