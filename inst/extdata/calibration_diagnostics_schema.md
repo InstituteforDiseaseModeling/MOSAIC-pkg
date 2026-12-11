@@ -43,7 +43,7 @@ A test checks that every field of a real calibration_diagnostics.json is named h
 | `khat_status` | string | e.g. `"0.12 (good)"`, `"undefined (weights nearly flat)"` |
 | `eta_star` | number or null | Largest η supported at the ESS target (diagnostic only since round 1) |
 | `eta_star_n_eff` | number or null | `eta_star × n_obs_scored` |
-| `flat_likelihood` | bool or null | TRUE iff `ess_untempered_frac >= status_thresholds$flat_ess_frac` (round 1; was `eta_star >= 0.999`); null when not assessable |
+| `flat_likelihood` | bool or null | TRUE iff `ess_untempered_frac >= status_thresholds$flat_ess_frac` and the untempered Kish ESS (`ess_untempered_frac × sims_used`) is at least 20 (round 2; round 1 had the share alone, before that `eta_star >= 0.999`); null when not assessed (fewer than two valid draws) |
 | `ess_growth_slope` | number or null | Log–log slope of ESS_all vs draws over the latter part of the run |
 | `sims_used` | integer | Valid draws used (finite likelihood); may be fewer than `n_simulations_successful` |
 | `sims_projected_for_target` | number or null | `sims_used × ess_all_target / ess_all` when the target is not met; null when met. Units: valid draws |
