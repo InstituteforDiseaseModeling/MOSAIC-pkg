@@ -258,6 +258,16 @@ process_cholera_surveillance_data <- function(PATHS, include_ai = FALSE) {
           warning(sprintf("Dropped %d row(s) with NA date_start before dedup.", n_bad_ds))
           all_df <- all_df[!is.na(all_df$date_start), ]
      }
+     # Guard: the square grid below is a sequence of Mondays joined on date_start, so a
+     # week keyed on any other day would silently fall out of the combined files (and an
+     # earliest row on another weekday would shift the whole grid off the Mondays).
+     not_monday <- as.POSIXlt(all_df$date_start)$wday != 1L
+     if (any(not_monday)) {
+          stop(sprintf(paste0("%d surveillance row(s) have a date_start that is not a Monday (source: %s; ",
+                              "first: %s). Weeks are keyed on the Monday of each Monday-Sunday week."),
+                       sum(not_monday), paste(sort(unique(all_df$source[not_monday])), collapse = ", "),
+                       format(min(all_df$date_start[not_monday]))), call. = FALSE)
+     }
      all_df$key <- paste(all_df$iso_code, as.character(all_df$date_start), sep = "_")
 
      # Trust tier of every row: 1 = observed (a direct WHO/JHU/SUPP row, or an AI
