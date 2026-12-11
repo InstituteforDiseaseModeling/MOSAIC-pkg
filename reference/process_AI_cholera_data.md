@@ -63,6 +63,12 @@ Invisibly returns the combined processed data frame. Side effect: writes
 We drop `"assumed_zero"` (default-zero assumptions with no evidentiary
 basis) and any other / missing method tag.
 
+**Country guard.** Only `iso_code %in% MOSAIC::iso_codes_mosaic` is
+kept. The AI repo also builds series for pilot countries outside the 40
+MOSAIC countries (Nepal, `data/NPL/`), which MOSAIC has no inputs for;
+they are dropped here and the excluded codes are reported with a
+message.
+
 The `source` column in the raw AI file tracks the agent's *collection
 method*, not data origin, so it is intentionally not carried through;
 [`process_cholera_surveillance_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/process_cholera_surveillance_data.md)

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,6 +38,11 @@
       <small>Source: <a href="https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.9.1" id="mosaic-191">MOSAIC 1.9.1<a class="anchor" aria-label="anchor" href="#mosaic-191"></a></h2>
+<ul><li>
+<code><a href="../reference/process_AI_cholera_data.html">process_AI_cholera_data()</a></code> keeps the MOSAIC countries only (<code>iso_code %in% iso_codes_mosaic</code>). The AI cholera repo also builds series for pilot countries outside the 40 (Nepal), which MOSAIC has no inputs for; they are dropped with a message naming the excluded codes, and the function stops if no MOSAIC-country rows remain. Output for the 40 countries is unchanged. Tested with and without a pilot-country file present.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.9.0" id="mosaic-190">MOSAIC 1.9.0<a class="anchor" aria-label="anchor" href="#mosaic-190"></a></h2>
 <p>The default data objects are rebuilt on the November 2026 data refresh, the “November version”: every automatable input re-run with observations up to 2026-11-30 (<code>config_default</code> v8.0, <code>priors_default</code> v19.0, psi E). No function changes; the only code edits are the re-derived NB dispersion panel trend and the likelihood implementation tag.</p>

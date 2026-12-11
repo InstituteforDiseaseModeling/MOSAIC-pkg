@@ -19,7 +19,7 @@ processed CSV that the surveillance combiner reads as a fourth source."><meta pr
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -106,6 +106,10 @@ likelihood applies per observation; the combiner treats them as imputed
 the dispersion estimates.</p></li>
 </ul><p>We drop <code>"assumed_zero"</code> (default-zero assumptions with no evidentiary
 basis) and any other / missing method tag.</p>
+<p><strong>Country guard.</strong> Only <code>iso_code %in% MOSAIC::iso_codes_mosaic</code>
+is kept. The AI repo also builds series for pilot countries outside the 40
+MOSAIC countries (Nepal, <code>data/NPL/</code>), which MOSAIC has no inputs for;
+they are dropped here and the excluded codes are reported with a message.</p>
 <p>The <code>source</code> column in the raw AI file tracks the agent's
 <em>collection method</em>, not data origin, so it is intentionally not carried
 through; <code><a href="process_cholera_surveillance_data.html">process_cholera_surveillance_data()</a></code> labels every row from this
