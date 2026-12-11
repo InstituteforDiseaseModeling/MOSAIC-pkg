@@ -57,3 +57,4 @@
 - [1.4.0 WS1 statistical core (2026-10-20)](project_v140_ws1_statistical_core.md) — ESS row = SPEC 16/5/6 but CIV k-hat 0.61 -> overall 15/6/6; PIT KL <= log 20, NA at ESS<20; JSON "NA"/name traps; posthoc "ok" broken until WS2
 - [1.4.0 theory red-team (2026-10-20)](project_v140_theory_redteam.md) — eta*-flat N-dependent; k-hat falls with N; MCE p90=1.28x noise; round-1 fixes: two greens 0.89->0.999, cost 2.22M; bootstrap not FPC
 - [Untempered ESS share f1 (2026-10-20)](reference_untempered_ess_share.md) — 1.4.0 flat rule f1>=0.01 is a prior-volume share: N-invariant, dimension-dependent (toy fixtures flag flat); N<=100 not assessed
+- [1.5.1 weekly aggregation review (2026-10-22)](project_v151_weekly_aggregation_review.md) — fit.weekly exact vs brute force; obs draws = weekly-NB blocks apportioned (offset 0 only); multi-loc panel sums partial observed

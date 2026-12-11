@@ -59,3 +59,5 @@
 - [v1.4.0 code red team](project_v140_code_redteam.md) — rolling-CV all-red trap, n_valid<2 no-status/no-JSON, eta*-NA false green, gate-vs-members split; rt_stub.R harness
 - [Deploy chain review checklist](deploy_chain_review_checklist.md) — deploy_v0103 traps: exit-0 post steps, live unpinned handoff, env knob leaks, stale RUNBOOK tags
 - [v1.5.0 post-cal review](project_v150_postcal_review.md) — SIGKILL resume harness, RNGkind worker-rebuild trap, reff_capture 3x RDS, HSIC behind plots (dashboard reads it)
+- [Location-names v1.7.0 review](project_location_names_review_v170.md) — parser sites left outside the split helper (convert_matrix_to_config first-match), O(n*L) split perf, ISO byte-identity recipe
+- [sim expected-mode review (v1.8.0)](project_sim_expected_mode_review_v180.md) — integer-site inventory, ulp-negative pro-rata trap, vacuous cov$calls test, mean-field 69x atto-fox

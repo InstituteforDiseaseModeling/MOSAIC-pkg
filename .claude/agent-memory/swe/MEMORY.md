@@ -47,3 +47,4 @@
 - [1.4.0 WS6 validation](project_v140_ws6_validation.md) — real stops = replay (same draws); measured ensemble memory model (config 65 B/cell, worker = base + |B|xconfig); HSIC 67 GB at p=916
 - [remote process-mgmt traps](reference_remote_process_mgmt_traps.md) — pkill -f matches your own ssh shell; pgrep -af field 0 is the PID; scheduler launch spacing
 - [calrep 1.5.1 traps](reference_calrep_v151_traps.md) — hand NAMESPACE S3method(grid::makeContent); jsonlite "_row"; test draw-time gTrees via grid.force+grab; key-sorted JSON compare
+- [run_MOSAIC validation placement + split traps](reference_run_mosaic_validation_placement.md) — config checks must precede dir wipe/1_inputs writes; X+tot_X ambiguity; inferred split hits seed_sim etc; O(P x L) at 290 loc

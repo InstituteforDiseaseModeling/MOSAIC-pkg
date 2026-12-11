@@ -32,3 +32,6 @@
 - [ZAF 2023 epicurve provenance](zaf_2023_epicurve_provenance.md) — sitrep #5 onset +2d to report dates, Karachi case, own deaths curve (Hammanskraal + Benoni + FS Parys from 25 May); NDoH 1,272 vs WHO 1,390
 - [Curated shapes: dating rules](feedback_curated_shapes_dating.md) — report-date curves (onset + lag), own deaths curve, verify week conventions at the source, attribute each date, guard totals
 - [OCV round split + GTFCC log semantics](ocv_round_split_provenance.md) — req_id I/G/D; nu_1/nu_2 + delivery-dated release; OPEN IC/nu double count; prop_vaccinated=doses/capita (SSD 141%); ZMB plot window
+- [Surveillance source provenance](surveillance-source-provenance.md) — "AI" rows hide WHO/JHU origins; JHU direct = OSF country rows; WHO = ArcGIS adm0_week
+- [AI surveillance snapshot lags](ai_surveillance_provenance.md) — AWD covers 26/40 MOSAIC; ai-repo WHO baseline and MOSAIC-data AI file can lag ees/audit commits
+- [WHO AWD API semantics](who-awd-api-semantics.md) — 2023+ adm0 only; ~monthly refresh; zero=no-report; deep unversioned revisions; GHO stops 2016
