@@ -375,8 +375,16 @@
           }
      }
 
-     if (length(per_seed_daily_by_country) == 0L)
-          stop(".psi_run_seed_ensemble: ALL seeds failed")
+     if (length(per_seed_daily_by_country) == 0L) {
+          # Name the cause: under parallel seeds the per-seed messages are
+          # printed by the workers, not this session.
+          fi  <- do.call(rbind, fit_rows)
+          hit <- which(!is.na(fi$error))[1]
+          stop(sprintf(".psi_run_seed_ensemble: ALL seeds failed (%d). First error (seed %s): %s",
+                       nrow(fi), fi$seed[if (is.na(hit)) 1L else hit],
+                       if (is.na(hit)) "no error captured" else fi$error[hit]),
+               call. = FALSE)
+     }
 
      # A partial failure silently shrinks the ensemble the manifest describes;
      # say so, with each failed seed's error.

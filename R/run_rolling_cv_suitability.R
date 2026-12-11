@@ -361,6 +361,12 @@
      }
      if (!file.exists(source_csv))
           stop("est_suitability: suitability CSV not found at ", source_csv, call. = FALSE)
+     # The R packages can be present without a usable Python TensorFlow; find
+     # out before reading the panel and building the data bundle, not when every
+     # seed fails. Importing TF runs no op, so the thread caps still apply later.
+     if (!reticulate::py_module_available("tensorflow"))
+          stop("est_suitability(architecture='lstm_v2_hierarchical_film') needs the Python 'tensorflow' module, which the active Python environment cannot import. Run MOSAIC::install_dependencies() and MOSAIC::check_dependencies().",
+               call. = FALSE)
 
      ac <- .psi_load_arch_control(arch_control)
      features        <- .psi_resolve_features(feature_set, source_csv)

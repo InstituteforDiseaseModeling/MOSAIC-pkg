@@ -41,6 +41,34 @@ test_that("a partial seed failure warns with the failed seeds and their errors",
      expect_true(all(is.na(ens$fit_info$error[ens$fit_info$status == "ok"])))
 })
 
+test_that("an all-seeds failure names the first seed's error", {
+     # Red team 2026-12, ML-7: the stop() gave no cause, and under parallel seeds
+     # the per-seed messages are printed by the workers, not this session.
+     no_tf <- function(data_bundle, seed, hyperparams)
+          stop(sprintf("No module named 'tensorflow' (seed %d)", seed))
+     expect_error(
+          suppressMessages(MOSAIC:::.psi_run_seed_ensemble(
+               no_tf, mk_seed_bundle(), seeds = c(11L, 22L), verbose = FALSE)),
+          "ALL seeds failed \\(2\\)\\. First error \\(seed 11\\): No module named 'tensorflow' \\(seed 11\\)")
+})
+
+test_that("est_suitability(lstm_v2) stops before the data steps when tensorflow is not importable", {
+     # Red team 2026-12, ML-7: only the keras3/reticulate R packages were checked,
+     # so a broken Python environment surfaced after the panel load and bundle
+     # build, as every seed failing.
+     skip_if_not_installed("keras3")
+     skip_if_not_installed("reticulate")
+     csv <- withr::local_tempfile(fileext = ".csv")
+     writeLines("iso_code,date,cases", csv)
+     local_mocked_bindings(py_module_available = function(module) FALSE, .package = "reticulate")
+     local_mocked_bindings(.psi_load_arch_control = function(...) stop("reached the data steps"),
+                           .package = "MOSAIC")
+     expect_error(
+          MOSAIC:::.est_suitability_lstm_v2(PATHS = list(MODEL_INPUT = tempdir()),
+                                            source_csv = csv, verbose = FALSE),
+          "Python 'tensorflow' module.*install_dependencies\\(\\)")
+})
+
 test_that("no warning when every seed succeeds", {
      ok_fit <- function(data_bundle, seed, hyperparams)
           list(pred = rep(0.4, length(data_bundle$dates_pred)), n_epochs = 5L)
