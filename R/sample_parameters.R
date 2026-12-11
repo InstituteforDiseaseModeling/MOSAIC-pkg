@@ -611,13 +611,14 @@ sample_parameters <- function(
             sampled_values[i] <- NA
             failed_locations <- c(failed_locations, iso)
           } else if (is.na(sampled_value)) {
-            # Sampling returned NA (e.g. NA prior parameters): fall back to the config value
+            # Sampling returned NA (e.g. NA prior parameters): fall back to the config value,
+            # warning once per parameter and location as the global sampler does
             if (param_name %in% names(config_sampled)) {
               default_value <- config_sampled[[param_name]][i]
-              if (verbose) {
-                message("Prior contains NA for ", param_name, " in ", iso,
-                        ", using default value: ", default_value)
-              }
+              .mosaic_warn_once(paste0("location_prior_na_", param_name, "_", iso), paste0(
+                "Prior for location parameter '", param_name, "' in ", iso, " returned NA ",
+                "(failed or NA hyperparameters); keeping the config value ",
+                .format_verbose_value(default_value), "."))
               sampled_values[i] <- default_value
             } else {
               warning("Cannot fall back to default for ", param_name, " in ", iso)
