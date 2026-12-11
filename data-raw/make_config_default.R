@@ -103,10 +103,13 @@ psi_dates <- read.csv(psi_path)[, c("iso_code", "date")]
 psi_dates$date <- as.Date(psi_dates$date)
 psi_dates <- psi_dates[psi_dates$iso_code %in% j, ]
 last_by_iso <- tapply(as.integer(psi_dates$date), psi_dates$iso_code, max, na.rm = TRUE)
+# A location without psi would get an all-NA psi_jt row (with an NA row name)
+# that make_simulation_config() accepts and the engine rejects only at run time,
+# so stop here, at the cause.
 missing_iso <- setdiff(j, names(last_by_iso))
 if (length(missing_iso) > 0) {
-     warning(sprintf(
-          "No psi predictions for %d modeled location(s): %s. Excluded from the common-coverage window.",
+     stop(sprintf(
+          "No psi predictions for %d modeled location(s): %s. psi_jt would carry an all-NA row for each. Re-run est_suitability() with every location in its panel (compile_suitability_data() warns about locations with no climate data).",
           length(missing_iso), paste(missing_iso, collapse = ", ")))
 }
 date_stop <- as.Date(min(last_by_iso, na.rm = TRUE), origin = "1970-01-01")

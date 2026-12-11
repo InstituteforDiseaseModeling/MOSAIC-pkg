@@ -324,6 +324,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
 
      message(sprintf("After merge: %d observations, columns: %s",
                      nrow(d), paste(head(names(d), 10), collapse = ", ")))
+     .csd_warn_missing_climate(d, iso_codes_mosaic)
 
      # DA-01 build-time guard. Duplicate (iso_code, year, week) keys mean an
      # upstream processor has paired CALENDAR year with ISO week, which date-stamps
@@ -2095,4 +2096,19 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
           return(p_legacy)
      }
      p_cur
+}
+
+# Warn about MOSAIC locations absent from the merged panel. The panel is built
+# on the climate rows (merge(..., all.y = TRUE)), so a location with no climate
+# data drops out of it silently, and est_suitability() then predicts no psi for
+# it. Returns the missing codes invisibly (character(0) when none).
+#' @keywords internal
+#' @noRd
+.csd_warn_missing_climate <- function(d, iso_expected) {
+     missing <- sort(setdiff(iso_expected, unique(d$iso_code)))
+     if (length(missing) > 0L)
+          warning(sprintf(
+               "compile_suitability_data: no climate data for %d MOSAIC location(s): %s. They are absent from the suitability panel, so est_suitability() predicts no psi for them; check the climate parquet files in PATHS$DATA_CLIMATE.",
+               length(missing), paste(missing, collapse = ", ")), call. = FALSE)
+     invisible(missing)
 }
