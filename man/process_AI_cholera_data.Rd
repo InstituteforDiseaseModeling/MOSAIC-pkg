@@ -54,6 +54,11 @@ the dispersion estimates.
 We drop \code{"assumed_zero"} (default-zero assumptions with no evidentiary
 basis) and any other / missing method tag.
 
+\strong{Country guard.} Only \code{iso_code \%in\% MOSAIC::iso_codes_mosaic}
+is kept. The AI repo also builds series for pilot countries outside the 40
+MOSAIC countries (Nepal, \code{data/NPL/}), which MOSAIC has no inputs for;
+they are dropped here and the excluded codes are reported with a message.
+
 The \code{source} column in the raw AI file tracks the agent's
 \emph{collection method}, not data origin, so it is intentionally not carried
 through; \code{process_cholera_surveillance_data()} labels every row from this

@@ -77,3 +77,53 @@ test_that("process_AI_cholera_data errors when the repo data dir is missing", {
   PATHS <- list(AI_CHOLERA_REPO = tempfile("nope"), DATA_AI_WEEKLY = tempfile("out"))
   expect_error(process_AI_cholera_data(PATHS), "not found")
 })
+
+test_that("process_AI_cholera_data drops non-MOSAIC pilot countries (NPL) with a message", {
+  tmp  <- withr::local_tempdir()
+  repo <- file.path(tmp, "repo")
+  ws <- seq(as.Date("2024-06-03"), by = "week", length.out = 3)
+  mk <- function(iso) data.frame(iso_code = iso, year = 2024,
+                                 iso_week = as.integer(format(ws, "%V")),
+                                 week_start = as.character(ws), week_end = as.character(ws + 6),
+                                 sCh = c(5, 7, 9), deaths = 0, source = "AI",
+                                 confidence_weight = 0.9, disaggregation_method = "observed",
+                                 stringsAsFactors = FALSE)
+  for (iso in c("MOZ", "NPL")) {
+    d <- file.path(repo, "data", iso); dir.create(d, recursive = TRUE)
+    utils::write.csv(mk(iso), file.path(d, sprintf("cholera_weekly_%s.csv", iso)), row.names = FALSE)
+  }
+  # A confirmed-case pilot series also matches the file pattern; it has no sCh
+  # column, so read_one() skips it before the country guard is even reached.
+  utils::write.csv(data.frame(iso_code = "NPL", year = 2024, iso_week = 23, week_start = "2024-06-03",
+                              week_end = "2024-06-09", cCh = 3, deaths = 0, source = "AI",
+                              confidence_weight = 0.9, disaggregation_method = "observed"),
+                   file.path(repo, "data", "NPL", "cholera_weekly_confirmed_NPL.csv"), row.names = FALSE)
+
+  expect_message(
+    res <- process_AI_cholera_data(list(AI_CHOLERA_REPO = repo, DATA_AI_WEEKLY = file.path(tmp, "out"))),
+    "non-MOSAIC country code\\(s\\): NPL")
+  expect_equal(unique(res$iso_code), "MOZ")
+  expect_equal(nrow(res), 3L)
+})
+
+test_that("process_AI_cholera_data output is unchanged by the presence of a pilot file", {
+  tmp  <- withr::local_tempdir()
+  repo <- file.path(tmp, "repo")
+  ws <- seq(as.Date("2024-06-03"), by = "week", length.out = 3)
+  d <- file.path(repo, "data", "MOZ"); dir.create(d, recursive = TRUE)
+  utils::write.csv(data.frame(iso_code = "MOZ", year = 2024, iso_week = as.integer(format(ws, "%V")),
+                              week_start = as.character(ws), week_end = as.character(ws + 6),
+                              sCh = c(5, 7, 9), deaths = 0, source = "AI", confidence_weight = 0.9,
+                              disaggregation_method = "observed", stringsAsFactors = FALSE),
+                   file.path(d, "cholera_weekly_MOZ.csv"), row.names = FALSE)
+  before <- suppressMessages(process_AI_cholera_data(list(AI_CHOLERA_REPO = repo, DATA_AI_WEEKLY = file.path(tmp, "o1"))))
+  n <- file.path(repo, "data", "NPL"); dir.create(n)
+  utils::write.csv(data.frame(iso_code = "NPL", year = 2024, iso_week = 23, week_start = "2024-06-03",
+                              week_end = "2024-06-09", sCh = 50, deaths = 0, source = "AI",
+                              confidence_weight = 0.9, disaggregation_method = "observed"),
+                   file.path(n, "cholera_weekly_NPL.csv"), row.names = FALSE)
+  after <- suppressMessages(process_AI_cholera_data(list(AI_CHOLERA_REPO = repo, DATA_AI_WEEKLY = file.path(tmp, "o2"))))
+  expect_identical(before, after)
+  expect_identical(readLines(file.path(tmp, "o1", "cholera_country_weekly_processed.csv")),
+                   readLines(file.path(tmp, "o2", "cholera_country_weekly_processed.csv")))
+})

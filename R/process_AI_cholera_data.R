@@ -31,6 +31,11 @@
 #' We drop \code{"assumed_zero"} (default-zero assumptions with no evidentiary
 #' basis) and any other / missing method tag.
 #'
+#' \strong{Country guard.} Only \code{iso_code \%in\% MOSAIC::iso_codes_mosaic}
+#' is kept. The AI repo also builds series for pilot countries outside the 40
+#' MOSAIC countries (Nepal, \code{data/NPL/}), which MOSAIC has no inputs for;
+#' they are dropped here and the excluded codes are reported with a message.
+#'
 #' The \code{source} column in the raw AI file tracks the agent's
 #' \emph{collection method}, not data origin, so it is intentionally not carried
 #' through; \code{process_cholera_surveillance_data()} labels every row from this
@@ -97,6 +102,18 @@ process_AI_cholera_data <- function(PATHS) {
      ai <- do.call(rbind, lapply(parts, function(x)
           x[, c("iso_code", "year", "iso_week", "week_start", "week_end",
                 "sCh", "deaths", "confidence_weight", "disaggregation_method")]))
+
+     # Country guard: keep the MOSAIC countries only. Pilot countries in the AI
+     # repo (e.g. NPL) have no shapefiles, climate, mobility or suitability
+     # inputs here, so they must not enter the combined surveillance data.
+     excluded <- sort(setdiff(unique(ai$iso_code), MOSAIC::iso_codes_mosaic))
+     if (length(excluded) > 0) {
+          message(sprintf(
+               "AI cholera: excluding %d row(s) for non-MOSAIC country code(s): %s",
+               sum(ai$iso_code %in% excluded), paste(excluded, collapse = ", ")))
+          ai <- ai[ai$iso_code %in% MOSAIC::iso_codes_mosaic, , drop = FALSE]
+     }
+     if (nrow(ai) == 0) stop("No MOSAIC-country AI rows passed the filters.", call. = FALSE)
 
      week_start <- as.Date(ai$week_start)
      out <- data.frame(

@@ -1,3 +1,7 @@
+# MOSAIC 1.9.1
+
+- `process_AI_cholera_data()` keeps the MOSAIC countries only (`iso_code %in% iso_codes_mosaic`). The AI cholera repo also builds series for pilot countries outside the 40 (Nepal), which MOSAIC has no inputs for; they are dropped with a message naming the excluded codes, and the function stops if no MOSAIC-country rows remain. Output for the 40 countries is unchanged. Tested with and without a pilot-country file present.
+
 # MOSAIC 1.9.0
 
 The default data objects are rebuilt on the November 2026 data refresh, the "November version": every automatable input re-run with observations up to 2026-11-30 (`config_default` v8.0, `priors_default` v19.0, psi E). No function changes; the only code edits are the re-derived NB dispersion panel trend and the likelihood implementation tag.
