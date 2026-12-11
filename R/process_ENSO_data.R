@@ -20,7 +20,9 @@
 #'   horizon and direct IOD coverage); pass \code{"bom"} for the legacy source.
 #'
 #' @return Invisibly returns the path to the output directory. Writes three CSV files:
-#' \code{enso_daily.csv}, \code{enso_weekly.csv}, \code{enso_monthly.csv}.
+#' \code{enso_daily.csv}, \code{enso_weekly.csv}, \code{enso_monthly.csv}. If any
+#' of the three compiled files is missing, the function stops before writing
+#' anything, so the three outputs always come from one compile.
 #'
 #' @details
 #' The function reads from the most recent compiled download for the chosen
@@ -34,6 +36,18 @@
 #' values: \code{historical}, \code{observed}, \code{forecast}. The NMME source
 #' carries an extra \code{model} provenance column (e.g. \code{ENSMEAN}); it is
 #' dropped here so the written schema is identical regardless of \code{source}.
+#'
+#' \strong{BOM relative Nino indices.} enso-data anchors each month on its first
+#' day with the priority NOAA, then BOM observed, then the forecast. When NOAA
+#' has not yet published a month, the Nino 3, 3.4 and 4 values for it come from
+#' BOM's relative indices, which run about 1 degC below NOAA's and put a
+#' spurious dip or spike at the end of the observed record. These rows are
+#' labelled \code{observed} without an NMME \code{model} (the BOM compile has
+#' no \code{model} column). They are written unchanged, with a warning naming
+#' the indices and dates. The psi fits replaced them by hand with the
+#' compile's NMME anchors (psi C3 for 2026-09-01, psi E for 2026-11-01; the
+#' script is \code{processed/psi_provenance/v1.9.0_E/nmme_gapfill_anchor_E.py}
+#' in MOSAIC-data).
 #'
 #' @export
 process_enso_data <- function(PATHS, source = c("nmme", "bom")) {
@@ -58,21 +72,37 @@ process_enso_data <- function(PATHS, source = c("nmme", "bom")) {
 
      message("Reading ENSO data from: ", compiled_dir)
 
+     frequencies <- c("daily", "weekly", "monthly")
+     src_files <- file.path(compiled_dir, paste0("compiled_ENSO_", src_tag, "_", frequencies, ".csv"))
+
+     # All three or nothing: writing the frequencies that exist would leave
+     # enso_*.csv files from different compiles side by side.
+     missing <- !file.exists(src_files)
+     if (any(missing)) {
+          stop("Missing ", src_tag, " compiled file(s) in ", compiled_dir, ": ",
+               paste(basename(src_files[missing]), collapse = ", "),
+               "\nNothing was written.", call. = FALSE)
+     }
+
      # Ensure output directory exists
      dir.create(PATHS$DATA_ENSO, recursive = TRUE, showWarnings = FALSE)
 
-     frequencies <- c("daily", "weekly", "monthly")
+     bom_rel <- list()
 
-     for (freq in frequencies) {
+     for (i in seq_along(frequencies)) {
 
-          src_file <- file.path(compiled_dir, paste0("compiled_ENSO_", src_tag, "_", freq, ".csv"))
+          freq <- frequencies[i]
+          d <- utils::read.csv(src_files[i], stringsAsFactors = FALSE)
 
-          if (!file.exists(src_file)) {
-               warning("Missing ", src_tag, " compiled file: ", src_file)
-               next
+          rel <- .enso_bom_relative_rows(d)
+          if (any(rel)) {
+               daily <- "date" %in% names(d)
+               bom_rel[[freq]] <- data.frame(
+                    variable = d[["variable"]][rel],
+                    from     = as.Date(d[[if (daily) "date" else "date_start"]][rel]),
+                    to       = as.Date(d[[if (daily) "date" else "date_stop"]][rel]),
+                    stringsAsFactors = FALSE)
           }
-
-          d <- utils::read.csv(src_file, stringsAsFactors = FALSE)
 
           # Select baseline-corrected value, drop raw
           d$value <- d$value_adj
@@ -91,6 +121,36 @@ process_enso_data <- function(PATHS, source = c("nmme", "bom")) {
                           paste(unique(d$variable), collapse = ", ")))
      }
 
+     if (length(bom_rel) > 0L) {
+          b <- do.call(rbind, bom_rel)
+          spans <- vapply(sort(unique(b$variable)), function(v) {
+               sprintf("%s %s to %s", v, format(min(b$from[b$variable == v])),
+                       format(max(b$to[b$variable == v])))
+          }, character(1))
+          warning(sprintf(paste0(
+               "%s compile: Nino rows labelled 'observed' without an NMME model are BOM's ",
+               "relative indices, about 1 degC below NOAA's (%s). They were written unchanged; ",
+               "enso-data uses them when NOAA has not published the month yet. psi C3 and E ",
+               "replaced such anchors with the compile's NMME anchors (MOSAIC-data ",
+               "processed/psi_provenance/v1.9.0_E/nmme_gapfill_anchor_E.py)."),
+               src_tag, paste(spans, collapse = "; ")), call. = FALSE)
+     }
+
      message("ENSO data processing complete.")
      invisible(PATHS$DATA_ENSO)
+}
+
+
+#' Nino rows an enso-data compile took from BOM's relative indices
+#'
+#' @param d A compiled enso-data frame (\code{variable}, \code{data_source} and,
+#'   for NMME, \code{model}).
+#' @return Logical vector along \code{d}: TRUE for ENSO3, ENSO34 and ENSO4 rows
+#'   labelled \code{observed} without an NMME model (the BOM compile has no
+#'   \code{model} column, so all of its observed Nino rows are BOM's).
+#' @noRd
+.enso_bom_relative_rows <- function(d) {
+     mdl <- if ("model" %in% names(d)) as.character(d[["model"]]) else rep(NA_character_, nrow(d))
+     d[["variable"]] %in% c("ENSO3", "ENSO34", "ENSO4") & d[["data_source"]] %in% "observed" &
+          (is.na(mdl) | mdl == "")
 }

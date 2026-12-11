@@ -24,7 +24,9 @@ horizon and direct IOD coverage); pass \code{"bom"} for the legacy source.}
 }
 \value{
 Invisibly returns the path to the output directory. Writes three CSV files:
-\code{enso_daily.csv}, \code{enso_weekly.csv}, \code{enso_monthly.csv}.
+\code{enso_daily.csv}, \code{enso_weekly.csv}, \code{enso_monthly.csv}. If any
+of the three compiled files is missing, the function stops before writing
+anything, so the three outputs always come from one compile.
 }
 \description{
 Reads compiled ENSO/IOD data from the enso-data Python pipeline repository
@@ -44,4 +46,16 @@ and renamed to \code{value}. The \code{data_source} column is retained with
 values: \code{historical}, \code{observed}, \code{forecast}. The NMME source
 carries an extra \code{model} provenance column (e.g. \code{ENSMEAN}); it is
 dropped here so the written schema is identical regardless of \code{source}.
+
+\strong{BOM relative Nino indices.} enso-data anchors each month on its first
+day with the priority NOAA, then BOM observed, then the forecast. When NOAA
+has not yet published a month, the Nino 3, 3.4 and 4 values for it come from
+BOM's relative indices, which run about 1 degC below NOAA's and put a
+spurious dip or spike at the end of the observed record. These rows are
+labelled \code{observed} without an NMME \code{model} (the BOM compile has
+no \code{model} column). They are written unchanged, with a warning naming
+the indices and dates. The psi fits replaced them by hand with the
+compile's NMME anchors (psi C3 for 2026-09-01, psi E for 2026-11-01; the
+script is \code{processed/psi_provenance/v1.9.0_E/nmme_gapfill_anchor_E.py}
+in MOSAIC-data).
 }
