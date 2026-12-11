@@ -108,6 +108,9 @@
 #'     week it raises 4-10 false outbreaks per 10 years with \code{raw_weeks = 2} (17 with 3), where the
 #'     smooth raises none; raising \code{growth_z} barely helps (6 at \code{growth_z = 3}). In Poisson
 #'     noise it raises almost none. The settings were chosen on the smooth.
+#'   \item The full-series smooth needs n reported weeks with n > \code{gcv_gamma} x min(n, 2) (three at
+#'     the default \code{gcv_gamma}): with fewer the GCV score is undefined at every lambda, and the
+#'     result is the empty table, with a warning.
 #'   \item The real-time 95% growth intervals at the newest week under-cover.
 #'   \item A reporting gap of seven or more weeks always ends an outbreak.
 #'   \item An onset at the first analysed week or just after an unreported week
@@ -271,6 +274,15 @@ calc_outbreak_onset <- function(cases, week_start, population,
                series$r_lo <- sig$r - 1.96 * sig$se; series$r_hi <- sig$r + 1.96 * sig$se
                series$threshold <- res$threshold
                thr_at <- res$threshold
+          } else if (rule == "growth" && mode == "retrospective" &&
+                     sum(obs) <= s$gcv_gamma * min(sum(obs), 2)) {
+               # The penalty leaves a straight line, so the effective degrees of freedom never fall
+               # below min(n, 2) for n reported weeks, and the GCV score n x dev / (n - gcv_gamma x
+               # edf)^2 has no finite value at any lambda: the series is too short to smooth.
+               warning(sprintf(paste0("calc_outbreak_onset: too few reported weeks to smooth (%d; the GCV ",
+                                      "score needs more than gcv_gamma x min(weeks, 2) = %s), so no outbreak ",
+                                      "is reported."), sum(obs), format(s$gcv_gamma * min(sum(obs), 2))),
+                       call. = FALSE)
           } else if (rule == "growth" && mode == "retrospective") {
                basis <- .onset_basis(n, s$segment_weeks)
                fit <- .onset_qp_fit(yz[obs], which(obs), basis, lambda, s$gcv_gamma)
