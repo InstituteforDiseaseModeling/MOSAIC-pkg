@@ -31,7 +31,7 @@
 #' We drop \code{"assumed_zero"} (default-zero assumptions with no evidentiary
 #' basis) and any other / missing method tag.
 #'
-#' \strong{Country guard.} Only \code{iso_code \%in\% MOSAIC::iso_codes_mosaic}
+#' \strong{Country guard.} Only `iso_code %in% MOSAIC::iso_codes_mosaic`
 #' is kept. The AI repo also builds series for pilot countries outside the 40
 #' MOSAIC countries (Nepal, \code{data/NPL/}), which MOSAIC has no inputs for;
 #' they are dropped here and the excluded codes are reported with a message.
