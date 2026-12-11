@@ -32,11 +32,15 @@
 #' @param results_file Path to \code{samples.parquet} containing calibration results.
 #' @param priors_file Path to \code{priors.json} (used for parameter descriptions).
 #' @param output_dir Optional directory to write \code{parameter_sensitivity.csv} (the \code{sens_df} columns plus run-level \code{weighting} and \code{n_used}). When \code{NULL} (default) no file is written.
-#' @param n_samples Maximum number of posterior draws to use. Samples are drawn
-#'   with replacement using the ensemble members' weights (\code{weight_best},
-#'   or \code{weight_best_opt} when \code{subset_col = "is_best_subset_opt"}),
-#'   the posterior the other outputs use; a file without them falls back to
-#'   \code{weight_all} (all valid draws). Default 2000.
+#' @param n_samples Maximum number of posterior draws to use. Distinct draws
+#'   are chosen without replacement, with probability proportional to the
+#'   ensemble members' weights (\code{weight_best}, or \code{weight_best_opt}
+#'   when \code{subset_col = "is_best_subset_opt"}), the posterior the other
+#'   outputs use; a file without them falls back to \code{weight_all} (all
+#'   valid draws). At most the Kish ESS of those weights is drawn: rows that a
+#'   with-replacement resample repeats look like dependence to HSIC and made
+#'   nearly every parameter significant. Fewer than 200 draws use the
+#'   U-statistic. Default 2000.
 #' @param kernel Kernel type for input parameters passed to
 #'   \code{\link[sensitivity]{sensiHSIC}}. One of \code{"rbf"} (default),
 #'   \code{"laplace"}, or \code{"dcov"}.
@@ -154,15 +158,24 @@ calc_model_parameter_sensitivity <- function(results_file,
     if (!is.null(w_post) && ess_post >= ess_threshold) {
       w <- w_post
       w[!is.finite(w) | w < 0] <- 0
-      idx <- sample(n_total, size = n_use, prob = w + .Machine$double.eps, replace = TRUE)
+      # Distinct draws, chosen with probability proportional to the weights,
+      # at most floor(Kish ESS) of them. A with-replacement resample repeats
+      # the heavy draws (2,000 rows from members of Kish ESS ~250 repeat each
+      # about eight times); repeated rows coincide in both Gram matrices, so
+      # HSIC read them as dependence and gave p < 0.05 for nearly every
+      # parameter independent of the likelihood. The 1e-9 keeps n equal
+      # weights, whose Kish ESS falls a few ulp below n, at n draws.
+      n_use <- min(n_use, floor(ess_post * (1 + 1e-9)), sum(w > 0))
+      idx <- sample(n_total, size = n_use, prob = w, replace = FALSE)
       subset_label <- if (identical(post_wcol, "weight_all")) "posterior-weighted by weight_all (all valid draws)"
                       else sprintf("ensemble members, weighted by %s", post_wcol)
+      estimator_type <- if (n_use < 200) "U-stat" else "V-stat"
     } else {
       idx <- sample(n_total, size = n_use, replace = FALSE)
       subset_label <- "uniform"
+      estimator_type <- "V-stat"
     }
     sims_sub <- sims[idx, ]
-    estimator_type <- "V-stat"
   }
 
   # Remove zero-variance columns again after subset selection
