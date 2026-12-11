@@ -486,7 +486,7 @@ calc_model_convergence_status <- function(results_dir,
       ess = paste(">=", .mosaic_format_status_value(num(ck$threshold_green))),
       mce = sprintf("<= %.0f%%", 100 * num(ck$threshold_green)),
       khat = paste("<", num(ck$threshold_green)),
-      informativeness = "< 1", "-")
+      informativeness = sprintf("< %s", format(num(ck$threshold_green))), "-")
     add(as.character(ck$label %||% ck$check), as.character(ck$reason %||% ""), ttxt, vtxt,
         col2st(ck$colour), as.expression(bquote(bold(.(as.character(ck$label %||% ck$check))))))
   }
