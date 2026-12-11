@@ -31,7 +31,8 @@ calc_model_likelihood(
   sigma_peak_time = 1,
   sigma_peak_log = 0.5,
   wis_quantiles = c(0.025, 0.25, 0.5, 0.75, 0.975),
-  cumulative_timepoints = c(0.25, 0.5, 0.75, 1)
+  cumulative_timepoints = c(0.25, 0.5, 0.75, 1),
+  return_ll_locations = FALSE
 )
 }
 \arguments{
@@ -134,9 +135,19 @@ by \code{N_obs / N_peaks}. Default \code{0} (OFF); set > 0 to enable.}
 \item{wis_quantiles}{Quantiles for WIS if enabled.}
 
 \item{cumulative_timepoints}{Fractions for cumulative progression.}
+
+\item{return_ll_locations}{Logical (default \code{FALSE}). When \code{TRUE},
+the returned total carries the attribute \code{"ll_locations"}: the
+per-location log-likelihoods (location weight applied) whose sum, dropping
+\code{NA}, is the total. \code{NA} marks a location with nothing to score
+and \code{-Inf} a non-finite one; names are \code{config$location_name}
+when it has one entry per location. The value itself is unchanged, and an
+\code{NA_real_} return (nothing scorable anywhere) carries no attribute.
+\code{FALSE} returns exactly what earlier versions returned.}
 }
 \value{
 Scalar total log-likelihood (finite), \code{-Inf} if non-finite,
+(with attribute \code{"ll_locations"} when \code{return_ll_locations = TRUE}),
 or \code{NA_real_} if no location has data to score. A location has none
 when neither channel can be scored: a weekly core needs three scored weeks
 (weighted: a weight sum of three), a per-time-step core or a shape term

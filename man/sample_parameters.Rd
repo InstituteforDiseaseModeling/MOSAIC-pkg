@@ -87,6 +87,16 @@ do. A returned config is marked with the attribute
 \code{psi_jt} is left as is when every psi_star flag is FALSE, and
 sampling stops with an error when any psi_star flag is TRUE, so the
 transform is never applied twice.
+\item sample_iota_imp: Importation rate \code{iota_imp_j}, one value per
+location (default FALSE). Each location draws from
+\code{priors$parameters_location$iota_imp_j$location[[code]]} (a lognormal
+is expected; \code{fixed} at 0 pins a location off), falling back to
+\code{priors$parameters_global$iota_imp_j} where a location has none; with
+neither, sampling stops with an error. The draws are made after the
+initial conditions, so turning the flag on leaves every other parameter's
+draw unchanged. FALSE keeps \code{config$iota_imp_j} as is (absent means
+the importation term is off). The term needs \code{external_pressure_jt}
+in the config (\code{\link{calc_external_pressure}()}).
 \item sample_initial_conditions: Initial condition proportions (default TRUE).
 V1, V2, E, I and R are drawn from their per-location priors and S is
 the residual, so the \code{prop_S_initial} prior is not used.

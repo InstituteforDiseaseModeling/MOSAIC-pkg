@@ -438,6 +438,16 @@ sim_phase_human_to_human <- function(state, par, ctl, tick) {
      # (humantohuman.py:159-161); a negative rate would make `-expm1(-rate)`
      # exceed 1 and the binomial reject it.
      rate <- pmax(rate, 0)
+
+     # Exogenous importation (optional; .sim_importation() in sim_params.R).
+     # The per-susceptible hazard iota_imp_j * external_pressure_jt is ADDED to
+     # this rate, so imported and local human infections come out of the one
+     # binomial draw below: switching the term on changes a draw's probability
+     # but never the number of variates, and switching it off (the default)
+     # leaves this phase untouched. Imported infections are therefore counted
+     # in `incidence_human`, and the hazard in `Lambda`.
+     if (isTRUE(par$importation)) rate <- rate + par$lambda_imp_jt[here, ]
+
      rn$Lambda <- rate
 
      # Drawn on S[tick + 1], after mortality and the waning inflows.

@@ -68,6 +68,14 @@ cases central line is the median. Matching a v0.100.1 likelihood also
 needs that run's \code{nb_k_cases} (its \code{nb_dispersion.csv}) and a
 config without \code{reported_tier}; resume refuses to pool with v0.100.1
 simulations either way
+\item \code{save_ll_locations}: \code{TRUE} writes the per-location
+log-likelihoods as columns \code{ll_<location_name>} of
+\code{samples.parquet}, right after \code{likelihood} (default:
+\code{FALSE}). They are the terms the total sums (location weights
+applied; \code{NA} where a location has nothing to score). With
+\code{n_iterations > 1} each is collapsed by its own log-mean-exp, so they
+then need not sum to \code{likelihood}. Diagnostic only: they are never
+weighted or treated as parameters
 \item ... (see \code{mosaic_control_defaults()} for complete list)
 }}
 

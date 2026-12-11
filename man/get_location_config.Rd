@@ -4,13 +4,30 @@
 \alias{get_location_config}
 \title{Get Location-Specific Configuration}
 \usage{
-get_location_config(iso, config = NULL)
+get_location_config(iso, config = NULL, external_pressure = FALSE, ...)
 }
 \arguments{
 \item{iso}{Character vector of ISO3 country codes to extract (e.g., "ETH" or c("ETH", "KEN")).}
 
 \item{config}{A configuration list object in the format of MOSAIC::config_default.
 If NULL, will use MOSAIC::config_default.}
+
+\item{external_pressure}{Logical (default \code{FALSE}). When \code{TRUE},
+the locations that are dropped become an external source of infection for
+the kept ones: their observed \code{reported_cases} are turned into
+\code{external_pressure_jt} for the kept locations by
+\code{\link{calc_external_pressure}()}, using the FULL config's
+coordinates, \code{N_j_initial}, \code{tau_i}, \code{mobility_omega},
+\code{mobility_gamma}, \code{rho}, \code{sigma} and \code{chi_epidemic}.
+Any \code{external_pressure_jt} the config already carries (pressure from
+locations outside it) is subset and added to. The dropped locations' cases
+are not kept in the returned config, so they are never scored. The engine
+uses the pressure only where \code{iota_imp_j > 0} (see
+\code{sample_iota_imp} in \code{\link{sample_parameters}()}).}
+
+\item{...}{Passed to \code{calc_external_pressure()} when
+\code{external_pressure = TRUE}, to override \code{lag_days} (default 2)
+or the reporting scale (\code{rho}, \code{sigma}, \code{chi}).}
 }
 \value{
 A config list object with the same structure as the input, but with
@@ -31,6 +48,10 @@ to maintain consistency with single-location configurations.
 
 Node-level parameters (N, S, V1, V2, E, I, R) are also properly subset based
 on the cumulative node indices for each location.
+
+The optional importation fields are subset too: \code{iota_imp_j} by
+position and \code{external_pressure_jt} by row, like every \code{_jt}
+matrix.
 }
 \examples{
 \dontrun{
@@ -46,5 +67,10 @@ east_africa_config <- get_location_config(
 # Use with sampled parameters
 config_sampled <- sample_parameters(seed = 123)
 config_eth <- get_location_config(config_sampled, iso = "ETH")
+
+# Single-location fit driven by the observed cases of every other location
+config_ken <- get_location_config(iso = "KEN", config = MOSAIC::config_default,
+                                  external_pressure = TRUE)
+dim(config_ken$external_pressure_jt)   # 1 x n_days
 }
 }

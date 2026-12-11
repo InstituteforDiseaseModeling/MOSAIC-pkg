@@ -80,6 +80,8 @@ make_simulation_config(
   reported_cases = NULL,
   reported_deaths = NULL,
   epidemic_peaks = NULL,
+  iota_imp_j = NULL,
+  external_pressure_jt = NULL,
   sigfigs = 8
 )
 }
@@ -365,7 +367,26 @@ peak-timing / peak-magnitude shape terms in \code{calc_model_likelihood()} (R an
 the Python port in laser-cholera). Must contain two character columns:
 \code{iso_code} (matching entries in \code{location_name}) and \code{peak_date}
 (ISO \code{YYYY-MM-DD} strings parseable by \code{as.Date}). NULL allowed; when
-NULL the peak shape terms contribute 0 to the likelihood.}
+NULL the peak shape terms contribute 0 to the likelihood.
+\subsection{Importation (optional)}{
+
+Exogenous force of infection from locations that are not simulated. Both
+default to \code{NULL} (absent), which leaves the engine exactly as without
+them; the term is active only where \code{iota_imp_j > 0} and the pressure is
+positive.
+}}
+
+\item{iota_imp_j}{Optional importation rate per location (numeric vector of
+length(location_name), \code{>= 0}, or a scalar recycled to every
+location). The engine adds \code{iota_imp_j[j] * external_pressure_jt[j, t]}
+to the per-susceptible human force of infection. Sampled when
+\code{sample_iota_imp = TRUE} (see \code{\link{sample_parameters}()}).}
+
+\item{external_pressure_jt}{Optional matrix of per-capita external infection
+pressure, rows = length(location_name), columns = the daily sequence from
+date_start to date_stop, finite and \code{>= 0}. Build it from observed
+cases with \code{\link{calc_external_pressure}()}. It is model input, not
+data the likelihood scores.}
 
 \item{sigfigs}{Ignored; retained for backward compatibility. No rounding is applied, and supplying it raises a warning.}
 }

@@ -9,7 +9,10 @@ est_vaccination_rate(
   date_start = NULL,
   date_stop = NULL,
   max_rate_per_day,
-  data_source
+  data_source,
+  vaccination_data = NULL,
+  locations = NULL,
+  population = NULL
 )
 }
 \arguments{
@@ -26,7 +29,25 @@ est_vaccination_rate(
 
 \item{max_rate_per_day}{The maximum vaccination rate per day used to redistribute doses (no default; the data pipeline uses 20,000 doses/day).}
 
-\item{data_source}{The source of the vaccination data. Must be one of \code{"WHO"}, \code{"GTFCC"}, or \code{"BOTH"}. When \code{"BOTH"} is specified, the function uses combined data from both sources with GTFCC prioritized and unique WHO campaigns added.}
+\item{data_source}{The source of the vaccination data. Must be one of \code{"WHO"}, \code{"GTFCC"}, or \code{"BOTH"}. When \code{"BOTH"} is specified, the function uses combined data from both sources with GTFCC prioritized and unique WHO campaigns added. With \code{vaccination_data} supplied, it only sets the output file suffix (\code{"BOTH"} gives \code{GTFCC_WHO}, the suffix \code{make_config_default.R} reads).}
+
+\item{vaccination_data}{Optional data frame replacing the file selected by
+\code{data_source} (default \code{NULL}). One row per request/campaign with
+required columns \code{iso_code} (location code), \code{campaign_date}
+(first delivery or campaign start, \code{"YYYY-MM-DD"}) and
+\code{doses_shipped} (non-negative doses); optional
+\code{delivery_schedule} and \code{round_sequence} in the formats written
+by \code{\link{process_GTFCC_vaccination_data}} (absent: one delivery on
+\code{campaign_date}, all doses first doses).}
+
+\item{locations}{Optional character vector of location codes the output is
+squared over (default \code{NULL}: \code{MOSAIC::iso_codes_mosaic}). Rows of
+the vaccination data for other codes are dropped from the square output.}
+
+\item{population}{Optional data frame with columns \code{iso_code} and
+\code{total_population} used for \code{prop_vaccinated} (default
+\code{NULL}: the 2023 \code{population} of
+\code{PATHS$DATA_DEMOGRAPHICS/demographics_africa_2000_2023.csv}).}
 }
 \value{
 This function does not return an R object but saves the following files to the directory specified in \code{PATHS$MODEL_INPUT}:

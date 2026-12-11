@@ -72,6 +72,16 @@
 #'       \code{psi_jt} is left as is when every psi_star flag is FALSE, and
 #'       sampling stops with an error when any psi_star flag is TRUE, so the
 #'       transform is never applied twice.
+#'     \item sample_iota_imp: Importation rate \code{iota_imp_j}, one value per
+#'       location (default FALSE). Each location draws from
+#'       \code{priors$parameters_location$iota_imp_j$location[[code]]} (a lognormal
+#'       is expected; \code{fixed} at 0 pins a location off), falling back to
+#'       \code{priors$parameters_global$iota_imp_j} where a location has none; with
+#'       neither, sampling stops with an error. The draws are made after the
+#'       initial conditions, so turning the flag on leaves every other parameter's
+#'       draw unchanged. FALSE keeps \code{config$iota_imp_j} as is (absent means
+#'       the importation term is off). The term needs \code{external_pressure_jt}
+#'       in the config (\code{\link{calc_external_pressure}()}).
 #'     \item sample_initial_conditions: Initial condition proportions (default TRUE).
 #'       V1, V2, E, I and R are drawn from their per-location priors and S is
 #'       the residual, so the \code{prop_S_initial} prior is not used.
@@ -284,6 +294,12 @@ sample_parameters <- function(
     )
   }
 
+  # Importation rate. Drawn last among the random draws, so switching it on
+  # leaves every other parameter's draw for this seed unchanged.
+  if (isTRUE(sample_iota_imp)) {
+    config_sampled <- .sample_iota_imp_impl(config_sampled, priors, locations, verbose)
+  }
+
   # Apply psi_star calibration to psi_jt matrix if psi_star parameters were sampled
   config_sampled <- .apply_psi_star_calibration(config_sampled, sampling_flags, verbose)
 
@@ -390,6 +406,10 @@ sample_parameters <- function(
     sample_psi_star_z = TRUE,          # Smoothing
     sample_psi_star_k = TRUE,          # Time offset
 
+    # Importation (MOSAIC-Kenya plan 0.3): iota_imp_j, the rate on the
+    # config's external_pressure_jt. OFF by default; national configs carry neither.
+    sample_iota_imp = FALSE,           # Per-location importation rate iota_imp_j
+
     # === INITIAL CONDITIONS ===
     sample_initial_conditions = TRUE,  # Initial compartment proportions (S, V1, V2, E, I, R)
     ic_moment_match = FALSE            # Derive E/I from observed week-1 cases + reporting chain
@@ -490,6 +510,9 @@ sample_parameters <- function(
   for (param_name in names(global_params)) {
 
     if (.skip_removed_param(param_name)) next
+    # A location parameter whose global entry is only a fallback prior; drawn
+    # by .sample_iota_imp_impl() under its own flag, never here.
+    if (param_name %in% .MOSAIC_SEPARATELY_SAMPLED) next
 
     # Check if we should sample this parameter
     should_sample <- sampling_flags[[param_name]]
@@ -564,6 +587,7 @@ sample_parameters <- function(
   for (param_name in names(location_params)) {
 
     if (.skip_removed_param(param_name)) next
+    if (param_name %in% .MOSAIC_SEPARATELY_SAMPLED) next
 
     # Check if we should sample this parameter
     should_sample <- sampling_flags[[param_name]]
@@ -707,6 +731,47 @@ sample_parameters <- function(
   }
 
   return(config_sampled)
+}
+
+#' Parameters drawn outside the generic global/location loops
+#'
+#' \code{iota_imp_j} is a location parameter with a global fallback prior and a
+#' flag (\code{sample_iota_imp}) whose name does not match it, so the generic
+#' loops, which sample an unflagged prior by default, must never touch it.
+#' @noRd
+.MOSAIC_SEPARATELY_SAMPLED <- c("iota_imp_j")
+
+#' Sample the importation rate iota_imp_j
+#'
+#' One draw per location, in location order, from the location prior or else
+#' the global fallback. Errors when a location has neither.
+#' @noRd
+.sample_iota_imp_impl <- function(config_sampled, priors, locations, verbose = FALSE) {
+
+  loc_priors <- priors$parameters_location$iota_imp_j$location
+  glob_prior <- priors$parameters_global$iota_imp_j
+
+  vals <- numeric(length(locations))
+  for (i in seq_along(locations)) {
+    iso <- locations[i]
+    pr <- loc_priors[[iso]]
+    if (is.null(pr)) pr <- glob_prior
+    if (is.null(pr)) {
+      stop("sample_iota_imp = TRUE but there is no prior for iota_imp_j in location ", iso,
+           ": add priors$parameters_location$iota_imp_j$location$", iso,
+           " or a fallback priors$parameters_global$iota_imp_j.", call. = FALSE)
+    }
+    v <- sample_from_prior(n = 1, prior = pr, verbose = FALSE)
+    if (length(v) != 1L || !is.finite(v) || v < 0) {
+      stop("The iota_imp_j prior for ", iso, " gave ", format(v),
+           "; it must give a finite value >= 0.", call. = FALSE)
+    }
+    vals[i] <- v
+  }
+
+  config_sampled$iota_imp_j <- vals
+  if (verbose) cat("  - Sampling: iota_imp_j =", .format_verbose_value(vals), "\n")
+  config_sampled
 }
 
 #' Sample Initial Conditions Implementation

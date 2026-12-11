@@ -167,6 +167,37 @@
 #'   length (in weeks) to interpolate; longer gaps are left for the zero-fill.
 #' @param backfill_method Interpolation method passed to
 #'   \code{\link{backfill_weekly_case_gaps}} (default \code{"linear"}).
+#' @param locations Character vector of location codes that form the panel
+#'   (default \code{iso_codes_mosaic}, the national MOSAIC-40 build). Every
+#'   location filter in the build -- climate, surveillance, population,
+#'   World Bank, EM-DAT, WASH, elevation, centroids and regions -- uses this
+#'   set, so a custom panel (for example 39 MOSAIC countries without KEN plus
+#'   the 47 Kenya counties) is built by pointing \code{PATHS} at files that
+#'   carry rows for those codes (see \strong{Custom locations}). A location
+#'   with no climate parquet cannot be modelled and is absent from the panel
+#'   (warning); a location with no surveillance rows is kept with every case
+#'   NA (unobserved, never trained on).
+#' @param location_parent \code{NULL} (default) or a named character vector
+#'   mapping a location code to a parent code (e.g.
+#'   \code{c(KAA = "KEN", KAB = "KEN")}). Used only as the documented fallback
+#'   for STATIC or hazard covariates a location lacks: when a covariate table
+#'   (World Bank GDP / density / urban / poverty, WASH, elevation, centroids,
+#'   region, EM-DAT flood / cyclone panels) has no row for a location, the
+#'   parent's rows are copied to it, with a message naming every location
+#'   that inherited. The parent need not be in \code{locations}. Population is
+#'   never inherited (a national population would mis-scale a county's
+#'   per-capita target), nor are climate or cases. When supplied, the panel
+#'   gains a \code{location_parent} column (\code{NA} for locations without a
+#'   parent), which \code{est_suitability()} uses to place an unmapped
+#'   location in its parent's FiLM region.
+#'
+#' @section Custom locations:
+#' A covariate a location still lacks after the parent fallback is filled with
+#' the panel mean in the NA-handling step (static variables) or carried
+#' forward / backward and then mean-filled (time series), as for any missing
+#' value; each such location is named in a message. With the defaults
+#' (\code{locations = iso_codes_mosaic}, \code{location_parent = NULL}) the
+#' panel is identical to the national build.
 #'
 #' @export
 compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
@@ -176,7 +207,9 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
                                     gam_train_stop = NULL,
                                     target_anchor_stop = NULL,
                                     backfill_case_gaps = FALSE, backfill_max_weeks = 2L,
-                                    backfill_method = "linear") {
+                                    backfill_method = "linear",
+                                    locations = iso_codes_mosaic,
+                                    location_parent = NULL) {
 
      requireNamespace('arrow')
      requireNamespace('ISOweek')
@@ -186,6 +219,8 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      requireNamespace('lubridate')
      requireNamespace('rlang')
      requireNamespace('slider')
+
+     location_parent <- .csd_check_locations(locations, location_parent)
 
      # Load climate data for all countries (weekly)
      message("Loading climate data...")
@@ -265,15 +300,28 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      enso_data <- enso_data[enso_data$year >= start_year & enso_data$year <= end_year, ]
      cases_data <- cases_data[cases_data$year >= start_year & cases_data$year <= end_year, ]
      
-     # Filter by MOSAIC countries only
-     combined_climate_data <- combined_climate_data[combined_climate_data$iso_code %in% iso_codes_mosaic, ]
-     cases_data <- cases_data[cases_data$iso_code %in% iso_codes_mosaic, ]
-     
-     message(sprintf("  - Filtered to %d MOSAIC countries: %s", 
-                    length(iso_codes_mosaic), 
-                    paste(head(sort(iso_codes_mosaic), 8), collapse = ", ")))
-     if (length(iso_codes_mosaic) > 8) {
-          message(sprintf("    ... and %d more countries", length(iso_codes_mosaic) - 8))
+     # Filter to the panel locations (default: the MOSAIC countries)
+     combined_climate_data <- combined_climate_data[combined_climate_data$iso_code %in% locations, ]
+     cases_data <- cases_data[cases_data$iso_code %in% locations, ]
+
+     message(sprintf("  - Filtered to %d MOSAIC countries: %s",
+                    length(locations),
+                    paste(head(sort(locations), 8), collapse = ", ")))
+     if (length(locations) > 8) {
+          message(sprintf("    ... and %d more countries", length(locations) - 8))
+     }
+     # A location without climate cannot be modelled: it never enters the panel
+     # (the merge below keeps climate rows only). Say so rather than drop it
+     # silently. A location without surveillance rows is kept, all cases NA.
+     no_climate <- setdiff(locations, unique(combined_climate_data$iso_code))
+     if (length(no_climate) > 0) {
+          warning(sprintf("compile_suitability_data: %d location(s) have no climate rows in PATHS$DATA_CLIMATE and are absent from the panel: %s",
+                          length(no_climate), paste(no_climate, collapse = ", ")), call. = FALSE)
+     }
+     no_cases <- setdiff(locations, unique(cases_data$iso_code))
+     if (length(no_cases) > 0) {
+          message(sprintf("  - %d location(s) have no surveillance rows (every week unobserved, NA cases): %s",
+                          length(no_cases), paste(no_cases, collapse = ", ")))
      }
 
      message("Merging datasets...")
@@ -449,8 +497,17 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
           demog_data$date <- as.Date(demog_data$date)
           demog_data <- demog_data[, c("iso_code", "date", "total_population",
                                        "births_per_1000", "deaths_per_1000")]
-          # Filter to MOSAIC countries only
-          demog_data <- demog_data[demog_data$iso_code %in% iso_codes_mosaic, ]
+          # Filter to the panel locations. Population is NOT inherited from a
+          # location_parent: a national population would deflate a county's
+          # per-capita rate ~50-fold. A location without rows gets NA
+          # total_population, hence NA rate and NA rate-based targets (C, D).
+          demog_data <- demog_data[demog_data$iso_code %in% locations, ]
+          no_pop <- setdiff(locations, unique(demog_data$iso_code))
+          if (length(no_pop) > 0) {
+               warning(sprintf("compile_suitability_data: %d location(s) have no rows in %s; their total_population and rate-based targets (target_C/target_D) will be NA: %s",
+                               length(no_pop), basename(demog_path), paste(no_pop, collapse = ", ")),
+                       call. = FALSE)
+          }
           d$date <- as.Date(d$date)
           d <- merge(d, demog_data, by = c("iso_code", "date"), all.x = TRUE)
      }
@@ -521,7 +578,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
 
      # transmission_intensity + candidate response variables A/B/C/D/F, scaled
      # by anchors computed over the is_anchor rows (see .csd_response_targets).
-     d <- .csd_response_targets(d, is_anchor, iso_codes_mosaic, pop_rows = pop_rows)
+     d <- .csd_response_targets(d, is_anchor, locations, pop_rows = pop_rows)
 
      # Record the EFFECTIVE anchor window end (last trusted, observed row that
      # defined the A/B/C/D anchors) as a constant column. Without it a consumer
@@ -542,8 +599,8 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      if (file.exists(gdp_path)) {
           gdp_data <- utils::read.csv(gdp_path, stringsAsFactors = FALSE)
           gdp_data <- gdp_data[, c("iso_code", "year", "GDP")]
-          # Filter to MOSAIC countries only
-          gdp_data <- gdp_data[gdp_data$iso_code %in% iso_codes_mosaic, ]
+          # Filter to the panel locations (parent fallback for absent ones)
+          gdp_data <- .csd_locations_table(gdp_data, locations, location_parent, "GDP")
           d <- merge(d, gdp_data, by = c("iso_code", "year"), all.x = TRUE)
           # Forward-fill for future years
           d <- d %>%
@@ -560,8 +617,9 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
           pop_density_data <- pop_density_data %>%
                dplyr::select(iso_code, year, pop_density) %>%
                dplyr::rename(population_density = pop_density)
-          # Filter to MOSAIC countries only
-          pop_density_data <- pop_density_data[pop_density_data$iso_code %in% iso_codes_mosaic, ]
+          # Filter to the panel locations (parent fallback for absent ones)
+          pop_density_data <- .csd_locations_table(pop_density_data, locations, location_parent,
+                                                   "population density")
           d <- merge(d, pop_density_data, by = c("iso_code", "year"), all.x = TRUE)
           d <- d %>%
                dplyr::group_by(iso_code) %>%
@@ -576,8 +634,9 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
           urban_data <- urban_data %>%
                dplyr::select(iso_code, year, urban_pop_prop) %>%
                dplyr::rename(urban_population_pct = urban_pop_prop)
-          # Filter to MOSAIC countries only
-          urban_data <- urban_data[urban_data$iso_code %in% iso_codes_mosaic, ]
+          # Filter to the panel locations (parent fallback for absent ones)
+          urban_data <- .csd_locations_table(urban_data, locations, location_parent,
+                                             "urban population")
           d <- merge(d, urban_data, by = c("iso_code", "year"), all.x = TRUE)
           d <- d %>%
                dplyr::group_by(iso_code) %>%
@@ -590,8 +649,9 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      if (file.exists(poverty_path)) {
           poverty_data <- utils::read.csv(poverty_path, stringsAsFactors = FALSE)
           poverty_data <- poverty_data[, c("iso_code", "year", "poverty_ratio")]
-          # Filter to MOSAIC countries only
-          poverty_data <- poverty_data[poverty_data$iso_code %in% iso_codes_mosaic, ]
+          # Filter to the panel locations (parent fallback for absent ones)
+          poverty_data <- .csd_locations_table(poverty_data, locations, location_parent,
+                                               "poverty ratio")
           d <- merge(d, poverty_data, by = c("iso_code", "year"), all.x = TRUE)
           d <- d %>%
                dplyr::group_by(iso_code) %>%
@@ -614,8 +674,8 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
           emdat_data <- utils::read.csv(emdat_path, stringsAsFactors = FALSE)
           emdat_cols <- c("emdat_flood_active", "emdat_flood_new",
                           "emdat_flood_affected", "emdat_flood_deaths")
-          emdat_data <- emdat_data[emdat_data$iso_code %in% iso_codes_mosaic,
-                                    c("iso_code", "year", "week", emdat_cols)]
+          emdat_data <- .csd_locations_table(emdat_data[, c("iso_code", "year", "week", emdat_cols)],
+                                             locations, location_parent, "EM-DAT flood")
           d <- merge(d, emdat_data, by = c("iso_code", "year", "week"), all.x = TRUE)
           # Weeks inside the EM-DAT panel are already zero-filled at the panel
           # source; weeks beyond it (the LSTM forecast window) intentionally
@@ -635,8 +695,8 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
           cyclone_data <- utils::read.csv(cyclone_path, stringsAsFactors = FALSE)
           cyclone_cols <- c("emdat_cyclone_active", "emdat_cyclone_new",
                             "emdat_cyclone_affected", "emdat_cyclone_deaths")
-          cyclone_data <- cyclone_data[cyclone_data$iso_code %in% iso_codes_mosaic,
-                                        c("iso_code", "year", "week", cyclone_cols)]
+          cyclone_data <- .csd_locations_table(cyclone_data[, c("iso_code", "year", "week", cyclone_cols)],
+                                               locations, location_parent, "EM-DAT cyclone")
           d <- merge(d, cyclone_data, by = c("iso_code", "year", "week"), all.x = TRUE)
      } else {
           message("    - EM-DAT cyclone file not found at: ", cyclone_path)
@@ -651,8 +711,8 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
                                     "Septic_or_Sewer_Sanitation", "Other_Improved_Sanitation",
                                     "Unimproved_Water", "Surface_Water",
                                     "Unimproved_Sanitation", "Open_Defecation")]
-          # Filter to MOSAIC countries only
-          wash_data <- wash_data[wash_data$iso_code %in% iso_codes_mosaic, ]
+          # Filter to the panel locations (parent fallback for absent ones)
+          wash_data <- .csd_locations_table(wash_data, locations, location_parent, "WASH")
           d <- merge(d, wash_data, by = "iso_code", all.x = TRUE)
 
           # Fill NA values with mean of all countries for each WASH variable
@@ -767,8 +827,9 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      elevation_path <- file.path(PATHS$DATA_ELEVATION, "country_elevation_mean.csv")
      if (file.exists(elevation_path)) {
           elevation_data <- utils::read.csv(elevation_path, stringsAsFactors = FALSE)
-          # Filter to MOSAIC countries only
-          elevation_data <- elevation_data[elevation_data$iso_code %in% iso_codes_mosaic, ]
+          # Filter to the panel locations (parent fallback for absent ones)
+          elevation_data <- .csd_locations_table(elevation_data, locations, location_parent,
+                                                 "elevation")
           d <- merge(d, elevation_data[c("iso_code", "elevation")], by = "iso_code", all.x = TRUE)
      }
      
@@ -777,8 +838,9 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      if (file.exists(country_coords_path)) {
           coords_data <- utils::read.csv(country_coords_path, stringsAsFactors = FALSE)
           coords_data <- coords_data[, c("iso_code", "latitude", "longitude")]
-          # Filter to MOSAIC countries only
-          coords_data <- coords_data[coords_data$iso_code %in% iso_codes_mosaic, ]
+          # Filter to the panel locations (parent fallback for absent ones)
+          coords_data <- .csd_locations_table(coords_data, locations, location_parent,
+                                              "centroid")
           d <- merge(d, coords_data, by = "iso_code", all.x = TRUE)
      }
      
@@ -787,13 +849,19 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      if (file.exists(region_path)) {
           region_data <- utils::read.csv(region_path, stringsAsFactors = FALSE)
           region_data <- region_data[, c("iso_code", "region")]
-          # Filter to MOSAIC countries only
-          region_data <- region_data[region_data$iso_code %in% iso_codes_mosaic, ]
+          # Filter to the panel locations (parent fallback for absent ones)
+          region_data <- .csd_locations_table(region_data, locations, location_parent, "region")
           d <- merge(d, region_data, by = "iso_code", all.x = TRUE)
      } else {
           # Fallback: create basic regional classification based on ISO codes if file doesn't exist
           message("    - Regional classification file not found, creating basic regions based on WHO regions")
-          d$region <- MOSAIC::get_who_region(d$iso_code)
+          d$region <- .csd_who_region(d$iso_code, location_parent)
+     }
+     # Record each location's parent (only when one is supplied: the default
+     # national panel keeps its schema). est_suitability() reads it to place a
+     # location its region map does not list in the parent's FiLM region.
+     if (!is.null(location_parent)) {
+          d$location_parent <- unname(location_parent[as.character(d$iso_code)])
      }
 
      if (all(c("elevation", "temperature_2m_mean") %in% names(d))) {
@@ -2095,4 +2163,115 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
           return(p_legacy)
      }
      p_cur
+}
+
+
+# ---- Custom-location helpers (locations / location_parent) -----------------
+
+# Validate the panel location set and the optional parent map. Returns the
+# parent map restricted to panel locations (NULL when none is supplied or none
+# applies), so callers can test is.null() for "no parent fallback".
+#' @param locations Character vector of panel location codes.
+#' @param location_parent NULL or a named character vector code -> parent code.
+#' @return The cleaned parent map, or NULL.
+#' @keywords internal
+#' @noRd
+.csd_check_locations <- function(locations, location_parent = NULL) {
+     if (!is.character(locations) || length(locations) == 0L || anyNA(locations) ||
+         any(!nzchar(locations)))
+          stop("compile_suitability_data: `locations` must be a non-empty character vector of location codes.",
+               call. = FALSE)
+     if (anyDuplicated(locations))
+          stop("compile_suitability_data: `locations` has duplicated code(s): ",
+               paste(unique(locations[duplicated(locations)]), collapse = ", "), call. = FALSE)
+     if (is.null(location_parent)) return(NULL)
+     nm <- names(location_parent)
+     if (!is.character(location_parent) || is.null(nm) || anyNA(nm) || any(!nzchar(nm)) ||
+         anyNA(location_parent) || anyDuplicated(nm))
+          stop("compile_suitability_data: `location_parent` must be a named character vector ",
+               "(location code -> parent code) with unique, non-empty names and no NA values.",
+               call. = FALSE)
+     extra <- setdiff(nm, locations)
+     if (length(extra) > 0L)
+          message(sprintf("  - location_parent: %d name(s) not in `locations` ignored: %s",
+                          length(extra), paste(utils::head(extra, 8), collapse = ", ")))
+     location_parent <- location_parent[nm %in% locations]
+     if (length(location_parent) == 0L) return(NULL)
+     location_parent
+}
+
+# Restrict a covariate table (one or more rows per iso_code) to the panel
+# locations. A location with no row inherits a copy of its parent's rows when
+# `location_parent` names a parent present in the table. Locations still
+# without rows are reported; their values are NA after the merge and are
+# handled by the NA-imputation step (static / time-series covariates) or the
+# hazard GAM (EM-DAT columns). With location_parent = NULL this is exactly
+# tab[tab$iso_code %in% locations, ].
+#' @param tab data.frame with an iso_code column.
+#' @param locations Panel location codes.
+#' @param location_parent NULL or the cleaned parent map.
+#' @param label Covariate name used in messages.
+#' @return The filtered (and possibly augmented) table.
+#' @keywords internal
+#' @noRd
+.csd_locations_table <- function(tab, locations, location_parent = NULL, label = "covariate") {
+     out <- tab[tab$iso_code %in% locations, ]
+     missing <- setdiff(locations, unique(as.character(out$iso_code)))
+     if (length(missing) == 0L) return(out)
+     inherited <- character(0)
+     if (!is.null(location_parent)) {
+          par <- unname(location_parent[missing])
+          can <- missing[!is.na(par) & par %in% tab$iso_code]
+          if (length(can) > 0L) {
+               add <- do.call(rbind, lapply(can, function(m) {
+                    r <- tab[tab$iso_code == location_parent[[m]], , drop = FALSE]
+                    r$iso_code <- m
+                    r
+               }))
+               out <- rbind(out, add)
+               inherited <- can
+               message(sprintf("    - %s: %d location(s) inherit their parent's rows (%s)",
+                               label, length(can),
+                               paste(sprintf("%s<-%s", utils::head(can, 6),
+                                             location_parent[utils::head(can, 6)]),
+                                     collapse = ", ")))
+               if (length(can) > 6L)
+                    message(sprintf("      ... and %d more", length(can) - 6L))
+          }
+     }
+     rest <- setdiff(missing, inherited)
+     if (length(rest) > 0L)
+          message(sprintf("    - %s: no rows for %d location(s), left NA for the imputation step: %s",
+                          label, length(rest), paste(utils::head(rest, 8), collapse = ", ")))
+     out
+}
+
+# WHO-subregion fallback used when geography/country_regions.csv is absent (the
+# production case). A code get_who_region() does not know ("Unknown", e.g. a
+# county code) takes its parent's region when location_parent gives one. A
+# location left "Unknown" would form a region of its own in the hazard GAMs'
+# region-conditional smooths, so it is warned about.
+#' @param codes Row-level location codes.
+#' @param location_parent NULL or the cleaned parent map.
+#' @return Character vector of regions, one per code.
+#' @keywords internal
+#' @noRd
+.csd_who_region <- function(codes, location_parent = NULL) {
+     codes <- as.character(codes)
+     reg <- MOSAIC::get_who_region(codes)
+     if (!is.null(location_parent)) {
+          unk <- reg == "Unknown" & codes %in% names(location_parent)
+          if (any(unk)) {
+               reg[unk] <- MOSAIC::get_who_region(unname(location_parent[codes[unk]]))
+               u <- unique(codes[unk])
+               message(sprintf("    - region: %d location(s) take their parent's WHO region (%s)",
+                               length(u), paste(utils::head(u, 8), collapse = ", ")))
+          }
+     }
+     still <- unique(codes[reg == "Unknown"])
+     if (length(still) > 0L)
+          warning(sprintf("compile_suitability_data: %d location(s) have no WHO region (supply geography/country_regions.csv rows or a location_parent): %s",
+                          length(still), paste(utils::head(still, 8), collapse = ", ")),
+                  call. = FALSE)
+     reg
 }

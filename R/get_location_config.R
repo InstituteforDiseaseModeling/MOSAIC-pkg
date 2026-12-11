@@ -7,6 +7,21 @@
 #' @param iso Character vector of ISO3 country codes to extract (e.g., "ETH" or c("ETH", "KEN")).
 #' @param config A configuration list object in the format of MOSAIC::config_default.
 #'   If NULL, will use MOSAIC::config_default.
+#' @param external_pressure Logical (default \code{FALSE}). When \code{TRUE},
+#'   the locations that are dropped become an external source of infection for
+#'   the kept ones: their observed \code{reported_cases} are turned into
+#'   \code{external_pressure_jt} for the kept locations by
+#'   \code{\link{calc_external_pressure}()}, using the FULL config's
+#'   coordinates, \code{N_j_initial}, \code{tau_i}, \code{mobility_omega},
+#'   \code{mobility_gamma}, \code{rho}, \code{sigma} and \code{chi_epidemic}.
+#'   Any \code{external_pressure_jt} the config already carries (pressure from
+#'   locations outside it) is subset and added to. The dropped locations' cases
+#'   are not kept in the returned config, so they are never scored. The engine
+#'   uses the pressure only where \code{iota_imp_j > 0} (see
+#'   \code{sample_iota_imp} in \code{\link{sample_parameters}()}).
+#' @param ... Passed to \code{calc_external_pressure()} when
+#'   \code{external_pressure = TRUE}, to override \code{lag_days} (default 2)
+#'   or the reporting scale (\code{rho}, \code{sigma}, \code{chi}).
 #'
 #' @return A config list object with the same structure as the input, but with
 #'   all location-specific parameters subset to only the requested locations.
@@ -21,6 +36,10 @@
 #'
 #' Node-level parameters (N, S, V1, V2, E, I, R) are also properly subset based
 #' on the cumulative node indices for each location.
+#'
+#' The optional importation fields are subset too: \code{iota_imp_j} by
+#' position and \code{external_pressure_jt} by row, like every \code{_jt}
+#' matrix.
 #'
 #' @export
 #'
@@ -38,8 +57,13 @@
 #' # Use with sampled parameters
 #' config_sampled <- sample_parameters(seed = 123)
 #' config_eth <- get_location_config(config_sampled, iso = "ETH")
+#'
+#' # Single-location fit driven by the observed cases of every other location
+#' config_ken <- get_location_config(iso = "KEN", config = MOSAIC::config_default,
+#'                                   external_pressure = TRUE)
+#' dim(config_ken$external_pressure_jt)   # 1 x n_days
 #' }
-get_location_config <- function(iso, config = NULL) {
+get_location_config <- function(iso, config = NULL, external_pressure = FALSE, ...) {
 
      # ============================================================================
      # Input validation
@@ -97,6 +121,16 @@ get_location_config <- function(iso, config = NULL) {
 
      sel <- which(config$location_name %in% iso)
 
+     if (!is.logical(external_pressure) || length(external_pressure) != 1L ||
+         is.na(external_pressure)) {
+          stop("external_pressure must be TRUE or FALSE")
+     }
+     # Built from the FULL config before anything is subset: it needs the dropped
+     # locations' cases, coordinates and populations.
+     pressure_new <- if (isTRUE(external_pressure)) {
+          .mosaic_external_pressure_from_config(config, sel, ...)
+     } else NULL
+
      # ============================================================================
      # Start with full config and systematically update it
      # ============================================================================
@@ -117,12 +151,20 @@ get_location_config <- function(iso, config = NULL) {
           "CFR_target",
           "mu_j_baseline", "mu_j_epidemic_factor",
           "epidemic_threshold",
-          "psi_star_a", "psi_star_b", "psi_star_z", "psi_star_k"
+          "psi_star_a", "psi_star_b", "psi_star_z", "psi_star_k",
+          # Optional importation rate (MOSAIC-Kenya plan section 0.3)
+          "iota_imp_j"
      )
 
      location_params <- intersect(location_params, names(out))
 
      for (l in location_params) {
+
+          # A scalar in a multi-location config is a global value the engine
+          # broadcasts (epidemic_threshold and iota_imp_j may be either):
+          # indexing it by [sel] would return NA for any sel > 1. Keep it as is,
+          # as alpha_1 is kept below.
+          if (length(out[[l]]) == 1L && n_original_locations > 1L) next
 
           out[[l]] <- out[[l]][sel]
 
@@ -163,6 +205,14 @@ get_location_config <- function(iso, config = NULL) {
           out[[l]] <- out[[l]][sel, , drop = FALSE]
      }
 
+     if (!is.null(pressure_new)) {
+          out$external_pressure_jt <- if (is.null(out$external_pressure_jt)) {
+               pressure_new
+          } else {
+               out$external_pressure_jt + pressure_new
+          }
+     }
+
      # Filter epidemic_peaks to the selected ISO codes. laser-cholera v0.13+
      # asserts every iso_code in epidemic_peaks appears in location_name.
      if (!is.null(out$epidemic_peaks) && nrow(out$epidemic_peaks) > 0L) {
@@ -184,4 +234,67 @@ get_location_config <- function(iso, config = NULL) {
      }
 
      return(out)
+}
+
+
+# external_pressure_jt for the kept locations `sel` of `config`, from the
+# observed reported_cases of every other location. A config that already holds
+# all locations (nothing dropped) gets an all-zero matrix.
+.mosaic_external_pressure_from_config <- function(config, sel, ...) {
+
+     nL <- length(config$location_name)
+     drop_idx <- setdiff(seq_len(nL), sel)
+
+     need <- c("reported_cases", "N_j_initial", "longitude", "latitude", "tau_i",
+               "mobility_omega", "mobility_gamma", "rho", "sigma", "chi_epidemic")
+     missing_f <- need[vapply(need, function(f) is.null(config[[f]]), logical(1))]
+     if (length(missing_f)) {
+          stop("external_pressure = TRUE needs config field(s): ",
+               paste(missing_f, collapse = ", "))
+     }
+
+     rc <- config$reported_cases
+     if (!is.matrix(rc)) rc <- matrix(as.numeric(rc), nrow = nL)
+     if (nrow(rc) != nL) {
+          stop("reported_cases must have one row per location to build external_pressure_jt")
+     }
+     loc_vec <- function(x) if (length(x) == 1L) rep(as.numeric(x), nL) else as.numeric(x)
+     N   <- loc_vec(config$N_j_initial)
+     lon <- loc_vec(config$longitude)
+     lat <- loc_vec(config$latitude)
+     tau <- loc_vec(config$tau_i)
+
+     if (!length(drop_idx)) {
+          return(matrix(0, nrow = length(sel), ncol = ncol(rc)))
+     }
+
+     args <- list(
+          cases_source   = rc[drop_idx, , drop = FALSE],
+          N_source       = N[drop_idx],
+          lon_source     = lon[drop_idx],
+          lat_source     = lat[drop_idx],
+          lon_target     = lon[sel],
+          lat_target     = lat[sel],
+          N_target       = N[sel],
+          mobility_omega = as.numeric(config$mobility_omega),
+          mobility_gamma = as.numeric(config$mobility_gamma),
+          tau            = tau[drop_idx],
+          lag_days       = 2L,
+          rho            = as.numeric(config$rho),
+          sigma          = as.numeric(config$sigma),
+          chi            = as.numeric(config$chi_epidemic)
+     )
+     extra <- list(...)
+     if (length(extra)) {
+          allowed <- c("lag_days", "rho", "sigma", "chi")
+          bad <- setdiff(names(extra), allowed)
+          if (is.null(names(extra)) || any(!nzchar(names(extra))) || length(bad)) {
+               stop("Arguments in ... must be named and one of: ",
+                    paste(allowed, collapse = ", "))
+          }
+          args[names(extra)] <- extra
+     }
+     p <- do.call(calc_external_pressure, args)
+     dimnames(p) <- NULL
+     p
 }

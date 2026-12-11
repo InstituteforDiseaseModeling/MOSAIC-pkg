@@ -217,6 +217,23 @@
 #'        NULL the peak shape terms contribute 0 to the likelihood.
 #'
 #'
+#' ## Importation (optional)
+#' Exogenous force of infection from locations that are not simulated. Both
+#' default to \code{NULL} (absent), which leaves the engine exactly as without
+#' them; the term is active only where \code{iota_imp_j > 0} and the pressure is
+#' positive.
+#'
+#' @param iota_imp_j Optional importation rate per location (numeric vector of
+#'        length(location_name), \code{>= 0}, or a scalar recycled to every
+#'        location). The engine adds \code{iota_imp_j[j] * external_pressure_jt[j, t]}
+#'        to the per-susceptible human force of infection. Sampled when
+#'        \code{sample_iota_imp = TRUE} (see \code{\link{sample_parameters}()}).
+#' @param external_pressure_jt Optional matrix of per-capita external infection
+#'        pressure, rows = length(location_name), columns = the daily sequence from
+#'        date_start to date_stop, finite and \code{>= 0}. Build it from observed
+#'        cases with \code{\link{calc_external_pressure}()}. It is model input, not
+#'        data the likelihood scores.
+#'
 #' @param sigfigs Ignored; retained for backward compatibility. No rounding is applied, and supplying it raises a warning.
 #'
 #' @return The validated list of parameters (invisibly when \code{output_file_path} is
@@ -378,6 +395,10 @@ make_simulation_config <- function(output_file_path = NULL,
                               reported_cases = NULL,
                               reported_deaths = NULL,
                               epidemic_peaks = NULL,
+
+                              ## Importation (optional; absent = off)
+                              iota_imp_j = NULL,
+                              external_pressure_jt = NULL,
 
                               # Outputs
                               sigfigs = 8
@@ -976,6 +997,29 @@ make_simulation_config <- function(output_file_path = NULL,
                     sum(out_of_window), date_start, date_stop), call. = FALSE)
           }
           params$epidemic_peaks <- epidemic_peaks
+     }
+
+     # Optional importation term. Accepted, never required: absent leaves the
+     # config (and the engine) exactly as without it.
+     if (!is.null(iota_imp_j)) {
+          if (!is.numeric(iota_imp_j) || any(!is.finite(iota_imp_j)) || any(iota_imp_j < 0) ||
+              !(length(iota_imp_j) %in% c(1L, length(location_name)))) {
+               stop("iota_imp_j must be NULL or finite numeric >= 0, a scalar or a vector of length equal to location_name.")
+          }
+          params$iota_imp_j <- if (length(iota_imp_j) == 1L) {
+               rep(as.numeric(iota_imp_j), length(location_name))
+          } else as.numeric(iota_imp_j)
+     }
+     if (!is.null(external_pressure_jt)) {
+          if (!is.matrix(external_pressure_jt) || !is.numeric(external_pressure_jt) ||
+              nrow(external_pressure_jt) != length(location_name) ||
+              ncol(external_pressure_jt) != length(t)) {
+               stop("external_pressure_jt must be a numeric matrix with rows equal to length(location_name) and columns equal to the daily sequence from date_start to date_stop.")
+          }
+          if (any(!is.finite(external_pressure_jt)) || any(external_pressure_jt < 0)) {
+               stop("All values in external_pressure_jt must be finite and >= 0.")
+          }
+          params$external_pressure_jt <- external_pressure_jt
      }
 
      message("All parameters have passed config checks.")

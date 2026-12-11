@@ -41,6 +41,19 @@
 #'   in the CSV. Defaults match the pre-v0.22.11 uninformative priors
 #'   (\code{Beta(0.5, 49.5)} for V1, \code{Beta(0.5, 99.5)} for V2).
 #' @param verbose Logical; emit per-country diagnostics. Default TRUE.
+#' @param events Optional data frame of OCV events replacing the GTFCC request
+#'   log (default \code{NULL}: read the GTFCC country file under
+#'   \code{PATHS$ROOT}). One row per event with columns \code{iso_code}
+#'   (location code, matched to \code{config$location_name}), \code{req_id}
+#'   (request/campaign id), \code{round_id} (\code{"C01-R01"} style:
+#'   campaign within request, round within campaign; may be \code{NA} for
+#'   Delivery rows), \code{event_type} (\code{"Delivery"} or \code{"Round"};
+#'   other types are ignored), \code{event_date} (\code{"YYYY-MM-DD"}),
+#'   \code{doses} (doses delivered or administered) and \code{vaccine}
+#'   (product; \code{"Euvichol-S"} is single-dose, anything else including
+#'   blank is two-dose). Within a request, Round rows are used when present,
+#'   otherwise Delivery rows count as first doses. The same pre-\code{date_start}
+#'   filter applies.
 #'
 #' @return A list with the same nested structure as
 #'   \code{priors_default$parameters_location}:
@@ -104,7 +117,8 @@ est_initial_V1_V2 <- function(PATHS,
                               fallback_shape2_V1 = 49.5,
                               fallback_shape1_V2 = 0.5,
                               fallback_shape2_V2 = 99.5,
-                              verbose = TRUE) {
+                              verbose = TRUE,
+                              events = NULL) {
 
   if (is.null(date_start)) date_start <- config$date_start
   date_start <- as.Date(date_start)
@@ -134,19 +148,36 @@ est_initial_V1_V2 <- function(PATHS,
     }
   }
 
-  # Locate the raw GTFCC CSV
-  csv_path <- file.path(PATHS$ROOT, "ees-cholera-mapping", "data", "cholera",
-                        "epicentre", "gtfcc", "cholera_vacc_requests.csv")
-  if (!file.exists(csv_path)) {
-    stop("GTFCC raw data not found at: ", csv_path)
+  if (is.null(events)) {
+    # Locate the raw GTFCC CSV
+    csv_path <- file.path(PATHS$ROOT, "ees-cholera-mapping", "data", "cholera",
+                          "epicentre", "gtfcc", "cholera_vacc_requests.csv")
+    if (!file.exists(csv_path)) {
+      stop("GTFCC raw data not found at: ", csv_path)
+    }
+    if (verbose) message("Reading OCV campaign history from: ", csv_path)
+
+    raw <- utils::read.csv(csv_path, stringsAsFactors = FALSE)
+    raw$event_date <- as.Date(raw$event_date, format = "%Y-%m-%d")
+
+    # Map country names to ISO3 (reuse existing utility)
+    raw$iso_code <- MOSAIC::convert_country_to_iso(raw$country, iso3 = TRUE)
+  } else {
+    if (!is.data.frame(events)) stop("`events` must be a data frame.")
+    need <- c("iso_code", "req_id", "round_id", "event_type", "event_date", "doses", "vaccine")
+    miss <- setdiff(need, names(events))
+    if (length(miss)) stop("`events` is missing column(s): ", paste(miss, collapse = ", "))
+    if (verbose) message("Using supplied OCV events (", nrow(events), " rows)")
+    raw <- as.data.frame(events, stringsAsFactors = FALSE)
+    raw$iso_code   <- as.character(raw$iso_code)
+    # character ids: req_vaccine below is indexed by name, never by position
+    raw$req_id     <- as.character(raw$req_id)
+    raw$round_id   <- as.character(raw$round_id)
+    raw$event_type <- as.character(raw$event_type)
+    raw$vaccine    <- as.character(raw$vaccine)
+    raw$doses      <- as.numeric(raw$doses)
+    raw$event_date <- as.Date(raw$event_date)
   }
-  if (verbose) message("Reading OCV campaign history from: ", csv_path)
-
-  raw <- utils::read.csv(csv_path, stringsAsFactors = FALSE)
-  raw$event_date <- as.Date(raw$event_date, format = "%Y-%m-%d")
-
-  # Map country names to ISO3 (reuse existing utility)
-  raw$iso_code <- MOSAIC::convert_country_to_iso(raw$country, iso3 = TRUE)
 
   # Keep only Delivery + Round events with doses, and only pre-t0
   keep <- raw$event_type %in% c("Delivery", "Round") &

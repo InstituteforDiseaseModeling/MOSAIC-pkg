@@ -4,7 +4,15 @@
 \alias{est_demographic_rates}
 \title{Estimate Daily Demographic Rates from UN World Population Prospects Data}
 \usage{
-est_demographic_rates(PATHS, date_start, date_stop, smooth_method)
+est_demographic_rates(
+  PATHS,
+  date_start,
+  date_stop,
+  smooth_method,
+  locations = NULL,
+  demographics_data = NULL,
+  who_data = NULL
+)
 }
 \arguments{
 \item{PATHS}{A list containing paths where raw and processed data are stored.
@@ -27,6 +35,22 @@ Must be one of the following:
 \item \strong{"linear"}: Applies simple moving average smoothing.
 \item \strong{"spline"}: Uses cubic spline interpolation for smoothing.
 }}
+
+\item{locations}{Optional character vector of location codes to keep
+(default \code{NULL}: \code{MOSAIC::iso_codes_mosaic}).}
+
+\item{demographics_data}{Optional data frame replacing
+\code{PATHS$DATA_PROCESSED/demographics/UN_world_population_prospects_annual.csv}
+(default \code{NULL}). Required columns \code{iso_code}, \code{year},
+\code{total_population} (persons, mid-year), \code{births_per_1000} and
+\code{deaths_per_1000} (crude rates per 1,000 persons per year). It must
+cover \code{year_start - 3} to \code{year_stop + 3} (the smoothing buffer).}
+
+\item{who_data}{Optional data frame replacing
+\code{PATHS$DATA_WHO_ANNUAL/who_afro_annual.csv} for the cholera-death
+subtraction (default \code{NULL}); columns \code{iso_code}, \code{year},
+\code{deaths_total}. A location with no rows in it gets no subtraction
+(all-cause mortality is kept as is) and a message.}
 }
 \value{
 The function does not return a value. It estimates demographic rates and saves the results as

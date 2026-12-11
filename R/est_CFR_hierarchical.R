@@ -21,6 +21,17 @@
 #' @param population_weighted Deprecated and ignored (the former branch counted cases twice).
 #' @param save_diagnostics Logical; write \code{cfr_model_diagnostics.pdf} to \code{PATHS$MODEL_INPUT} (default TRUE).
 #' @param verbose Logical; print progress messages (default TRUE).
+#' @param who_data Optional data frame replacing the WHO annual file (default
+#'   \code{NULL}: read \code{PATHS$DATA_WHO_ANNUAL/who_afro_annual.csv}).
+#'   Required columns \code{iso_code}, \code{year}, \code{cases_total},
+#'   \code{deaths_total} (reported counts per location-year); optional
+#'   \code{country} (a label; filled from \code{iso_code} when absent) and
+#'   \code{source} (used only to drop in-progress dashboard snapshots). Every
+#'   location in it informs the fit, as with the WHO file.
+#' @param locations Optional character vector of location codes to emit
+#'   predictions for and to score in the rolling-origin check (default
+#'   \code{NULL}: \code{MOSAIC::iso_codes_mosaic}). Codes absent from the fit
+#'   receive the pooled global curve (\code{pooled = TRUE}).
 #'
 #' @details
 #' \strong{Model.} For country \eqn{j} in year \eqn{y}, with \eqn{D_{jy}}
@@ -111,7 +122,9 @@ est_CFR_hierarchical <- function(
     validate = TRUE,
     population_weighted = FALSE,
     save_diagnostics = TRUE,
-    verbose = TRUE
+    verbose = TRUE,
+    who_data = NULL,
+    locations = NULL
 ) {
 
     if (!requireNamespace("mgcv", quietly = TRUE)) {
@@ -127,21 +140,27 @@ est_CFR_hierarchical <- function(
                 "counting cases twice.", call. = FALSE)
     }
 
-    who_data_path <- file.path(PATHS$DATA_WHO_ANNUAL, "who_afro_annual.csv")
-    if (!file.exists(who_data_path)) {
-        stop("WHO annual data not found. Please run process_WHO_annual_data(PATHS) first.")
+    mosaic_iso <- .cfr_locations(locations)
+    if (is.null(who_data)) {
+        who_data_path <- file.path(PATHS$DATA_WHO_ANNUAL, "who_afro_annual.csv")
+        if (!file.exists(who_data_path)) {
+            stop("WHO annual data not found. Please run process_WHO_annual_data(PATHS) first.")
+        }
+        if (verbose) message("Loading WHO annual cholera data...")
+        who_data <- utils::read.csv(who_data_path, stringsAsFactors = FALSE)
+    } else {
+        who_data <- .cfr_check_who_data(who_data)
+        if (verbose) message(sprintf("Using supplied who_data (%d rows, %d locations)...",
+                                     nrow(who_data), length(unique(who_data$iso_code))))
     }
-    if (verbose) message("Loading WHO annual cholera data...")
-    who_data <- utils::read.csv(who_data_path, stringsAsFactors = FALSE)
 
     est <- .cfr_estimate(who_data, min_cases = min_cases, k_year = k_year, k_trend = k_trend,
                          include_country_trends = include_country_trends,
                          forecast_years = forecast_years, forecast_method = forecast_method,
-                         verbose = verbose)
+                         verbose = verbose, locations = mosaic_iso)
     model_data <- est$model_data; last_data_year <- est$last_data_year; fit <- est$fit
     predictions <- est$predictions; temporal_trend <- est$temporal_trend
     country_effects <- est$country_effects
-    mosaic_iso <- MOSAIC::iso_codes_mosaic
 
     validation <- NULL
     if (isTRUE(validate)) {
@@ -224,7 +243,8 @@ est_CFR_hierarchical <- function(
 .cfr_estimate <- function(who_data, min_cases = 1, k_year = 12, k_trend = 10,
                           include_country_trends = TRUE, forecast_years = 3L,
                           forecast_method = "carry_forward", last_year = NULL,
-                          verbose = FALSE) {
+                          verbose = FALSE, locations = NULL) {
+    if (!"country" %in% names(who_data)) who_data$country <- who_data$iso_code
     # One human-readable name per ISO. The WHO file spells some countries more
     # than one way (CIV); the model keys on iso_code and this map only labels
     # the outputs. The most frequent spelling wins, ties broken alphabetically.
@@ -260,7 +280,7 @@ est_CFR_hierarchical <- function(
                         fit$tau, fit$sigma))
     }
 
-    mosaic_iso <- MOSAIC::iso_codes_mosaic
+    mosaic_iso <- .cfr_locations(locations)
     pred_years <- seq.int(min(model_data$year), last_data_year + forecast_years)
     predictions <- .cfr_predict(fit, mosaic_iso, pred_years, last_data_year, forecast_method)
     predictions$country <- iso_name_map$country[match(predictions$iso_code, iso_name_map$iso_code)]
@@ -282,6 +302,32 @@ est_CFR_hierarchical <- function(
     list(fit = fit, model_data = model_data, last_data_year = last_data_year,
          predictions = predictions, temporal_trend = temporal_trend,
          country_effects = .cfr_country_effects(fit, iso_name_map))
+}
+
+# Location codes to predict for: MOSAIC's locations unless a custom set is given.
+.cfr_locations <- function(locations) {
+    if (is.null(locations)) return(MOSAIC::iso_codes_mosaic)
+    locations <- unique(as.character(locations))
+    if (!length(locations) || anyNA(locations) || any(!nzchar(locations)))
+        stop("locations must be a non-empty character vector of location codes.")
+    locations
+}
+
+# Validate a caller-supplied annual table (custom-locations path).
+.cfr_check_who_data <- function(who_data) {
+    if (!is.data.frame(who_data)) stop("who_data must be a data frame.")
+    need <- c("iso_code", "year", "cases_total", "deaths_total")
+    miss <- setdiff(need, names(who_data))
+    if (length(miss)) stop("who_data is missing column(s): ", paste(miss, collapse = ", "))
+    who_data <- as.data.frame(who_data, stringsAsFactors = FALSE)
+    who_data$iso_code <- as.character(who_data$iso_code)
+    who_data$year <- as.integer(who_data$year)
+    who_data$cases_total <- as.numeric(who_data$cases_total)
+    who_data$deaths_total <- as.numeric(who_data$deaths_total)
+    if (!"country" %in% names(who_data)) who_data$country <- who_data$iso_code
+    if (anyDuplicated(who_data[, c("iso_code", "year")]))
+        stop("who_data has duplicated iso_code-year rows.")
+    who_data
 }
 
 # Country-years that enter the fit: every country in the file except the AFRO

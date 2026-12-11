@@ -173,6 +173,18 @@
   row
 }
 
+#' Names of the per-location log-likelihood columns
+#'
+#' \code{ll_<location_name>}, one per location, in config order. Written to
+#' samples.parquet after \code{likelihood} when
+#' \code{control$likelihood$save_ll_locations = TRUE}.
+#' @param location_names Character vector, \code{config$location_name}.
+#' @return Character vector.
+#' @noRd
+.mosaic_ll_location_cols <- function(location_names) {
+  paste0("ll_", as.character(location_names))
+}
+
 # =============================================================================
 # SIMULATION WORKER FUNCTION
 # =============================================================================
@@ -275,8 +287,17 @@
 
   # Pre-allocate result matrix (FIXED: proper pre-allocation)
   n_params <- length(param_names_all)
-  result_matrix <- matrix(NA_real_, nrow = n_iterations, ncol = 5 + n_params)
-  colnames(result_matrix) <- c('sim', 'iter', 'seed_sim', 'seed_iter', 'likelihood', param_names_all)
+  # Optional per-location log-likelihood columns ll_<CODE>, right after
+  # `likelihood` (control$likelihood$save_ll_locations). Diagnostics only: they
+  # are not parameters, and every downstream reader selects parameters by name
+  # (param_names_sampled / estimated_parameters), so they are never weighted,
+  # summarised or treated as a draw.
+  save_ll  <- isTRUE(likelihood_settings$save_ll_locations)
+  ll_names <- if (save_ll) .mosaic_ll_location_cols(config$location_name) else character(0)
+  meta_names <- c('sim', 'iter', 'seed_sim', 'seed_iter', 'likelihood', ll_names)
+  n_meta <- length(meta_names)
+  result_matrix <- matrix(NA_real_, nrow = n_iterations, ncol = n_meta + n_params)
+  colnames(result_matrix) <- c(meta_names, param_names_all)
 
   # Sample parameters ONCE per simulation
   params_sim <- tryCatch({
@@ -390,7 +411,7 @@
     }, error = function(e) NULL)
 
     if (!is.null(param_row)) {
-      result_matrix[j, 6:(5 + n_params)] <- param_row
+      result_matrix[j, n_meta + seq_len(n_params)] <- param_row
     }
 
     # Run model. The engine is reached through run_simulation() and nowhere else:
@@ -476,7 +497,8 @@
             weight_cumulative_total = likelihood_settings$weight_cumulative_total,
             weight_wis = likelihood_settings$weight_wis,
             sigma_peak_time = likelihood_settings$sigma_peak_time,
-            sigma_peak_log = likelihood_settings$sigma_peak_log
+            sigma_peak_log = likelihood_settings$sigma_peak_log,
+            return_ll_locations = save_ll
           )
         } else {
           NA_real_
@@ -488,6 +510,10 @@
       })
 
       result_matrix[j, 5] <- likelihood
+      if (save_ll) {
+        ll_loc <- attr(likelihood, "ll_locations")
+        if (length(ll_loc) == length(ll_names)) result_matrix[j, ll_names] <- as.numeric(ll_loc)
+      }
 
       # Capture raw per-(j, t) output for validation simresults
       if (!is.null(simresults_raw)) {
@@ -526,10 +552,19 @@
       collapsed_ll <- calc_log_mean_exp(likelihoods[valid_ll])
       # Parameters are identical across iterations (sampled once per sim), so take row 1 instead of averaging
       collapsed_params <- result_matrix[1, param_names_all]
+      # Each ll_<CODE> collapses by its own log-mean-exp over the same valid
+      # replicates, so the collapsed ll_* need not sum to the collapsed total
+      # (the log-mean-exp of a sum is not the sum of log-mean-exps).
+      collapsed_ll_loc <- vapply(ll_names, function(nm) {
+        v <- result_matrix[valid_ll, nm]
+        v <- v[!is.na(v)]
+        if (length(v)) calc_log_mean_exp(v) else NA_real_
+      }, numeric(1), USE.NAMES = FALSE)
       # seed_iter is NA for collapsed rows since they represent all iterations, not just iteration 1
-      collapsed_row <- c(sim_id, 1, sim_id, NA_real_, collapsed_ll, collapsed_params)
+      collapsed_row <- c(sim_id, 1, sim_id, NA_real_, collapsed_ll, collapsed_ll_loc,
+                         collapsed_params)
       result_matrix <- matrix(collapsed_row, nrow = 1)
-      colnames(result_matrix) <- c('sim', 'iter', 'seed_sim', 'seed_iter', 'likelihood', param_names_all)
+      colnames(result_matrix) <- c(meta_names, param_names_all)
     } else {
       result_matrix <- result_matrix[1, , drop = FALSE]
     }
@@ -1065,6 +1100,16 @@ run_MOSAIC <- function(config,
   param_names_all <- names(tmp)
   rm(tmp)
 
+  # The importation rate iota_imp_j (sample_iota_imp) is drawn per location but
+  # need not be in the template config, where convert_config_to_matrix() (which
+  # names it when present) cannot see it; give it its iota_imp_j_<CODE> columns
+  # whenever it is sampled, so it reaches samples.parquet like any location
+  # parameter.
+  if (isTRUE(sampling_args$sample_iota_imp)) {
+    iota_cols <- paste0("iota_imp_j_", config$location_name)
+    param_names_all <- c(param_names_all, setdiff(iota_cols, param_names_all))
+  }
+
   # Precompute lookup for fast parameter extraction in worker hot loop
   param_lookup <- .mosaic_build_param_lookup(param_names_all, config$location_name)
 
@@ -1078,6 +1123,11 @@ run_MOSAIC <- function(config,
 
   estimable_global   <- est_params_df$parameter_name[est_params_df$scale == "global"]
   estimable_location <- est_params_df$parameter_name[est_params_df$scale == "location"]
+  # iota_imp_j is estimable whenever it is sampled, whether or not this build's
+  # estimated_parameters inventory lists it yet.
+  if (isTRUE(sampling_args$sample_iota_imp)) {
+    estimable_location <- union(estimable_location, "iota_imp_j")
+  }
 
   # Derive base name for each param: direct match for globals,
   # strip known location suffixes (_ISO) for location-specific params
@@ -1109,6 +1159,7 @@ run_MOSAIC <- function(config,
     disabled_base <- gsub("^sample_", "", disabled_flags)
     special_map <- list(
       beta_j0_tot = c("beta_j0_tot", "beta_j0_hum", "beta_j0_env"),
+      iota_imp = "iota_imp_j",
       initial_conditions = c("prop_S_initial", "prop_E_initial", "prop_I_initial",
                              "prop_R_initial", "prop_V1_initial", "prop_V2_initial")
     )
@@ -2989,7 +3040,11 @@ run_MOSAIC <- function(config,
 
   log_msg("Calculating posterior quantiles")
   posterior_quantiles <- calc_model_posterior_quantiles(
-    results = results,
+    # Without the ll_<CODE> diagnostics (save_ll_locations): the quantile code
+    # lists every column outside its metadata set, so they would otherwise be
+    # summarised as parameters of unknown scale.
+    results = results[, setdiff(names(results), .mosaic_ll_location_cols(config$location_name)),
+                      drop = FALSE],
     probs = c(0.025, 0.25, 0.5, 0.75, 0.975),
     output_dir = dirs$cal_posterior,
     priors = priors,
@@ -3613,6 +3668,14 @@ run_mosaic <- run_MOSAIC
 #'       needs that run's \code{nb_k_cases} (its \code{nb_dispersion.csv}) and a
 #'       config without \code{reported_tier}; resume refuses to pool with v0.100.1
 #'       simulations either way
+#'     \item \code{save_ll_locations}: \code{TRUE} writes the per-location
+#'       log-likelihoods as columns \code{ll_<location_name>} of
+#'       \code{samples.parquet}, right after \code{likelihood} (default:
+#'       \code{FALSE}). They are the terms the total sums (location weights
+#'       applied; \code{NA} where a location has nothing to score). With
+#'       \code{n_iterations > 1} each is collapsed by its own log-mean-exp, so they
+#'       then need not sum to \code{likelihood}. Diagnostic only: they are never
+#'       weighted or treated as parameters
 #'     \item ... (see \code{mosaic_control_defaults()} for complete list)
 #'   }
 #'
@@ -3906,6 +3969,12 @@ mosaic_control_defaults <- function(calibration = NULL,
     # test (geometric-mean cases rWIS weekly/daily 1.068, median |log cases bias|
     # 0.254 vs 0.187), so the default stays daily pending investigation.
     cases_scoring = "daily",
+
+    # === Per-location log-likelihood output ===
+    # TRUE writes ll_<CODE> (one column per location, location weight applied,
+    # NA where a location has nothing to score) into samples.parquet right after
+    # `likelihood`. Diagnostic only: never weighted or treated as a parameter.
+    save_ll_locations = FALSE,
 
     # === Peak controls ===
     sigma_peak_time = 1,             # Std dev for peak timing Gaussian (in weeks)

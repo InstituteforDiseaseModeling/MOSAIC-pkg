@@ -113,7 +113,7 @@ test_that("compile_suitability_data routes the targets through the tested helper
      expect_true(grepl("is_untrusted <- .csd_untrusted_rows(d)", src, fixed = TRUE))
      expect_true(grepl(".csd_anchor_rows(d, is_untrusted, target_anchor_stop)", src, fixed = TRUE))
      expect_true(grepl("pop_rows <- !is_ai & .csd_anchor_window(d, target_anchor_stop)", src, fixed = TRUE))
-     expect_true(grepl(".csd_response_targets(d, is_anchor, iso_codes_mosaic, pop_rows = pop_rows)", src, fixed = TRUE))
+     expect_true(grepl(".csd_response_targets(d, is_anchor, locations, pop_rows = pop_rows)", src, fixed = TRUE))
 })
 
 test_that("compile_suitability_data exposes target_anchor_stop", {

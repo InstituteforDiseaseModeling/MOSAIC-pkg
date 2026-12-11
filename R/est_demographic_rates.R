@@ -24,6 +24,20 @@
 #'   \item \strong{"spline"}: Uses cubic spline interpolation for smoothing.
 #' }
 #'
+#' @param locations Optional character vector of location codes to keep
+#'   (default \code{NULL}: \code{MOSAIC::iso_codes_mosaic}).
+#' @param demographics_data Optional data frame replacing
+#'   \code{PATHS$DATA_PROCESSED/demographics/UN_world_population_prospects_annual.csv}
+#'   (default \code{NULL}). Required columns \code{iso_code}, \code{year},
+#'   \code{total_population} (persons, mid-year), \code{births_per_1000} and
+#'   \code{deaths_per_1000} (crude rates per 1,000 persons per year). It must
+#'   cover \code{year_start - 3} to \code{year_stop + 3} (the smoothing buffer).
+#' @param who_data Optional data frame replacing
+#'   \code{PATHS$DATA_WHO_ANNUAL/who_afro_annual.csv} for the cholera-death
+#'   subtraction (default \code{NULL}); columns \code{iso_code}, \code{year},
+#'   \code{deaths_total}. A location with no rows in it gets no subtraction
+#'   (all-cause mortality is kept as is) and a message.
+#'
 #' @return The function does not return a value. It estimates demographic rates and saves the results as
 #' CSV files containing population size, birth rates, and death rates over time.
 #'
@@ -56,7 +70,14 @@
 #'
 #' @export
 
-est_demographic_rates <- function(PATHS, date_start, date_stop, smooth_method) {
+est_demographic_rates <- function(PATHS, date_start, date_stop, smooth_method,
+                                  locations = NULL, demographics_data = NULL,
+                                  who_data = NULL) {
+
+     locs <- if (is.null(locations)) MOSAIC::iso_codes_mosaic else unique(as.character(locations))
+     if (!length(locs) || anyNA(locs) || any(!nzchar(locs))) {
+          stop("locations must be a non-empty character vector of location codes")
+     }
 
      convert_to_date <- function(date_input) {
           if (!inherits(date_input, "Date")) {
@@ -83,12 +104,27 @@ est_demographic_rates <- function(PATHS, date_start, date_stop, smooth_method) {
      years <- c((year_start-3):(year_stop+3))
 
      # Load the necessary packages and data
-     message("Loading processed UN World Prospects demographic data")
-     path <- file.path(PATHS$DATA_PROCESSED, "demographics/UN_world_population_prospects_annual.csv")
-     d <- read.csv(path, stringsAsFactors = FALSE)
+     if (is.null(demographics_data)) {
+          message("Loading processed UN World Prospects demographic data")
+          path <- file.path(PATHS$DATA_PROCESSED, "demographics/UN_world_population_prospects_annual.csv")
+          d <- read.csv(path, stringsAsFactors = FALSE)
+     } else {
+          need <- c("iso_code", "year", "total_population", "births_per_1000", "deaths_per_1000")
+          miss <- setdiff(need, names(demographics_data))
+          if (length(miss)) stop("demographics_data is missing column(s): ", paste(miss, collapse = ", "))
+          message("Using supplied demographics_data")
+          d <- as.data.frame(demographics_data, stringsAsFactors = FALSE)
+          d$iso_code <- as.character(d$iso_code)
+     }
 
      d <- d[d$year %in% years,]
-     d <- d[d$iso_code %in% MOSAIC::iso_codes_mosaic,]
+     d <- d[d$iso_code %in% locs,]
+     absent <- setdiff(locs, d$iso_code)
+     if (length(absent)) {
+          warning("No demographic data for location(s): ", paste(absent, collapse = ", "), call. = FALSE)
+     }
+     if (!nrow(d)) stop("No demographic data for the requested locations and years")
+     if (anyDuplicated(d[, c("iso_code", "year")])) stop("Duplicated iso_code-year rows in the demographic data")
 
      out <- data.frame(
           country = NA,
@@ -101,9 +137,21 @@ est_demographic_rates <- function(PATHS, date_start, date_stop, smooth_method) {
 
 
      message("Removing reported cholera deaths from all-cause mortality")
-     who_afro_annual <- read.csv(file.path(PATHS$DATA_WHO_ANNUAL, "who_afro_annual.csv"), stringsAsFactors = FALSE)
+     if (is.null(who_data)) {
+          who_afro_annual <- read.csv(file.path(PATHS$DATA_WHO_ANNUAL, "who_afro_annual.csv"), stringsAsFactors = FALSE)
+     } else {
+          miss <- setdiff(c("iso_code", "year", "deaths_total"), names(who_data))
+          if (length(miss)) stop("who_data is missing column(s): ", paste(miss, collapse = ", "))
+          who_afro_annual <- as.data.frame(who_data, stringsAsFactors = FALSE)
+     }
 
-     for (iso_code in unique(out$iso_code)) {
+     no_who <- setdiff(unique(out$iso_code), who_afro_annual$iso_code)
+     if (length(no_who)) {
+          message("No reported cholera deaths for ", paste(no_who, collapse = ", "),
+                  "; all-cause mortality kept as is for these locations")
+     }
+
+     for (iso_code in setdiff(unique(out$iso_code), no_who)) {
 
           for (year in years) {
 
@@ -145,6 +193,8 @@ est_demographic_rates <- function(PATHS, date_start, date_stop, smooth_method) {
 
      # Convert ISO3 country codes to country names
      out$country <- MOSAIC::convert_iso_to_country(out$iso_code)
+     # Custom location codes (e.g. sub-national) have no country name: label them by code
+     out$country[is.na(out$country)] <- out$iso_code[is.na(out$country)]
 
      if (F) {
           plot(out$year, out$population, col=factor(out$iso_code))

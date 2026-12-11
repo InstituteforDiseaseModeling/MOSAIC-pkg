@@ -364,7 +364,8 @@
 
      ac <- .psi_load_arch_control(arch_control)
      features        <- .psi_resolve_features(feature_set, source_csv)
-     region_map_vec  <- .psi_resolve_region_map(ac$region_map)
+     region_map_vec  <- .psi_region_map_arg(ac$region_map)
+     region_map_lbl  <- .psi_region_map_label(ac$region_map)
      # arch_control can carry an lstm_v2 research ablation override.
      exclude <- ac$exclude_covariates
      if (!is.null(exclude) && length(exclude) > 0) {
@@ -379,7 +380,11 @@
      if (is.null(fit_date_stop) || is.null(pred_date_stop)) {
           dd <- utils::read.csv(source_csv, stringsAsFactors = FALSE)
           dd$date <- as.Date(dd$date)
-          dd <- dd[dd$iso_code %in% MOSAIC::iso_codes_mosaic, ]
+          # Auto-detect over the SAME location set that is pooled for
+          # training (country_pool), not a fixed MOSAIC-40 filter, so a
+          # custom-location panel's cutoff reflects its own surveillance.
+          dd <- dd[dd$iso_code %in% .psi_resolve_pool(unique(dd$iso_code),
+                                                      ac$country_pool %||% "all_mosaic"), ]
           auto <- .psi_auto_detect_dates(dd, lead = as.integer(ac$lead %||% 0L),
                                          need_fit = is.null(fit_date_stop))
           if (is.null(fit_date_stop)) {
@@ -402,7 +407,7 @@
      if (verbose) {
           message(glue::glue("lstm_v2: fit_date_start={fit_date_start}  cutoff(fit_date_stop)={cutoff_date}"))
           message(glue::glue("lstm_v2: prediction window {pred_date_start} -> {pred_date_stop}"))
-          message(glue::glue("lstm_v2: feature_set='{feature_set}' ({length(features)} candidates), region_map='{ac$region_map}', n_seeds={ac$n_seeds}"))
+          message(glue::glue("lstm_v2: feature_set='{feature_set}' ({length(features)} candidates), region_map='{region_map_lbl}', n_seeds={ac$n_seeds}"))
      }
 
      # ---- Build the data bundle -------------------------------------------
@@ -411,6 +416,9 @@
           cutoff_date    = cutoff_date,
           fit_date_start = fit_date_start,
           pred_date_stop = pred_date_stop,
+          # A pred_date_start before fit_date_start adds prediction-only
+          # context rows (psi from pred_date_start; training unchanged).
+          pred_date_start = pred_date_start,
           region_map     = region_map_vec,
           country_pool   = ac$country_pool %||% "all_mosaic",
           target_iso     = ac$target_iso %||% "MOZ",
@@ -470,6 +478,10 @@
      el$iso_code <- el$iso
      if (isTRUE(bias_correct)) {
           obs_df <- el[, c("iso_code", "date", "intensity")]
+          # Bias correction is fit on the fit window only: observations in the
+          # prediction-only context (date < fit_date_start) are masked. No-op
+          # when pred_date_start >= fit_date_start (no such rows exist).
+          obs_df$intensity[as.Date(obs_df$date) < fit_date_start] <- NA_real_
           el <- calibrate_psi_predictions(
                el, obs_df, fit_date_stop = cutoff_date,
                pred_col = "pred_smooth", obs_col = "intensity",
@@ -531,6 +543,7 @@
      obs_out <- bundle$obs_all
      obs_out$cases_binary <- as.integer(obs_out$cases > 0)   # consumed by LAUNCH.R iso_with_data
      obs_out$data_type <- ifelse(obs_out$date <= cutoff_date, "training", "prediction")
+     obs_out$data_type[obs_out$date < fit_date_start] <- "context"   # prediction-only rows
      p_data <- file.path(PATHS$MODEL_INPUT, "data_psi_suitability.csv")
      utils::write.csv(obs_out, p_data, row.names = FALSE)
      if (verbose) message("Observed data and metadata saved to: ", p_data)
@@ -548,7 +561,7 @@
           target_anchor_end = if (is.na(bundle$target_anchor_end %||% NA)) NA_character_
                               else as.character(bundle$target_anchor_end),
           bias_correct     = isTRUE(bias_correct),
-          region_map       = ac$region_map,
+          region_map       = region_map_lbl,
           n_seeds          = ac$n_seeds,
           seeds            = seeds),
           .psi_manifest_seed_fields(ens),

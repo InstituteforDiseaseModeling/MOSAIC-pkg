@@ -161,12 +161,21 @@
 #' @param sigma_peak_log Base SD on log-scale for peak magnitude; default \code{0.5}.
 #' @param wis_quantiles Quantiles for WIS if enabled.
 #' @param cumulative_timepoints Fractions for cumulative progression.
+#' @param return_ll_locations Logical (default \code{FALSE}). When \code{TRUE},
+#'   the returned total carries the attribute \code{"ll_locations"}: the
+#'   per-location log-likelihoods (location weight applied) whose sum, dropping
+#'   \code{NA}, is the total. \code{NA} marks a location with nothing to score
+#'   and \code{-Inf} a non-finite one; names are \code{config$location_name}
+#'   when it has one entry per location. The value itself is unchanged, and an
+#'   \code{NA_real_} return (nothing scorable anywhere) carries no attribute.
+#'   \code{FALSE} returns exactly what earlier versions returned.
 #'
 # NOTE: percentages in this roxygen block are spelled out. A backslash-escaped
 # percent sign here is re-escaped by roxygen2 into a double backslash in the .Rd,
 # which the Rd parser reads as a comment, silently dropping the rest of the line
 # (v0.95.0 lost the closing brace of an argument entry that way).
 #' @return Scalar total log-likelihood (finite), \code{-Inf} if non-finite,
+#'   (with attribute \code{"ll_locations"} when \code{return_ll_locations = TRUE}),
 #'   or \code{NA_real_} if no location has data to score. A location has none
 #'   when neither channel can be scored: a weekly core needs three scored weeks
 #'   (weighted: a weight sum of three), a per-time-step core or a shape term
@@ -204,7 +213,8 @@ calc_model_likelihood <- function(obs_cases,
                                   # ---- WIS (optional) ----
                                   wis_quantiles      = c(0.025, 0.25, 0.5, 0.75, 0.975),
                                   # ---- cumulative progression ----
-                                  cumulative_timepoints = c(0.25, 0.5, 0.75, 1.0))
+                                  cumulative_timepoints = c(0.25, 0.5, 0.75, 1.0),
+                                  return_ll_locations = FALSE)
 {
      # --- basic checks ---
      if (!is.matrix(obs_cases) || !is.matrix(est_cases) ||
@@ -646,6 +656,11 @@ calc_model_likelihood <- function(obs_cases,
      ll_total <- sum(ll_locations, na.rm = TRUE)
      if (!is.finite(ll_total)) ll_total <- -Inf
      if (verbose) message(sprintf("Overall total log-likelihood: %.2f", ll_total))
+     if (isTRUE(return_ll_locations)) {
+          loc_nm <- if (!is.null(config)) config$location_name else NULL
+          if (length(loc_nm) == n_locations) names(ll_locations) <- as.character(loc_nm)
+          attr(ll_total, "ll_locations") <- ll_locations
+     }
      ll_total
 }
 

@@ -45,3 +45,4 @@
 "epidemic_threshold","Epidemic PPV Threshold","Isym/N point prevalence at which the case-reporting PPV switches from chi_endemic to chi_epidemic","proportion (Isym/N)","truncnorm","location","surveillance",44,"02","05","01","truncnorm",NA,NA
 "tau_i","Travel Probability","Daily probability that a resident is away from their home location (per-day departure fraction)","probability per day","lognormal","location","mobility",45,"02","05","02","lognormal",NA,NA
 "theta_j","WASH Coverage","WASH coverage index (proportion with adequate water, sanitation, hygiene)","proportion","beta","location","spatial",46,"02","05","03","beta",NA,NA
+"iota_imp_j","Importation Rate","Per-capita rate on the external infection pressure from locations not simulated (external_pressure_jt)","per day","lognormal","location","mobility",47,"02","05","04","lognormal",NA,NA

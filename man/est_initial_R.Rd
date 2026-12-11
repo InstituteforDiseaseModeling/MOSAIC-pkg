@@ -26,7 +26,7 @@ est_initial_R(
 
 \item{n_samples}{Integer, number of Monte Carlo samples for uncertainty quantification (default 1000)}
 
-\item{t0}{Date object, target date for estimation (default NULL uses current date)}
+\item{t0}{Date object, target date for estimation. Default NULL uses \code{config$date_start}; only when the config has no \code{date_start} does it fall back to the current date, with a warning. An explicit \code{t0} always wins.}
 
 \item{disaggregate}{Logical, whether to spread each year's cases over the year with the location's seasonal priors (\code{priors$parameters_location$a_1_j}, \code{b_1_j}, \code{a_2_j}, \code{b_2_j}; TRUE) or place them at mid-year (FALSE)}
 

@@ -103,7 +103,18 @@
 #'   via \code{modifyList} (overrides only the keys provided). Key fields:
 #'   \code{n_seeds} (ensemble size; production 5, fixture 3),
 #'   \code{region_map} (one of `"snf_k5"` (default), `"csv"`, `"seasonal_v1"`,
-#'   `"hydro_v1"`, `"snf_k4"`), \code{use_confidence_weight}, \code{timesteps},
+#'   `"hydro_v1"`, `"snf_k4"`; or a custom map as a named character vector
+#'   code -> region or a data.frame with columns `iso_code`, `region`. With a
+#'   static or custom map, a location the map does not list takes its parent's
+#'   region when the panel was compiled with `location_parent`; `"csv"` uses
+#'   the panel's `region` column as is),
+#'   \code{country_pool} (`"all_mosaic"` (default: panel codes in
+#'   \code{iso_codes_mosaic}), `"all"` (every panel location, e.g. countries
+#'   plus counties), `"regional"`, `"moz_only"`, or a character vector of
+#'   location codes; the fit-date auto-detection uses the same set),
+#'   \code{target_iso} (headline location of the diagnostic `ensemble` slot;
+#'   it does not affect the fit or the written files),
+#'   \code{use_confidence_weight}, \code{timesteps},
 #'   \code{partial_pool_lambda}, \code{exclude_covariates} (lstm_v2 ablation
 #'   override), and the execution knob \code{parallel_seeds} (integer, default
 #'   `1L` = serial; not a model parameter). Ignored by the legacy path.

@@ -18,7 +18,9 @@ compile_suitability_data(
   target_anchor_stop = NULL,
   backfill_case_gaps = FALSE,
   backfill_max_weeks = 2L,
-  backfill_method = "linear"
+  backfill_method = "linear",
+  locations = iso_codes_mosaic,
+  location_parent = NULL
 )
 }
 \arguments{
@@ -155,6 +157,31 @@ length (in weeks) to interpolate; longer gaps are left for the zero-fill.}
 
 \item{backfill_method}{Interpolation method passed to
 \code{\link{backfill_weekly_case_gaps}} (default \code{"linear"}).}
+
+\item{locations}{Character vector of location codes that form the panel
+(default \code{iso_codes_mosaic}, the national MOSAIC-40 build). Every
+location filter in the build -- climate, surveillance, population,
+World Bank, EM-DAT, WASH, elevation, centroids and regions -- uses this
+set, so a custom panel (for example 39 MOSAIC countries without KEN plus
+the 47 Kenya counties) is built by pointing \code{PATHS} at files that
+carry rows for those codes (see \strong{Custom locations}). A location
+with no climate parquet cannot be modelled and is absent from the panel
+(warning); a location with no surveillance rows is kept with every case
+NA (unobserved, never trained on).}
+
+\item{location_parent}{\code{NULL} (default) or a named character vector
+mapping a location code to a parent code (e.g.
+\code{c(KAA = "KEN", KAB = "KEN")}). Used only as the documented fallback
+for STATIC or hazard covariates a location lacks: when a covariate table
+(World Bank GDP / density / urban / poverty, WASH, elevation, centroids,
+region, EM-DAT flood / cyclone panels) has no row for a location, the
+parent's rows are copied to it, with a message naming every location
+that inherited. The parent need not be in \code{locations}. Population is
+never inherited (a national population would mis-scale a county's
+per-capita target), nor are climate or cases. When supplied, the panel
+gains a \code{location_parent} column (\code{NA} for locations without a
+parent), which \code{est_suitability()} uses to place an unmapped
+location in its parent's FiLM region.}
 }
 \value{
 This function processes the data and merges the climate, ENSO, and cholera cases data into a single dataset. It creates a \code{cases_binary} column indicating environmental suitability based on case patterns using sophisticated temporal logic. The processed dataset is saved as a CSV file.
@@ -193,6 +220,16 @@ The function performs the following key steps:
 The epidemic peak-based method provides deterministic, epidemiologically meaningful outbreak periods
 and is recommended for consistent environmental suitability modeling.
 }
+\section{Custom locations}{
+
+A covariate a location still lacks after the parent fallback is filled with
+the panel mean in the NA-handling step (static variables) or carried
+forward / backward and then mean-filled (time series), as for any missing
+value; each such location is named in a message. With the defaults
+(\code{locations = iso_codes_mosaic}, \code{location_parent = NULL}) the
+panel is identical to the national build.
+}
+
 \seealso{
 \code{\link{get_cases_binary}} for the threshold-based environmental suitability method
 \code{\link{get_cases_binary_from_peaks}} for the epidemic peak-based method

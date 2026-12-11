@@ -285,6 +285,12 @@ sim_params <- function(config, components = SIM_PIPELINE, mode = c("rng", "repla
           # config validator forbids. Bound it on both sides instead.
           par$alpha_2 <- .sim_scalar(config$alpha_2, "alpha_2",
                                      lower = 0, upper = 1)
+
+          # Optional exogenous importation (MOSAIC-Kenya plan section 0.3). See
+          # .sim_importation(); `par$importation` is FALSE unless both fields are
+          # present and the component can contribute, so a config without them
+          # runs exactly the code it always ran.
+          par <- .sim_importation(config, par, mode)
      }
 
      if (any(c("EnvToHuman", "Environmental") %in% components)) {
@@ -564,6 +570,84 @@ sim_params <- function(config, components = SIM_PIPELINE, mode = c("rng", "repla
 }
 
 .sim_mu_jt <- function(config, par) .mosaic_mu_jt_matrix(config, par$nticks, par$npatches)
+
+# Exogenous importation: an optional per-susceptible hazard
+#   iota_imp_j[j] * external_pressure_jt[j, t]
+# added to the human-to-human rate in sim_phase_human_to_human(). It is the
+# force of infection from locations that are NOT simulated (the counties dropped
+# from a single-county fit, or neighbours outside the model), driven by their
+# OBSERVED cases through calc_external_pressure(). Those cases are data: they
+# are not simulated and calc_model_likelihood() never sees them.
+#
+# Both fields are optional and the component is ON only when both are present
+# and some patch has iota_imp_j > 0 and positive pressure. Off, nothing is
+# computed and nothing is drawn, so a config without the fields -- every
+# national config -- simulates bit-identically to before.
+#
+# `iota_imp_j` (length npatches, >= 0) is a per-capita contact rate on the
+# pressure, on the scale of beta_j0_hum when the pressure is
+# calc_external_pressure()'s density of infectious visitors.
+# `external_pressure_jt` is [npatches, nticks] (or the transposed engine
+# orientation, a per-patch constant, or a scalar), finite and >= 0.
+#
+# Replay reproduces laser-cholera 0.16.1, which has no importation term, so an
+# active component is refused there rather than replayed against a record that
+# never drew it.
+.sim_importation <- function(config, par, mode) {
+
+     par$importation <- FALSE
+     has_iota <- !is.null(config$iota_imp_j)
+     has_p    <- !is.null(config$external_pressure_jt)
+     if (!has_iota && !has_p) return(par)
+
+     iota <- if (has_iota) {
+          .sim_patch_vector(config$iota_imp_j, "iota_imp_j", par$npatches, lower = 0)
+     } else NULL
+
+     p <- NULL
+     if (has_p) {
+          p <- config$external_pressure_jt
+          # A one-location [1 x nticks] matrix comes back from JSON as a plain vector.
+          if (par$npatches == 1L && !is.array(p) && length(p) == par$nticks &&
+              par$nticks > 1L) {
+               p <- matrix(as.numeric(p), nrow = 1L)
+          }
+          p <- .sim_time_matrix(p, "external_pressure_jt", par$nticks, par$npatches)
+          if (any(p < 0)) {
+               w <- which(p < 0, arr.ind = TRUE)[1L, ]
+               stop(sprintf("`external_pressure_jt` must be >= 0; patch %d at tick %d is %s.",
+                            w[2], w[1] - 1L, format(p[w[1], w[2]])), call. = FALSE)
+          }
+     }
+
+     if (is.null(iota) || is.null(p) || !any(iota > 0)) {
+          if (!is.null(iota) && any(iota > 0) && is.null(p)) {
+               .mosaic_warn_once("importation_no_pressure", paste0(
+                    "Config carries `iota_imp_j` > 0 but no `external_pressure_jt`, so the ",
+                    "importation term is off. Build the pressure with calc_external_pressure() ",
+                    "or get_location_config(external_pressure = TRUE)."))
+          }
+          return(par)
+     }
+
+     # Only patches whose rate can be non-zero matter; if none, stay off.
+     active <- iota > 0 & colSums(p) > 0
+     if (!any(active)) return(par)
+
+     if (identical(mode, "replay")) {
+          stop("The importation term (iota_imp_j x external_pressure_jt) has no counterpart in ",
+               "laser-cholera 0.16.1, so it cannot run in replay mode. Drop the two fields or ",
+               "set iota_imp_j to 0.", call. = FALSE)
+     }
+
+     # Precompute the whole hazard once, [nticks, npatches], so the tick loop
+     # pays one row read and one vector add.
+     par$importation  <- TRUE
+     par$iota_imp_j   <- iota
+     par$lambda_imp_jt <- p * matrix(iota, nrow = par$nticks, ncol = par$npatches,
+                                     byrow = TRUE)
+     par
+}
 
 # Per-onset probability of a fatal outcome, [nticks, npatches]:
 #   p = mu_jt * rho / (rho_deaths * chi_epidemic).

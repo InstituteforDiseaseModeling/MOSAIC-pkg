@@ -174,7 +174,8 @@ calc_model_posterior_quantiles <- function(results,
 
     # Also exclude columns that are not estimated parameters
     all_cols <- names(results)
-    non_param_patterns <- c("^N_j_initial", "^time", "^timestamp", "^retained", "^converged")
+    # ^ll_: per-location log-likelihood diagnostics (control$likelihood$save_ll_locations)
+    non_param_patterns <- c("^N_j_initial", "^time", "^timestamp", "^retained", "^converged", "^ll_")
     additional_exclude <- all_cols[grepl(paste(non_param_patterns, collapse = "|"), all_cols)]
     exclude_cols <- c(exclude_cols, additional_exclude)
 

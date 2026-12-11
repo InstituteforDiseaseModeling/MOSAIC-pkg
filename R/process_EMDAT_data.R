@@ -26,6 +26,26 @@
 #'   \item \strong{DATA_EMDAT}: Path to the processed output directory
 #'     (\code{MOSAIC-data/processed/EMDAT/weekly}).
 #' }
+#' @param admin_level \code{0} (default): the country panels described here.
+#'   \code{1}: instead of the country panels, write sub-national location-week
+#'   panels keyed by \code{admin_lookup} (see Sub-national panels below).
+#' @param admin_lookup Data frame mapping EM-DAT admin units to model location
+#'   codes (required when \code{admin_level = 1}). Columns: \code{iso_code}
+#'   (ISO3 of the EM-DAT event country), \code{location_code} (the model
+#'   location written to the panel's \code{iso_code} column), and at least one
+#'   key column: \code{gadm_gid} (a GADM gid of any level, e.g.
+#'   \code{"KEN.17_1"}), \code{gaul_code} (GAUL adm1/adm2 code) and/or
+#'   \code{gaul_name} (GAUL adm1/adm2 name, matched case-insensitively). A key
+#'   may map to several locations (an old province to its counties). A row whose
+#'   key columns are all \code{NA} is a national node: every event of that
+#'   country maps to it.
+#' @param admin_label Label in the sub-national file names (default
+#'   \code{"admin1"}): \code{floods_<label>_weekly.csv},
+#'   \code{cyclones_<label>_weekly.csv} and the event audit
+#'   \code{emdat_<label>_event_map.csv}.
+#' @param unmatched What a sub-national event with no admin unit that matches
+#'   the lookup does: \code{"all"} (default) flags every keyed location of its
+#'   country, \code{"drop"} leaves it out.
 #'
 #' @return Invisibly returns a named character vector with the paths to the
 #'   two written CSVs (\code{flood} and \code{cyclone}). Each CSV contains
@@ -68,6 +88,23 @@
 #' with no flood activity carry zeros, so a downstream left-join against
 #' the suitability table does not need to impute missingness.
 #'
+#' \strong{Sub-national panels} (\code{admin_level = 1}). Each flood/cyclone
+#' event of a country in \code{admin_lookup$iso_code} is assigned to model
+#' locations from, in order of precedence: (1) \code{GADM Admin Units} (JSON
+#' list of \code{gid_1}/\code{gid_2}/... entries; a gid with no lookup row is
+#' walked up to its parent, so \code{KEN.1.2_1} resolves through
+#' \code{KEN.1_1}); (2) \code{Admin Units} GAUL codes (\code{adm1_code},
+#' \code{adm2_code}); (3) GAUL names (\code{adm1_name}, \code{adm2_name});
+#' (4) \code{unmatched}. National-node rows receive every event of their
+#' country. \code{Total Affected} and \code{Total Deaths} are divided equally
+#' among an event's locations before the weekly \code{log1p} sums (EM-DAT
+#' reports them per event, not per admin unit). The panel grid (weeks
+#' 2000-W01 through the shared end week) is the country panels' grid, and the
+#' columns are the same with \code{iso_code} holding the location code. For
+#' Kenya, GAUL adm1 units are the eight pre-2010 provinces and GAUL adm2 units
+#' the pre-2010 districts, while GADM 4.1 \code{gid_1} units are the 47
+#' counties.
+#'
 #' EM-DAT only records events meeting CRED's inclusion thresholds (>=10
 #' deaths, >=100 affected, or formal emergency declaration), so this
 #' covariate captures major flood occurrences rather than continuous flood
@@ -79,7 +116,16 @@
 #' @importFrom glue glue
 #' @importFrom lubridate floor_date ceiling_date
 #' @export
-process_EMDAT_data <- function(PATHS) {
+process_EMDAT_data <- function(PATHS, admin_level = 0L, admin_lookup = NULL,
+                               admin_label = "admin1", unmatched = c("all", "drop")) {
+
+     unmatched <- match.arg(unmatched)
+     if (!admin_level %in% c(0, 1)) stop("admin_level must be 0 or 1.")
+     if (admin_level == 1) {
+          admin_lookup <- .emdat_check_admin_lookup(admin_lookup)
+          if (!is.character(admin_label) || length(admin_label) != 1L || !nzchar(admin_label))
+               stop("admin_label must be a single non-empty string.")
+     }
 
      message("Processing EM-DAT flood events into a country-week panel...")
 
@@ -173,6 +219,12 @@ process_EMDAT_data <- function(PATHS) {
      # compile_suitability_data).
      panel_end <- max(.emdat_event_dates(flood_events)$end_date,
                       .emdat_event_dates(cyclone_events)$end_date)
+
+     if (admin_level == 1) {
+          return(.emdat_admin_panels(d_all, admin_lookup = admin_lookup,
+                                     panel_end = panel_end, out_dir = PATHS$DATA_EMDAT,
+                                     label = admin_label, unmatched = unmatched))
+     }
 
      out_flood <- .emdat_build_hazard_panel(flood_events, iso_keep, panel_end,
                                             prefix = "emdat_flood")
@@ -357,4 +409,160 @@ process_EMDAT_data <- function(PATHS) {
      out[order(out$iso_code, out$date_start),
          c("iso_code", "year", "week", "date_start", "date_stop",
            col_active, col_new, col_affected, col_deaths)]
+}
+
+
+
+# ---------------------------------------------------------------------------
+# Sub-national (admin_level = 1) panels
+# ---------------------------------------------------------------------------
+
+.emdat_check_admin_lookup <- function(lk) {
+     if (is.null(lk) || !is.data.frame(lk)) stop("admin_level = 1 needs an admin_lookup data frame.")
+     miss <- setdiff(c("iso_code", "location_code"), names(lk))
+     if (length(miss)) stop("admin_lookup is missing column(s): ", paste(miss, collapse = ", "))
+     keys <- c("gadm_gid", "gaul_code", "gaul_name")
+     if (!any(keys %in% names(lk))) stop("admin_lookup needs at least one of: ", paste(keys, collapse = ", "))
+     lk <- as.data.frame(lk, stringsAsFactors = FALSE)
+     for (k in keys) {
+          lk[[k]] <- if (k %in% names(lk)) as.character(lk[[k]]) else NA_character_
+          lk[[k]][!is.na(lk[[k]]) & !nzchar(trimws(lk[[k]]))] <- NA_character_
+     }
+     lk$iso_code <- as.character(lk$iso_code)
+     lk$location_code <- as.character(lk$location_code)
+     if (anyNA(lk$iso_code) || anyNA(lk$location_code)) stop("admin_lookup iso_code/location_code must not be NA.")
+     lk$gaul_code <- sub("\\.0+$", "", trimws(lk$gaul_code))
+     lk$gaul_name <- tolower(trimws(lk$gaul_name))
+     lk$national <- is.na(lk$gadm_gid) & is.na(lk$gaul_code) & is.na(lk$gaul_name)
+     lk
+}
+
+# Parse one EM-DAT JSON-ish admin field into a data frame (NULL if empty/bad).
+.emdat_parse_admin_json <- function(x) {
+     if (is.null(x) || length(x) != 1L || is.na(x) || !nzchar(trimws(x))) return(NULL)
+     out <- tryCatch(jsonlite::fromJSON(x, simplifyVector = TRUE), error = function(e) NULL)
+     if (!is.data.frame(out) || !nrow(out)) return(NULL)
+     out
+}
+
+# Parent of a GADM gid ("KEN.1.2_1" -> "KEN.1_1"); NA at the country level.
+.emdat_gadm_parent <- function(gid) {
+     base <- sub("_[0-9]+$", "", gid)
+     ver  <- regmatches(gid, regexpr("_[0-9]+$", gid))
+     if (!length(ver)) ver <- ""
+     parts <- strsplit(base, ".", fixed = TRUE)[[1]]
+     if (length(parts) <= 2L) return(NA_character_)
+     paste0(paste(parts[-length(parts)], collapse = "."), ver)
+}
+
+# Locations of one event. Returns list(locations, source).
+.emdat_match_event <- function(iso, gaul_txt, gadm_txt, lk, unmatched) {
+     lk_iso <- lk[lk$iso_code == iso, , drop = FALSE]
+     national <- unique(lk_iso$location_code[lk_iso$national])
+     keyed <- lk_iso[!lk_iso$national, , drop = FALSE]
+     hit <- character(0); src <- "none"
+     if (nrow(keyed)) {
+          gadm <- .emdat_parse_admin_json(gadm_txt)
+          if (!is.null(gadm) && any(!is.na(keyed$gadm_gid))) {
+               gids <- unlist(gadm[grepl("^gid_[0-9]+$", names(gadm))], use.names = FALSE)
+               gids <- unique(gids[!is.na(gids)])
+               for (g in gids) {
+                    cur <- g
+                    while (!is.na(cur) && !cur %in% keyed$gadm_gid) cur <- .emdat_gadm_parent(cur)
+                    if (!is.na(cur)) hit <- c(hit, keyed$location_code[keyed$gadm_gid %in% cur])
+               }
+               if (length(hit)) src <- "gadm"
+          }
+          gaul <- if (!length(hit)) .emdat_parse_admin_json(gaul_txt) else NULL
+          if (!is.null(gaul)) {
+               codes <- unlist(gaul[grepl("^adm[0-9]+_code$", names(gaul))], use.names = FALSE)
+               codes <- sub("\\.0+$", "", as.character(codes[!is.na(codes)]))
+               hit <- keyed$location_code[!is.na(keyed$gaul_code) & keyed$gaul_code %in% codes]
+               if (length(hit)) {
+                    src <- "gaul_code"
+               } else {
+                    nms <- unlist(gaul[grepl("^adm[0-9]+_name$", names(gaul))], use.names = FALSE)
+                    nms <- tolower(trimws(nms[!is.na(nms)]))
+                    hit <- keyed$location_code[!is.na(keyed$gaul_name) & keyed$gaul_name %in% nms]
+                    if (length(hit)) src <- "gaul_name"
+               }
+          }
+          if (!length(hit) && unmatched == "all") {
+               hit <- keyed$location_code; src <- "unmatched_all"
+          }
+     }
+     locs <- unique(c(hit, national))
+     if (length(national) && src == "none") src <- "national"
+     list(locations = locs, source = src)
+}
+
+# Expand hazard events to one row per (event, location) with ISO = location
+# code and affected/deaths split equally among the event's locations.
+.emdat_expand_to_locations <- function(events, lk, unmatched, hazard) {
+     if (!nrow(events)) return(list(events = events[0, , drop = FALSE], map = NULL))
+     col_or_na <- function(nm) if (nm %in% names(events)) as.character(events[[nm]]) else rep(NA_character_, nrow(events))
+     gaul <- col_or_na("Admin Units"); gadm <- col_or_na("GADM Admin Units")
+     id <- if ("DisNo." %in% names(events)) as.character(events[["DisNo."]]) else as.character(seq_len(nrow(events)))
+     rows <- list(); map <- list()
+     for (i in seq_len(nrow(events))) {
+          m <- .emdat_match_event(events$ISO[i], gaul[i], gadm[i], lk, unmatched)
+          map[[i]] <- data.frame(DisNo = id[i], hazard = hazard, iso_country = events$ISO[i],
+                                 start_year = as.integer(events$`Start Year`[i]),
+                                 match_source = m$source, n_locations = length(m$locations),
+                                 locations = paste(m$locations, collapse = ";"),
+                                 stringsAsFactors = FALSE)
+          if (!length(m$locations)) next
+          e <- events[rep(i, length(m$locations)), , drop = FALSE]
+          e$ISO <- m$locations
+          n <- length(m$locations)
+          e$`Total Affected` <- as.numeric(e$`Total Affected`) / n
+          e$`Total Deaths`   <- as.numeric(e$`Total Deaths`) / n
+          rows[[length(rows) + 1L]] <- e
+     }
+     ev <- if (length(rows)) do.call(rbind, rows) else events[0, , drop = FALSE]
+     list(events = ev, map = do.call(rbind, map))
+}
+
+.emdat_admin_panels <- function(d_all, admin_lookup, panel_end, out_dir,
+                                label, unmatched) {
+     isos <- unique(admin_lookup$iso_code)
+     d <- d_all[!is.na(d_all$ISO) & d_all$ISO %in% isos & !is.na(d_all$`Start Year`), , drop = FALSE]
+     for (nm in c("Admin Units", "GADM Admin Units")) {
+          if (!nm %in% names(d)) {
+               warning("EM-DAT extract has no '", nm, "' column; events fall back to `unmatched`.", call. = FALSE)
+          }
+     }
+     floods <- d[!is.na(d$`Disaster Type`) & d$`Disaster Type` == "Flood", , drop = FALSE]
+     cyclones <- d[!is.na(d$`Disaster Type`) & d$`Disaster Type` == "Storm" &
+                   !is.na(d$`Disaster Subtype`) &
+                   d$`Disaster Subtype` %in% c("Tropical cyclone", "Storm surge"), , drop = FALSE]
+     locs <- unique(admin_lookup$location_code)
+     fx <- .emdat_expand_to_locations(floods, admin_lookup, unmatched, "flood")
+     cx <- .emdat_expand_to_locations(cyclones, admin_lookup, unmatched, "cyclone")
+
+     dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+     out_flood <- .emdat_build_hazard_panel(fx$events, locs, panel_end, prefix = "emdat_flood")
+     out_cyclone <- .emdat_build_hazard_panel(cx$events, locs, panel_end, prefix = "emdat_cyclone")
+     flood_file <- file.path(out_dir, sprintf("floods_%s_weekly.csv", label))
+     cyclone_file <- file.path(out_dir, sprintf("cyclones_%s_weekly.csv", label))
+     map_file <- file.path(out_dir, sprintf("emdat_%s_event_map.csv", label))
+     utils::write.csv(out_flood, flood_file, row.names = FALSE)
+     utils::write.csv(out_cyclone, cyclone_file, row.names = FALSE)
+     ev_map <- rbind(fx$map, cx$map)
+     if (is.null(ev_map)) {
+          ev_map <- data.frame(DisNo = character(0), hazard = character(0), iso_country = character(0),
+                               start_year = integer(0), match_source = character(0),
+                               n_locations = integer(0), locations = character(0))
+     }
+     utils::write.csv(ev_map, map_file, row.names = FALSE)
+     for (h in c("flood", "cyclone")) {
+          z <- ev_map[ev_map$hazard == h, , drop = FALSE]
+          if (!nrow(z)) { message(glue::glue("  {h}: 0 events in {paste(isos, collapse = ', ')}")); next }
+          tab <- table(z$match_source)
+          message(glue::glue("  {h}: {nrow(z)} events; matched by ",
+                             paste(sprintf("%s %d", names(tab), as.integer(tab)), collapse = ", ")))
+     }
+     message(glue::glue("  Wrote {basename(flood_file)} and {basename(cyclone_file)} ",
+                        "({length(locs)} locations) and {basename(map_file)}"))
+     invisible(c(flood = flood_file, cyclone = cyclone_file, event_map = map_file))
 }

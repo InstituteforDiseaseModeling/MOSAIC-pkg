@@ -64,6 +64,9 @@ calc_model_parameter_sensitivity <- function(results_file,
                  "N_j_initial")
 
   param_cols <- setdiff(names(results), meta_cols)
+  # Per-location log-likelihoods (control$likelihood$save_ll_locations) are
+  # diagnostics, not parameters.
+  param_cols <- param_cols[!grepl("^ll_", param_cols)]
 
   # Filter to valid simulations with finite likelihood
   sims <- results[results$is_finite == TRUE & is.finite(results$likelihood), ]

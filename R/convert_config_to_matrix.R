@@ -180,7 +180,8 @@ convert_config_to_matrix <- function(config) {
      "epidemic_threshold",     # Case-reporting PPV switch threshold
      "chi_endemic", "chi_epidemic",
      "delta_reporting_cases",  # Symptom-onset-to-case reporting delay (deaths share it)
-     "psi_star_a", "psi_star_b", "psi_star_z", "psi_star_k"
+     "psi_star_a", "psi_star_b", "psi_star_z", "psi_star_k",
+     "iota_imp_j"              # Optional importation rate (absent in national configs)
 )
 
 #' Location-specific parameter base names for the config converters
@@ -199,5 +200,6 @@ convert_config_to_matrix <- function(config) {
      "tau_i", "theta_j",
      "a_1_j", "a_2_j", "b_1_j", "b_2_j",
      "epidemic_threshold",
-     "psi_star_a", "psi_star_b", "psi_star_z", "psi_star_k"
+     "psi_star_a", "psi_star_b", "psi_star_z", "psi_star_k",
+     "iota_imp_j"
 )

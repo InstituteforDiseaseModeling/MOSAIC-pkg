@@ -48,59 +48,85 @@
                                  cw = NULL,
                                  lead = 0L,
                                  predict_mode = FALSE) {
+     # Two passes, no growth inside a loop: (1) per country, find the valid
+     # window END rows with vectorised gap arithmetic; (2) fill one
+     # preallocated [n_seq, timesteps, n_feat] array, one vectorised copy per
+     # timestep offset. Output is identical to the former c()-in-loop builder
+     # (same sequence order -- countries in order of first appearance, then
+     # date -- same values and types); test-suitability-custom-locations.R
+     # pins this against a verbatim copy of the old builder.
      dates <- as.Date(dates)
      uniq  <- unique(countries)
-     seqs <- list(); ys <- numeric(0); cs <- character(0)
-     ds <- as.Date(character(0))
-     c_ids <- integer(0); r_ids <- integer(0)
-     cw_track <- if (!is.null(cw)) numeric(0) else NULL
-     for (iso in uniq) {
-          m <- countries == iso
-          Xi <- X[m, , drop = FALSE]; yi <- y[m]; di <- dates[m]
-          cwi <- if (!is.null(cw)) cw[m] else NULL
-          ord <- order(di)
-          Xi <- Xi[ord, , drop = FALSE]; yi <- yi[ord]; di <- di[ord]
-          if (!is.null(cwi)) cwi <- cwi[ord]
-          n <- nrow(Xi)
-          cid <- if (!is.null(country_id_lookup)) as.integer(country_id_lookup[[iso]]) else NA_integer_
-          rid <- if (!is.null(region_for_country)) as.integer(region_for_country[[iso]]) else NA_integer_
+     X <- as.matrix(X)
+     lead <- as.integer(lead)
+     plan <- vector("list", length(uniq))
+     for (k in seq_along(uniq)) {
+          iso <- uniq[k]
+          m  <- which(countries == iso)
+          ord <- m[order(dates[m])]           # row indices of this country, by date
+          n  <- length(ord)
+          if (n < timesteps + (if (isTRUE(predict_mode)) 0L else lead)) next
+          di <- dates[ord]
+          if (anyNA(di)) stop(".psi_build_sequences: NA dates for ", iso, call. = FALSE)
+          # big[j]: the gap between rows j and j+1 exceeds max_gap_days.
+          # cb[r] = number of big gaps among the first r-1 diffs, so a window
+          # ending at row i (rows i-timesteps+1..i) is gap-free iff
+          # cb[i] == cb[i - timesteps + 1].
+          big <- as.numeric(diff(di)) > max_gap_days
+          cb  <- c(0L, cumsum(big))
+          last_end <- if (isTRUE(predict_mode)) n else n - lead
+          ends <- timesteps:last_end
+          ends <- ends[cb[ends] == cb[ends - timesteps + 1L]]
           if (isTRUE(predict_mode)) {
-               # Prediction: every input window, target stamped lead weeks after
-               # its last input week; no target row needed.
-               if (n < timesteps) next
-               for (i in timesteps:n) {
-                    sub_d <- di[(i - timesteps + 1):i]
-                    if (any(as.numeric(diff(sub_d)) > max_gap_days)) next
-                    seqs[[length(seqs) + 1]] <- Xi[(i - timesteps + 1):i, , drop = FALSE]
-                    ys <- c(ys, NA_real_); cs <- c(cs, iso)
-                    ds <- c(ds, di[i] + 7L * as.integer(lead))
-                    c_ids <- c(c_ids, cid); r_ids <- c(r_ids, rid)
-                    if (!is.null(cwi)) cw_track <- c(cw_track, cwi[i])
-               }
-               next
-          }
-          if (n < timesteps + lead) next
-          for (i in timesteps:(n - lead)) {
-               sub_d <- di[(i - timesteps + 1):i]
-               if (any(as.numeric(diff(sub_d)) > max_gap_days)) next
-               ti <- i + lead                      # target index (== i when lead = 0)
+               tgt <- ends
+          } else {
+               tgt <- ends + lead                  # target index (== end when lead = 0)
                # With a lead, the input window and its target must not be
                # separated by a data gap either: require the observed spacing to
                # be within one max_gap_days of the nominal `lead` weeks.
-               if (lead > 0L &&
-                   as.numeric(di[ti] - di[i]) > (7 * lead + max_gap_days)) next
-               seqs[[length(seqs) + 1]] <- Xi[(i - timesteps + 1):i, , drop = FALSE]
-               ys <- c(ys, yi[ti]); cs <- c(cs, iso); ds <- c(ds, di[ti])
-               c_ids <- c(c_ids, cid); r_ids <- c(r_ids, rid)
-               # Per-sequence confidence weight is anchored at the TARGET, which
-               # is where y comes from (identical to the old behaviour at lead 0).
-               if (!is.null(cwi)) cw_track <- c(cw_track, cwi[ti])
+               if (lead > 0L) {
+                    keep <- as.numeric(di[tgt] - di[ends]) <= (7 * lead + max_gap_days)
+                    ends <- ends[keep]; tgt <- tgt[keep]
+               }
           }
+          if (length(ends) == 0L) next
+          plan[[k]] <- list(iso = iso, rows = ord, ends = ends, tgt = tgt,
+                            cid = if (!is.null(country_id_lookup)) as.integer(country_id_lookup[[iso]]) else NA_integer_,
+                            rid = if (!is.null(region_for_country)) as.integer(region_for_country[[iso]]) else NA_integer_)
      }
-     if (length(seqs) == 0) stop(".psi_build_sequences: no valid sequences built")
-     X3 <- array(0, dim = c(length(seqs), timesteps, ncol(X)))
-     for (i in seq_along(seqs)) X3[i, , ] <- seqs[[i]]
-     list(X = X3, y = ys, countries = cs, dates = ds,
+     plan <- plan[!vapply(plan, is.null, logical(1))]
+     n_seq <- sum(vapply(plan, function(p) length(p$ends), integer(1)))
+     if (n_seq == 0L) stop(".psi_build_sequences: no valid sequences built")
+
+     X3 <- array(0, dim = c(n_seq, timesteps, ncol(X)))
+     ys <- numeric(n_seq); cs <- character(n_seq)
+     ds <- numeric(n_seq)
+     c_ids <- integer(n_seq); r_ids <- integer(n_seq)
+     cw_track <- if (!is.null(cw)) numeric(n_seq) else NULL
+     pos <- 0L
+     for (p in plan) {
+          k   <- length(p$ends)
+          out <- pos + seq_len(k)
+          for (t in seq_len(timesteps))
+               X3[out, t, ] <- X[p$rows[p$ends - timesteps + t], , drop = FALSE]
+          cs[out]    <- p$iso
+          c_ids[out] <- p$cid
+          r_ids[out] <- p$rid
+          if (isTRUE(predict_mode)) {
+               # Prediction: every input window, target stamped lead weeks after
+               # its last input week; no target row needed.
+               ys[out] <- NA_real_
+               ds[out] <- as.numeric(dates[p$rows[p$ends]] + 7L * lead)
+          } else {
+               ys[out] <- as.numeric(y[p$rows[p$tgt]])
+               ds[out] <- as.numeric(dates[p$rows[p$tgt]])
+          }
+          # Per-sequence confidence weight is anchored at the TARGET, which is
+          # where y comes from (the window end in predict mode).
+          if (!is.null(cw)) cw_track[out] <- as.numeric(cw[p$rows[p$tgt]])
+          pos <- pos + k
+     }
+     list(X = X3, y = ys, countries = cs, dates = as.Date(ds, origin = "1970-01-01"),
           country_ids = c_ids, region_ids = r_ids,
           cw = cw_track)
 }
@@ -207,10 +233,25 @@
 #' @param cutoff_date Date (or string); IS data is everything <= cutoff_date.
 #' @param fit_date_start Start of the data window (default "2015-01-01").
 #' @param pred_date_stop End of the prediction window (default cutoff + ~5 mo).
+#' @param pred_date_start NULL (default) or the first date psi is wanted for.
+#'   When it precedes `fit_date_start`, panel rows from
+#'   `pred_date_start - 7 * timesteps` days onward are kept as PREDICTION-ONLY
+#'   context: they feed the prediction sequences (so psi exists from
+#'   `pred_date_start`) and `obs_all`, but never the training target anchor,
+#'   the feature scaler, the RW-CV / refit pool or the training sequences,
+#'   which all stay restricted to `date >= fit_date_start`. NULL or a date on /
+#'   after `fit_date_start` reproduces the historical bundle exactly.
 #' @param region_map Named character vector iso -> region, or NULL to use the
-#'   CSV's `region` column. Resolved by the orchestrator from arch_control.
-#' @param country_pool "all_mosaic" (default), "regional", or "moz_only".
-#' @param target_iso Headline country for backward-compat aliases (default "MOZ").
+#'   CSV's `region` column. Resolved by the orchestrator from arch_control. A
+#'   pool location the map does not list takes its parent's region when the
+#'   panel carries a `location_parent` column (compile_suitability_data(
+#'   location_parent = ...)) and the parent is mapped; otherwise "_unmapped_".
+#' @param country_pool "all_mosaic" (default: panel codes in iso_codes_mosaic),
+#'   "all" (every code in the panel), "regional", "moz_only", or a character
+#'   vector of location codes (see .psi_resolve_pool()).
+#' @param target_iso Headline country for backward-compat aliases (default
+#'   "MOZ"). Only fills the bundle's `obs_target` slot; a code outside the pool
+#'   leaves it empty and changes nothing else.
 #' @param timesteps Sequence length in weeks (default 13).
 #' @param features Character vector of feature column names (resolved upstream
 #'   from feature_set via get_feature_set()).
@@ -232,6 +273,7 @@
                             cutoff_date,
                             fit_date_start = "2015-01-01",
                             pred_date_stop = NULL,
+                            pred_date_start = NULL,
                             region_map     = NULL,
                             country_pool   = "all_mosaic",
                             target_iso     = "MOZ",
@@ -266,15 +308,7 @@
           pred_date_stop <- as.Date(pred_date_stop)
      }
 
-     iso_pools <- list(
-          moz_only = c("MOZ"),
-          regional = c("MOZ", "MWI", "TZA", "ZMB", "ZWE")
-          # "all_mosaic" is resolved after loading the CSV (MOSAIC::iso_codes_mosaic)
-     )
-     if (!country_pool %in% c(names(iso_pools), "all_mosaic"))
-          stop("Unknown country_pool: ", country_pool,
-               " (expected one of: ",
-               paste(c(names(iso_pools), "all_mosaic"), collapse = ", "), ")")
+     .psi_check_pool_arg(country_pool)
 
      if (verbose) message(sprintf("Loading source CSV: %s", source_csv))
      d <- utils::read.csv(source_csv, stringsAsFactors = FALSE)
@@ -284,14 +318,19 @@
      # full panel (the anchors were computed over it, not over this window).
      target_anchor_end <- .psi_check_target_anchor(d, response_var, cutoff_date)
 
-     if (country_pool == "all_mosaic") {
-          pool <- intersect(unique(d$iso_code), MOSAIC::iso_codes_mosaic)
-          if (verbose) message(sprintf("  all_mosaic pool resolved to %d countries", length(pool)))
-     } else {
-          pool <- iso_pools[[country_pool]]
-     }
+     pool <- .psi_resolve_pool(unique(d$iso_code), country_pool, verbose = verbose)
      d <- d[d$iso_code %in% pool, ]
-     d <- d[d$date >= fit_date_start & d$date <= pred_date_stop, ]
+     # Data window. Normally [fit_date_start, pred_date_stop]. A pred_date_start
+     # before fit_date_start extends it backwards by a prediction-only context
+     # (timesteps weeks of input before pred_date_start) -- see `in_fit` below.
+     data_start <- .psi_context_start(fit_date_start, pred_date_start, timesteps)
+     d <- d[d$date >= data_start & d$date <= pred_date_stop, ]
+     # Rows inside the fit window. Every TRAINING quantity below is restricted
+     # to these; context rows (date < fit_date_start) only reach prediction.
+     in_fit <- d$date >= fit_date_start
+     if (verbose && any(!in_fit))
+          message(sprintf("  prediction-only context: %d row(s) from %s to %s (never trained on, scaled, or anchored)",
+                          sum(!in_fit), format(min(d$date[!in_fit])), format(fit_date_start - 1L)))
 
      # A week with NA cases is UNOBSERVED, not a zero-incidence week: the panel
      # carries explicit zeros for reported quiet weeks (10,700 zeros vs 6,618 NA
@@ -326,7 +365,7 @@
 
      # ---- Target: response variable selection (TRAIN-ONLY anchor) ----------
      if (identical(response_var, "intensity")) {
-          d_train_period <- d[d$date <= cutoff_date & !unobserved, ]
+          d_train_period <- d[in_fit & d$date <= cutoff_date & !unobserved, ]
           cases_99th <- stats::quantile(d_train_period$cases, 0.99, na.rm = TRUE,
                                         names = FALSE)
           if (is.na(cases_99th) || cases_99th < 1) {
@@ -402,9 +441,10 @@
                message(sprintf("  Dropped %d rows due to incomplete features", dropped))
      }
      d <- d[ok, ]
+     in_fit <- in_fit[ok]
 
      # ---- Train / pred partition (date-based, before scaling) --------------
-     is_train_row <- d$date <= cutoff_date & !is.na(d$intensity)
+     is_train_row <- in_fit & d$date <= cutoff_date & !is.na(d$intensity)
 
      # ---- Feature scaling: fit on TRAINING rows ONLY -----------------------
      Xtr_raw <- as.matrix(d[is_train_row, feats, drop = FALSE])
@@ -430,6 +470,10 @@
      # over the MOSAIC-40, so this never fires there).
      if (!is.null(region_map)) {
           iso_uniq <- d$iso_code[!duplicated(d$iso_code)]
+          # Unmapped locations inherit their parent's region (panel
+          # location_parent column, only present in custom-location builds).
+          region_map <- .psi_inherit_parent_region(region_map, d, iso_uniq,
+                                                   verbose = verbose)
           mapped   <- ifelse(iso_uniq %in% names(region_map),
                              region_map[iso_uniq], "_unmapped_")
           iso_to_region <- stats::setNames(mapped, iso_uniq)
@@ -471,14 +515,18 @@
      )
 
      # ---- Pool data sliced per RW step / final refit -----------------------
+     # Restricted to the fit window: the RW-CV steps and the full-IS refit
+     # slice this pool, so prediction-only context rows must not be in it.
+     # (No subsetting when there is no context: the historical bundle.)
+     pf <- which(in_fit)
      pool_data <- list(
-          X           = X_all,
-          intensity   = d$intensity,
-          dates       = d$date,
-          countries   = d$iso_code,
-          country_ids = as.integer(country_to_id[d$iso_code]),
-          region_ids  = as.integer(region_for_country[d$iso_code]),
-          cw          = d$cw
+          X           = if (all(in_fit)) X_all else X_all[pf, , drop = FALSE],
+          intensity   = d$intensity[pf],
+          dates       = d$date[pf],
+          countries   = d$iso_code[pf],
+          country_ids = as.integer(country_to_id[d$iso_code[pf]]),
+          region_ids  = as.integer(region_for_country[d$iso_code[pf]]),
+          cw          = d$cw[pf]
      )
      seq_params <- list(timesteps = timesteps, max_gap_days = max_gap_days,
                         lead = lead)
@@ -532,7 +580,7 @@
 
      # Placeholder full-IS train sequences (RW wrapper overrides per step; this
      # is a sensible fallback for any code reading these slots).
-     is_train_row_full <- d$date <= cutoff_date & !is.na(d$intensity)
+     is_train_row_full <- in_fit & d$date <= cutoff_date & !is.na(d$intensity)
      seqs_full <- .psi_build_sequences(
           X         = X_all[is_train_row_full, , drop = FALSE],
           y         = d$intensity[is_train_row_full],
@@ -577,4 +625,142 @@
           seq_params       = seq_params,
           rw_steps         = rw_steps
      )
+}
+
+
+# ---- Location pool + region inheritance (custom locations) -------------------
+# Keyword pools. "all_mosaic" and "all" are resolved against the panel codes.
+.PSI_POOL_KEYWORDS <- c("all_mosaic", "all", "regional", "moz_only")
+
+#' Validate a country_pool argument before the panel is read: a keyword, or a
+#' character vector of location codes (resolved against the panel later).
+#' @keywords internal
+#' @noRd
+.psi_check_pool_arg <- function(country_pool) {
+     if (!is.character(country_pool) || length(country_pool) == 0L ||
+         anyNA(country_pool) || any(!nzchar(country_pool)))
+          stop("country_pool must be one of ", paste(.PSI_POOL_KEYWORDS, collapse = ", "),
+               ", or a character vector of location codes.", call. = FALSE)
+     invisible(country_pool)
+}
+
+#' Resolve country_pool to the location codes that are pooled into training.
+#'
+#' * "all_mosaic" (default): panel codes that are in iso_codes_mosaic -- the
+#'   national behaviour (unchanged).
+#' * "all": every code in the panel (e.g. 39 countries + 47 counties).
+#' * "regional" / "moz_only": the historical fixed pools.
+#' * a character vector of codes: those codes, intersected with the panel.
+#'   Codes absent from the panel are warned about; none present is an error.
+#'   A single string that is neither a keyword nor a panel code errors as an
+#'   unknown pool (catches keyword typos).
+#' @param panel_codes Unique location codes present in the panel.
+#' @param country_pool See above.
+#' @param verbose Logical.
+#' @return Character vector of pool codes (panel order for "all_mosaic"/"all"/
+#'   vectors; the fixed order for "regional"/"moz_only").
+#' @keywords internal
+#' @noRd
+.psi_resolve_pool <- function(panel_codes, country_pool = "all_mosaic", verbose = FALSE) {
+     .psi_check_pool_arg(country_pool)
+     panel_codes <- as.character(panel_codes)
+     if (length(country_pool) == 1L && country_pool %in% .PSI_POOL_KEYWORDS) {
+          pool <- switch(country_pool,
+                         all_mosaic = intersect(panel_codes, MOSAIC::iso_codes_mosaic),
+                         all        = panel_codes,
+                         regional   = c("MOZ", "MWI", "TZA", "ZMB", "ZWE"),
+                         moz_only   = c("MOZ"))
+          if (verbose && country_pool %in% c("all_mosaic", "all"))
+               message(sprintf("  %s pool resolved to %d countries", country_pool, length(pool)))
+          return(pool)
+     }
+     if (length(country_pool) == 1L && !country_pool %in% panel_codes)
+          stop("Unknown country_pool: ", country_pool, " (expected one of: ",
+               paste(.PSI_POOL_KEYWORDS, collapse = ", "),
+               ", or location codes present in the panel)", call. = FALSE)
+     pool <- unique(country_pool)
+     absent <- setdiff(pool, panel_codes)
+     if (length(absent) > 0L)
+          warning(sprintf("country_pool: %d code(s) not in the panel and ignored: %s",
+                          length(absent), paste(utils::head(absent, 10), collapse = ", ")),
+                  call. = FALSE)
+     pool <- intersect(pool, panel_codes)
+     if (length(pool) == 0L)
+          stop("country_pool: none of the supplied codes is in the panel.", call. = FALSE)
+     if (verbose) message(sprintf("  custom pool resolved to %d locations", length(pool)))
+     pool
+}
+
+#' Extend a static region map with parent-inherited entries.
+#'
+#' A pool location absent from `region_map` whose panel `location_parent` is
+#' mapped receives the parent's region (e.g. county KAA -> KEN -> snf_2). A
+#' no-op (returns `region_map` unchanged) when the panel has no
+#' location_parent column -- every national panel.
+#' @param region_map Named character vector iso -> region.
+#' @param d Panel rows (iso_code, optional location_parent).
+#' @param iso_uniq Pool location codes.
+#' @param verbose Logical.
+#' @return The (possibly extended) named region map.
+#' @keywords internal
+#' @noRd
+.psi_inherit_parent_region <- function(region_map, d, iso_uniq, verbose = FALSE) {
+     if (!"location_parent" %in% names(d)) return(region_map)
+     unm <- setdiff(iso_uniq, names(region_map))
+     if (length(unm) == 0L) return(region_map)
+     par <- as.character(d$location_parent[match(unm, d$iso_code)])
+     ok  <- !is.na(par) & par %in% names(region_map)
+     if (!any(ok)) return(region_map)
+     add <- stats::setNames(unname(region_map[par[ok]]), unm[ok])
+     if (verbose)
+          message(sprintf("  region_map: %d location(s) inherit their parent's region (%s)",
+                          sum(ok), paste(utils::head(sprintf("%s<-%s:%s", unm[ok], par[ok], add), 6),
+                                         collapse = ", ")))
+     c(region_map, add)
+}
+
+#' Resolve arch_control$region_map to what .psi_build_data() consumes: a map
+#' name (via .psi_resolve_region_map(); "csv" -> NULL), or a custom map given
+#' as a named character vector (code -> region) or a data.frame with columns
+#' iso_code and region.
+#' @keywords internal
+#' @noRd
+.psi_region_map_arg <- function(region_map) {
+     if (is.data.frame(region_map)) {
+          if (!all(c("iso_code", "region") %in% names(region_map)))
+               stop("region_map data.frame must have columns iso_code and region.", call. = FALSE)
+          return(stats::setNames(as.character(region_map$region),
+                                 as.character(region_map$iso_code)))
+     }
+     if (is.character(region_map) && !is.null(names(region_map)) && length(region_map) >= 1L &&
+         all(nzchar(names(region_map)))) {
+          if (anyNA(region_map) || anyDuplicated(names(region_map)))
+               stop("A custom region_map must have unique names and no NA regions.", call. = FALSE)
+          return(region_map)
+     }
+     .psi_resolve_region_map(region_map %||% "snf_k5")
+}
+
+#' Label for a region_map in the psi manifest: the map name, or "custom".
+#' @keywords internal
+#' @noRd
+.psi_region_map_label <- function(region_map) {
+     if (is.character(region_map) && length(region_map) == 1L && is.null(names(region_map)))
+          return(region_map)
+     "custom"
+}
+
+
+#' First date of the panel window .psi_build_data() keeps: `fit_date_start`,
+#' or -- when `pred_date_start` precedes it -- `pred_date_start` minus
+#' `timesteps` weeks, so the first prediction window ending on/after
+#' `pred_date_start` has a full input history.
+#' @keywords internal
+#' @noRd
+.psi_context_start <- function(fit_date_start, pred_date_start = NULL, timesteps = 13L) {
+     fit_date_start <- as.Date(fit_date_start)
+     if (is.null(pred_date_start)) return(fit_date_start)
+     pds <- as.Date(pred_date_start)
+     if (is.na(pds) || pds >= fit_date_start) return(fit_date_start)
+     pds - 7L * as.integer(timesteps)
 }

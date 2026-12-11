@@ -15,7 +15,9 @@ est_CFR_hierarchical(
   validate = TRUE,
   population_weighted = FALSE,
   save_diagnostics = TRUE,
-  verbose = TRUE
+  verbose = TRUE,
+  who_data = NULL,
+  locations = NULL
 )
 }
 \arguments{
@@ -42,6 +44,19 @@ est_CFR_hierarchical(
 \item{save_diagnostics}{Logical; write \code{cfr_model_diagnostics.pdf} to \code{PATHS$MODEL_INPUT} (default TRUE).}
 
 \item{verbose}{Logical; print progress messages (default TRUE).}
+
+\item{who_data}{Optional data frame replacing the WHO annual file (default
+\code{NULL}: read \code{PATHS$DATA_WHO_ANNUAL/who_afro_annual.csv}).
+Required columns \code{iso_code}, \code{year}, \code{cases_total},
+\code{deaths_total} (reported counts per location-year); optional
+\code{country} (a label; filled from \code{iso_code} when absent) and
+\code{source} (used only to drop in-progress dashboard snapshots). Every
+location in it informs the fit, as with the WHO file.}
+
+\item{locations}{Optional character vector of location codes to emit
+predictions for and to score in the rolling-origin check (default
+\code{NULL}: \code{MOSAIC::iso_codes_mosaic}). Codes absent from the fit
+receive the pooled global curve (\code{pooled = TRUE}).}
 }
 \value{
 A list of class \code{cfr_hierarchical_model}:

@@ -12,8 +12,11 @@ test_that("estimated_parameters scale and family match priors_default", {
      derived <- c("decay_days_long", "zeta_2")
      glob <- inv$parameter_name[inv$scale == "global"]
      loc  <- inv$parameter_name[inv$scale == "location"]
+     # Optional parameters carry no priors_default prior: iota_imp_j (importation)
+     # is supplied by a custom-locations priors object when sample_iota_imp = TRUE.
+     optional <- c("iota_imp_j")
      expect_true(all(setdiff(glob, derived) %in% names(pd$parameters_global)))
-     expect_true(all(loc %in% names(pd$parameters_location)))
+     expect_true(all(setdiff(loc, optional) %in% names(pd$parameters_location)))
      expect_equal(inv$scale[inv$parameter_name == "alpha_1"], "location")
      tau_fam <- unique(vapply(pd$parameters_location$tau_i$location,
                               function(x) x$distribution, character(1)))

@@ -9,7 +9,7 @@
 #' @param priors List containing prior distributions for model parameters
 #' @param config List containing model configuration including location codes
 #' @param n_samples Integer, number of Monte Carlo samples for uncertainty quantification (default 1000)
-#' @param t0 Date object, target date for estimation (default NULL uses current date)
+#' @param t0 Date object, target date for estimation. Default NULL uses \code{config$date_start}; only when the config has no \code{date_start} does it fall back to the current date, with a warning. An explicit \code{t0} always wins.
 #' @param disaggregate Logical, whether to spread each year's cases over the year with the location's seasonal priors (\code{priors$parameters_location$a_1_j}, \code{b_1_j}, \code{a_2_j}, \code{b_2_j}; TRUE) or place them at mid-year (FALSE)
 #' @param verbose Logical, whether to print progress messages (default TRUE)
 #' @param parallel Logical, whether to use parallel processing for locations when length(location_codes) >= 8 (default FALSE).
@@ -56,9 +56,18 @@ est_initial_R <- function(
           seed = NULL
 ) {
      .mosaic_check_seed(seed)
-     # Set default t0 if not provided
+     # Default t0: the simulation start in the config. Sys.Date() only as a
+     # last resort, and never silently (a run-date-dependent prior is not
+     # reproducible).
      if (is.null(t0)) {
-          t0 <- Sys.Date()
+          if (!is.null(config$date_start) && length(config$date_start) == 1L &&
+              !is.na(config$date_start)) {
+               t0 <- config$date_start
+          } else {
+               t0 <- Sys.Date()
+               warning("est_initial_R: t0 not given and config$date_start absent; using today's date (",
+                       as.character(t0), ")", call. = FALSE)
+          }
      }
      t0 <- as.Date(t0)
 

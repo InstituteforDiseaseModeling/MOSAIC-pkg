@@ -492,6 +492,31 @@ threshold_params <- data.frame(
   stringsAsFactors = FALSE
 )
 
+# Importation rate (MOSAIC-Kenya plan 0.3; sample_iota_imp, default FALSE).
+# iota_imp_j scales the config's external_pressure_jt (calc_external_pressure())
+# into a per-susceptible force of infection, on the beta_j0_hum scale. OPTIONAL:
+# national configs carry neither field and priors_default holds no prior for it
+# (a custom-locations priors object supplies one), so it is exempt from the
+# priors_default agreement checks below. Its row only matters when a samples file
+# has iota_imp_j_<ISO> columns.
+importation_params <- data.frame(
+  parameter_name = "iota_imp_j",
+  display_name = "Importation Rate",
+  description = "Per-capita rate on the external infection pressure from locations not simulated (external_pressure_jt)",
+  units = "per day",
+  distribution = "lognormal",
+  posterior_distribution = "lognormal",
+  posterior_lower = NA_real_,
+  posterior_upper = NA_real_,
+  scale = "location",
+  category = "mobility",
+  order = NA_integer_,             # OVERWRITTEN BELOW (.cur_order accumulator)
+  order_scale = "02",
+  order_category = "05",
+  order_parameter = NA_character_, # OVERWRITTEN BELOW
+  stringsAsFactors = FALSE
+)
+
 # Calibration parameters for psi_star
 calibration_params <- data.frame(
   parameter_name = c("psi_star_a", "psi_star_b", "psi_star_z", "psi_star_k"),
@@ -555,18 +580,16 @@ calibration_params$order_category <- "04"
 .cur_order <- .cur_order + nrow(calibration_params)
 
 # Other parameters: surveillance (epidemic_threshold), mobility (tau_i), spatial (theta_j)
+# and importation (iota_imp_j, last so every earlier row keeps its order).
 other_params <- rbind(
   threshold_params,  # epidemic_threshold
-  spatial_params     # tau_i, theta_j
+  spatial_params,    # tau_i, theta_j
+  importation_params # iota_imp_j
 )
-n_threshold <- nrow(threshold_params)
-n_spatial <- nrow(spatial_params)
-other_params$order <- (.cur_order + 1):(.cur_order + n_threshold + n_spatial)
-other_params$order_category <- c(
-  rep("05", n_threshold),  # epidemic_threshold
-  rep("05", n_spatial)   # tau_i, theta_j
-)
-other_params$order_parameter <- sprintf("%02d", seq_len(n_threshold + n_spatial))
+n_other <- nrow(other_params)
+other_params$order <- (.cur_order + 1):(.cur_order + n_other)
+other_params$order_category <- rep("05", n_other)
+other_params$order_parameter <- sprintf("%02d", seq_len(n_other))
 
 # =============================================================================
 # 5. COMBINE ALL PARAMETER GROUPS
@@ -653,11 +676,13 @@ validate_inventory(estimated_parameters)
 # The inventory's scale must agree with where priors_default holds each prior.
 # Derived parameters (no prior entry) are allowed to be inventory-only.
 .derived_params <- c("decay_days_long", "zeta_2")
+# Optional parameters with no priors_default prior (supplied by a custom priors object).
+.optional_params <- c("iota_imp_j")
 .inv_scale <- setNames(estimated_parameters$scale, estimated_parameters$parameter_name)
 .bad_global <- setdiff(names(.inv_scale)[.inv_scale == "global"],
                        c(names(priors_default$parameters_global), .derived_params))
 .bad_location <- setdiff(names(.inv_scale)[.inv_scale == "location"],
-                         names(priors_default$parameters_location))
+                         c(names(priors_default$parameters_location), .optional_params))
 if (length(.bad_global) || length(.bad_location)) {
   stop("Inventory scale disagrees with priors_default: global-but-not-in-parameters_global = ",
        paste(.bad_global, collapse = ", "), "; location-but-not-in-parameters_location = ",
@@ -671,7 +696,7 @@ if (length(.bad_global) || length(.bad_location)) {
 }
 for (.i in seq_len(nrow(estimated_parameters))) {
   .nm <- estimated_parameters$parameter_name[.i]
-  if (.nm %in% .derived_params) next
+  if (.nm %in% c(.derived_params, .optional_params)) next
   .fam <- .prior_family(.nm, estimated_parameters$scale[.i])
   if (length(.fam) != 1L || .fam != estimated_parameters$distribution[.i]) {
     stop(sprintf("Inventory distribution for %s is '%s' but priors_default has '%s'",

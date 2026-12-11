@@ -11,7 +11,22 @@
 #' @param date_start The start date for the vaccination data range (in "YYYY-MM-DD" format). Defaults to the earliest date in the data.
 #' @param date_stop The stop date for the vaccination data range (in "YYYY-MM-DD" format). Defaults to the latest date in the data.
 #' @param max_rate_per_day The maximum vaccination rate per day used to redistribute doses (no default; the data pipeline uses 20,000 doses/day).
-#' @param data_source The source of the vaccination data. Must be one of \code{"WHO"}, \code{"GTFCC"}, or \code{"BOTH"}. When \code{"BOTH"} is specified, the function uses combined data from both sources with GTFCC prioritized and unique WHO campaigns added.
+#' @param data_source The source of the vaccination data. Must be one of \code{"WHO"}, \code{"GTFCC"}, or \code{"BOTH"}. When \code{"BOTH"} is specified, the function uses combined data from both sources with GTFCC prioritized and unique WHO campaigns added. With \code{vaccination_data} supplied, it only sets the output file suffix (\code{"BOTH"} gives \code{GTFCC_WHO}, the suffix \code{make_config_default.R} reads).
+#' @param vaccination_data Optional data frame replacing the file selected by
+#'   \code{data_source} (default \code{NULL}). One row per request/campaign with
+#'   required columns \code{iso_code} (location code), \code{campaign_date}
+#'   (first delivery or campaign start, \code{"YYYY-MM-DD"}) and
+#'   \code{doses_shipped} (non-negative doses); optional
+#'   \code{delivery_schedule} and \code{round_sequence} in the formats written
+#'   by \code{\link{process_GTFCC_vaccination_data}} (absent: one delivery on
+#'   \code{campaign_date}, all doses first doses).
+#' @param locations Optional character vector of location codes the output is
+#'   squared over (default \code{NULL}: \code{MOSAIC::iso_codes_mosaic}). Rows of
+#'   the vaccination data for other codes are dropped from the square output.
+#' @param population Optional data frame with columns \code{iso_code} and
+#'   \code{total_population} used for \code{prop_vaccinated} (default
+#'   \code{NULL}: the 2023 \code{population} of
+#'   \code{PATHS$DATA_DEMOGRAPHICS/demographics_africa_2000_2023.csv}).
 #'
 #' @return This function does not return an R object but saves the following files to the directory specified in \code{PATHS$MODEL_INPUT}:
 #' \itemize{
@@ -95,10 +110,32 @@ est_vaccination_rate <- function(PATHS,
                                  date_start=NULL,
                                  date_stop=NULL,
                                  max_rate_per_day,
-                                 data_source) {
+                                 data_source,
+                                 vaccination_data = NULL,
+                                 locations = NULL,
+                                 population = NULL) {
 
+     locs <- if (is.null(locations)) MOSAIC::iso_codes_mosaic else unique(as.character(locations))
+     if (!length(locs) || anyNA(locs) || any(!nzchar(locs))) {
+          stop("locations must be a non-empty character vector of location codes")
+     }
+     if (!is.null(vaccination_data) && missing(data_source)) data_source <- "BOTH"
 
-     if (data_source == "WHO") {
+     if (!is.null(vaccination_data)) {
+
+          if (!data_source %in% c("WHO", "GTFCC", "BOTH")) {
+               stop("data_source must be one of: 'WHO', 'GTFCC', or 'BOTH'")
+          }
+          if (!is.data.frame(vaccination_data)) stop("vaccination_data must be a data frame")
+          miss <- setdiff(c("iso_code", "campaign_date", "doses_shipped"), names(vaccination_data))
+          if (length(miss)) stop("vaccination_data is missing column(s): ", paste(miss, collapse = ", "))
+          message("Using supplied vaccination_data (", nrow(vaccination_data), " campaigns)")
+          vaccination_data <- as.data.frame(vaccination_data, stringsAsFactors = FALSE)
+          vaccination_data$iso_code <- as.character(vaccination_data$iso_code)
+          vaccination_data$doses_shipped <- as.numeric(vaccination_data$doses_shipped)
+          data_path <- "vaccination_data"
+
+     } else if (data_source == "WHO") {
 
           message("Loading processed WHO ICG vaccination data")
           data_path <- file.path(PATHS$MODEL_INPUT, "data_vaccinations_WHO.csv")
@@ -187,9 +224,9 @@ est_vaccination_rate <- function(PATHS,
      message("MOSAIC locations WITH vaccination data:")
      message(paste(iso_with_data, collapse = ", "))
      message("MOSAIC locations WITHOUT vaccination data:")
-     message(paste(MOSAIC::iso_codes_mosaic[!MOSAIC::iso_codes_mosaic %in% iso_with_data], collapse = ", "))
+     message(paste(locs[!locs %in% iso_with_data], collapse = ", "))
 
-     extras <- iso_with_data[!iso_with_data %in% MOSAIC::iso_codes_mosaic]
+     extras <- iso_with_data[!iso_with_data %in% locs]
      if (length(extras) > 0) {
           message("Locations WITH vaccination data NOT in MOSAIC locations:")
           message(paste(extras, collapse = ", "))
@@ -208,7 +245,7 @@ est_vaccination_rate <- function(PATHS,
      full_date_range <- as.Date(seq(as.Date(date_start), as.Date(date_stop), by = "day"))
 
      message("Building redistributed vaccination data that is square across all locations and full date range")
-     in_mosaic <- redistributed_data$iso_code %in% MOSAIC::iso_codes_mosaic
+     in_mosaic <- redistributed_data$iso_code %in% locs
      outside <- in_mosaic & !(redistributed_data$distribution_date %in% full_date_range)
      if (any(outside)) {
           stop(glue::glue("{sum(outside)} location-days of distributed doses fall outside {date_start} to {date_stop} ",
@@ -216,8 +253,8 @@ est_vaccination_rate <- function(PATHS,
      }
 
      redistributed_data_square <- data.frame(
-          iso_code = rep(MOSAIC::iso_codes_mosaic, each = length(full_date_range)),
-          distribution_date = rep(full_date_range, times = length(MOSAIC::iso_codes_mosaic)),
+          iso_code = rep(locs, each = length(full_date_range)),
+          distribution_date = rep(full_date_range, times = length(locs)),
           stringsAsFactors = FALSE
      )
      idx <- match(paste(redistributed_data_square$iso_code, redistributed_data_square$distribution_date),
@@ -248,9 +285,20 @@ est_vaccination_rate <- function(PATHS,
      # Load population data and keep data for the year 2023
      message("Calculating proportion vaccinated")
      message('Loading vaccination and population data')
-     pop_data <- read.csv(file.path(PATHS$DATA_DEMOGRAPHICS, 'demographics_africa_2000_2023.csv'), stringsAsFactors = FALSE)
-     pop_data <- pop_data[pop_data$year == 2023, c('iso_code', 'population')]
-     message('NOTE: population sizes based on 2023')
+     if (is.null(population)) {
+          pop_data <- read.csv(file.path(PATHS$DATA_DEMOGRAPHICS, 'demographics_africa_2000_2023.csv'), stringsAsFactors = FALSE)
+          pop_data <- pop_data[pop_data$year == 2023, c('iso_code', 'population')]
+          message('NOTE: population sizes based on 2023')
+     } else {
+          if (!is.data.frame(population) || !all(c('iso_code', 'total_population') %in% names(population))) {
+               stop("population must be a data frame with columns iso_code and total_population")
+          }
+          if (anyDuplicated(population$iso_code)) stop("population has duplicated iso_code rows")
+          pop_data <- data.frame(iso_code = as.character(population$iso_code),
+                                 population = as.numeric(population$total_population),
+                                 stringsAsFactors = FALSE)
+          message('NOTE: population sizes from the supplied population table')
+     }
 
      sel <- redistributed_data_square$distribution_date >= min(redistributed_data$distribution_date) &
           redistributed_data_square$distribution_date <= max(redistributed_data$distribution_date)
@@ -265,6 +313,9 @@ est_vaccination_rate <- function(PATHS,
      redistributed_data <- redistributed_data[order(redistributed_data$iso_code, redistributed_data$distribution_date),]
 
      redistributed_data$country <- MOSAIC::convert_iso_to_country(redistributed_data$iso_code)
+     # Custom location codes (e.g. sub-national) have no country name: label them by code
+     no_name <- is.na(redistributed_data$country)
+     redistributed_data$country[no_name] <- redistributed_data$iso_code[no_name]
 
      redistributed_data$date <- redistributed_data$distribution_date
 

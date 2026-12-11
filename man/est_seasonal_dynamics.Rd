@@ -13,7 +13,10 @@ est_seasonal_dynamics(
   k,
   exclude_iso_codes = NULL,
   data_sources = c("WHO", "JHU", "SUPP"),
-  envelope_floor = 0.1
+  envelope_floor = 0.1,
+  locations = NULL,
+  polygons = NULL,
+  docs_tables = is.null(locations) && is.null(polygons)
 )
 }
 \arguments{
@@ -34,6 +37,12 @@ est_seasonal_dynamics(
 \item{data_sources}{Character vector of data sources to include. Default is c('WHO', 'JHU', 'SUPP').}
 
 \item{envelope_floor}{Minimum allowed value of the human-transmission envelope 1 + f(t) over the year (default 0.1); case-fit coefficients whose envelope dips lower are shrunk towards zero.}
+
+\item{locations}{Optional character vector of location codes to fit (default \code{NULL}: \code{MOSAIC::iso_codes_mosaic}). Each needs \code{PATHS$DATA_CLIMATE_DAILY/<code>.parquet} and its rows in the weekly surveillance file are keyed by the same code in \code{iso_code}.}
+
+\item{polygons}{Optional \code{sf} object with one row per location, a character column \code{iso_code} and polygon geometry, used for the neighbour inference of locations without usable case data (default \code{NULL}: \code{PATHS$DATA_SHAPEFILES/AFRICA_ADM0.shp} for the candidate neighbours and \code{<iso>_ADM0.shp} for the location itself). With \code{polygons}, the candidate neighbours are the polygons' locations.}
+
+\item{docs_tables}{Logical; also write copies of \code{data_seasonal_precipitation.csv} and \code{param_seasonal_dynamics.csv} to \code{PATHS$DOCS_TABLES} (default: \code{TRUE} for MOSAIC's own location set, \code{FALSE} when \code{locations} or \code{polygons} is given, so a custom run never overwrites the documentation tables).}
 }
 \value{
 Saves daily fitted values and parameter estimates to CSV.
@@ -72,4 +81,13 @@ The factor applied is recorded in the \code{envelope_scale} column
 (1 = unchanged). \code{envelope_floor} is a numerical positivity margin, not
 an estimated trough: it leaves room for prior draws around the mean
 (make_priors_default widens the SE) without crossing zero.
+
+\strong{Locations without usable case data.} A location with fewer than
+\code{min_obs} weekly observations, no cases, or a case fit that fails to
+converge gets the case coefficients of its best neighbour: the location with
+usable data in the same precipitation cluster whose fitted precipitation
+season correlates best with its own, else the best-correlated of its nearest
+locations by centroid distance (the column \code{inferred_from_neighbor}
+records the donor). With fewer locations than \code{k}, \code{k} is reduced to
+the number of locations.
 }

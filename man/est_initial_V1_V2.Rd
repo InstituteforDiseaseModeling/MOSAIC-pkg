@@ -19,7 +19,8 @@ est_initial_V1_V2(
   fallback_shape2_V1 = 49.5,
   fallback_shape1_V2 = 0.5,
   fallback_shape2_V2 = 99.5,
-  verbose = TRUE
+  verbose = TRUE,
+  events = NULL
 )
 }
 \arguments{
@@ -65,6 +66,20 @@ in the CSV. Defaults match the pre-v0.22.11 uninformative priors
 (\code{Beta(0.5, 49.5)} for V1, \code{Beta(0.5, 99.5)} for V2).}
 
 \item{verbose}{Logical; emit per-country diagnostics. Default TRUE.}
+
+\item{events}{Optional data frame of OCV events replacing the GTFCC request
+log (default \code{NULL}: read the GTFCC country file under
+\code{PATHS$ROOT}). One row per event with columns \code{iso_code}
+(location code, matched to \code{config$location_name}), \code{req_id}
+(request/campaign id), \code{round_id} (\code{"C01-R01"} style:
+campaign within request, round within campaign; may be \code{NA} for
+Delivery rows), \code{event_type} (\code{"Delivery"} or \code{"Round"};
+other types are ignored), \code{event_date} (\code{"YYYY-MM-DD"}),
+\code{doses} (doses delivered or administered) and \code{vaccine}
+(product; \code{"Euvichol-S"} is single-dose, anything else including
+blank is two-dose). Within a request, Round rows are used when present,
+otherwise Delivery rows count as first doses. The same pre-\code{date_start}
+filter applies.}
 }
 \value{
 A list with the same nested structure as

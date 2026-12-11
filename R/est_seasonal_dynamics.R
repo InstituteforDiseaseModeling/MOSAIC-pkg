@@ -13,6 +13,9 @@
 #' @param exclude_iso_codes Optional character vector of ISO codes to exclude from clustering and neighbor matching.
 #' @param data_sources Character vector of data sources to include. Default is c('WHO', 'JHU', 'SUPP').
 #' @param envelope_floor Minimum allowed value of the human-transmission envelope 1 + f(t) over the year (default 0.1); case-fit coefficients whose envelope dips lower are shrunk towards zero.
+#' @param locations Optional character vector of location codes to fit (default \code{NULL}: \code{MOSAIC::iso_codes_mosaic}). Each needs \code{PATHS$DATA_CLIMATE_DAILY/<code>.parquet} and its rows in the weekly surveillance file are keyed by the same code in \code{iso_code}.
+#' @param polygons Optional \code{sf} object with one row per location, a character column \code{iso_code} and polygon geometry, used for the neighbour inference of locations without usable case data (default \code{NULL}: \code{PATHS$DATA_SHAPEFILES/AFRICA_ADM0.shp} for the candidate neighbours and \code{<iso>_ADM0.shp} for the location itself). With \code{polygons}, the candidate neighbours are the polygons' locations.
+#' @param docs_tables Logical; also write copies of \code{data_seasonal_precipitation.csv} and \code{param_seasonal_dynamics.csv} to \code{PATHS$DOCS_TABLES} (default: \code{TRUE} for MOSAIC's own location set, \code{FALSE} when \code{locations} or \code{polygons} is given, so a custom run never overwrites the documentation tables).
 #'
 #' @details
 #' \strong{Phase convention.} The coefficients are fit against calendar
@@ -44,6 +47,15 @@
 #' an estimated trough: it leaves room for prior draws around the mean
 #' (make_priors_default widens the SE) without crossing zero.
 #'
+#' \strong{Locations without usable case data.} A location with fewer than
+#' \code{min_obs} weekly observations, no cases, or a case fit that fails to
+#' converge gets the case coefficients of its best neighbour: the location with
+#' usable data in the same precipitation cluster whose fitted precipitation
+#' season correlates best with its own, else the best-correlated of its nearest
+#' locations by centroid distance (the column \code{inferred_from_neighbor}
+#' records the donor). With fewer locations than \code{k}, \code{k} is reduced to
+#' the number of locations.
+#'
 #' @return Saves daily fitted values and parameter estimates to CSV.
 #' @export
 #'
@@ -56,7 +68,10 @@ est_seasonal_dynamics <- function(PATHS,
                                   k,
                                   exclude_iso_codes = NULL,
                                   data_sources = c('WHO', 'JHU', 'SUPP'),
-                                  envelope_floor = 0.1) {
+                                  envelope_floor = 0.1,
+                                  locations = NULL,
+                                  polygons = NULL,
+                                  docs_tables = is.null(locations) && is.null(polygons)) {
 
      if (!is.numeric(envelope_floor) || length(envelope_floor) != 1L ||
          !is.finite(envelope_floor) || envelope_floor < 0 || envelope_floor >= 1) {
@@ -70,7 +85,11 @@ est_seasonal_dynamics <- function(PATHS,
      requireNamespace("arrow")
 
      # Read weekly cholera case data from combined surveillance data.
-     iso_codes <- MOSAIC::iso_codes_mosaic
+     iso_codes <- if (is.null(locations)) MOSAIC::iso_codes_mosaic else unique(as.character(locations))
+     if (!length(iso_codes) || anyNA(iso_codes) || any(!nzchar(iso_codes))) {
+          stop("`locations` must be a non-empty character vector of location codes.")
+     }
+     if (!is.null(polygons)) polygons <- .seasonal_check_polygons(polygons)
      cholera_data <- utils::read.csv(file.path(PATHS$DATA_CHOLERA_WEEKLY, "cholera_surveillance_weekly_combined.csv"), stringsAsFactors = FALSE)
 
      # Exclude AI-mined rows: seasonal forcing must be estimated from direct
@@ -132,7 +151,7 @@ est_seasonal_dynamics <- function(PATHS,
      for (iso in iso_codes) {
 
           message(glue::glue("Processing {iso}"))
-          country_name <- MOSAIC::convert_iso_to_country(iso)
+          country_name <- .seasonal_location_label(iso)
           precip_file <- file.path(PATHS$DATA_CLIMATE_DAILY, glue::glue("{iso}.parquet"))
 
           if (!file.exists(precip_file)) {
@@ -187,11 +206,15 @@ est_seasonal_dynamics <- function(PATHS,
           n_obs <- sum(!is.na(daily$cases_scaled))
 
           # Fit the Fourier series for precipitation.
-          fit_p <- minpack.lm::nlsLM(
+          fit_p <- tryCatch(minpack.lm::nlsLM(
                precip_scaled ~ MOSAIC::fourier_series_double(day_of_year, a_1, b_1, a_2, b_2, p = 365, beta0 = 0),
                data = daily,
                start = list(a_1 = 1, b_1 = 1, a_2 = 0.5, b_2 = 0.5)
-          )
+          ), error = function(e) {
+               warning(glue::glue("Precipitation Fourier fit failed for {iso}: {conditionMessage(e)}"))
+               NULL
+          })
+          if (is.null(fit_p)) next
 
           coef_p <- coef(fit_p)
           se_p <- sqrt(diag(vcov(fit_p)))
@@ -213,13 +236,23 @@ est_seasonal_dynamics <- function(PATHS,
                                                          p = 365, beta0 = 0)
           fitted_precip <- normalize_if_needed(fitted_precip)
 
+          fit_c <- NULL
           if (iso %in% iso_codes_with_usable_data && n_obs >= min_obs) {
-
-               fit_c <- minpack.lm::nlsLM(
+               fit_c <- tryCatch(minpack.lm::nlsLM(
                     cases_scaled ~ MOSAIC::fourier_series_double(day_of_year, a_1, b_1, a_2, b_2, p = 365, beta0 = 0),
                     data = daily,
                     start = as.list(coef_p)
-               )
+               ), error = function(e) {
+                    warning(glue::glue("Case Fourier fit failed for {iso} ({conditionMessage(e)}); inferring from neighbours"))
+                    NULL
+               })
+               if (is.null(fit_c)) {
+                    iso_codes_with_usable_data <- setdiff(iso_codes_with_usable_data, iso)
+                    iso_codes_no_data <- union(iso_codes_no_data, iso)
+               }
+          }
+
+          if (!is.null(fit_c)) {
 
                coef_c <- coef(fit_c)
                se_c <- sqrt(diag(vcov(fit_c)))
@@ -305,11 +338,21 @@ est_seasonal_dynamics <- function(PATHS,
                                            c("iso_code", "day", "fitted_values_fourier_precip") ]
      precip_fitted_df <- reshape(temp, idvar = "iso_code", timevar = "day", direction = "wide")
      precip_matrix <- precip_fitted_df[, -1, drop = FALSE]
-     dist_matrix <- dist(precip_matrix)
-     hc <- hclust(dist_matrix, method = clustering_method)
-     precip_fitted_df$cluster <- cutree(hc, k = k)
+     if (nrow(precip_matrix) >= 2L) {
+          dist_matrix <- dist(precip_matrix)
+          hc <- hclust(dist_matrix, method = clustering_method)
+          k_eff <- min(k, nrow(precip_matrix))
+          if (k_eff < k) message(glue::glue("Only {nrow(precip_matrix)} locations to cluster; using k = {k_eff}"))
+          precip_fitted_df$cluster <- cutree(hc, k = k_eff)
+     } else {
+          precip_fitted_df$cluster <- rep(1L, nrow(precip_fitted_df))
+     }
 
-     africa <- sf::st_read(dsn = file.path(PATHS$DATA_SHAPEFILES, "AFRICA_ADM0.shp"))
+     africa <- if (is.null(polygons)) {
+          sf::st_read(dsn = file.path(PATHS$DATA_SHAPEFILES, "AFRICA_ADM0.shp"))
+     } else {
+          polygons
+     }
      africa_with_clusters <- merge(africa,
                                    precip_fitted_df[, c("iso_code", "cluster")],
                                    by.x = "iso_a3", by.y = "iso_code",
@@ -327,9 +370,17 @@ est_seasonal_dynamics <- function(PATHS,
           }
 
           message(glue::glue("Processing country with no cholera data: {country_iso_code_no_data}"))
-          country_shp_no_data <- sf::st_read(dsn = file.path(PATHS$DATA_SHAPEFILES,
-                                                             paste0(country_iso_code_no_data, "_ADM0.shp")))
-          country_shp_no_data <- sf::st_transform(country_shp_no_data, sf::st_crs(africa))
+          if (is.null(polygons)) {
+               country_shp_no_data <- sf::st_read(dsn = file.path(PATHS$DATA_SHAPEFILES,
+                                                                  paste0(country_iso_code_no_data, "_ADM0.shp")))
+               country_shp_no_data <- sf::st_transform(country_shp_no_data, sf::st_crs(africa))
+          } else {
+               country_shp_no_data <- polygons[polygons$iso_a3 == country_iso_code_no_data, ]
+               if (!nrow(country_shp_no_data)) {
+                    message(glue::glue("No polygon for {country_iso_code_no_data}; cannot infer its seasonality. Skipping."))
+                    next
+               }
+          }
           centroid_no_data <- sf::st_centroid(sf::st_union(country_shp_no_data))
           coord_no_data <- sf::st_coordinates(centroid_no_data)
 
@@ -372,9 +423,14 @@ est_seasonal_dynamics <- function(PATHS,
           if (is.null(best_neighbor_iso_code)) {
 
                message(glue::glue("No neighbors within the same cluster for {country_iso_code_no_data}. Checking nearest neighbors..."))
-               k_nn <- initial_k
+               k_nn <- min(initial_k, nrow(africa))
 
                repeat {
+
+                    if (k_nn > nrow(africa)) {
+                         message(glue::glue("No valid neighbors found for {country_iso_code_no_data} among all {nrow(africa)} locations. Skipping."))
+                         break
+                    }
 
                     k_neighbors <- FNN::get.knnx(coords, coord_no_data, k = k_nn)
                     nearest_neighbors <- africa[k_neighbors$nn.index, ]
@@ -430,7 +486,7 @@ est_seasonal_dynamics <- function(PATHS,
                combined_fitted_values_daily[combined_fitted_values_daily$iso_code == country_iso_code_no_data, "fitted_values_fourier_cases"] <-
                     combined_fitted_values_daily[combined_fitted_values_daily$iso_code == best_neighbor_iso_code, "fitted_values_fourier_cases"]
                combined_fitted_values_daily[combined_fitted_values_daily$iso_code == country_iso_code_no_data, "inferred_from_neighbor"] <-
-                    MOSAIC::convert_iso_to_country(best_neighbor_iso_code)
+                    .seasonal_location_label(best_neighbor_iso_code)
 
                combined_param_values[combined_param_values$country_iso_code == country_iso_code_no_data &
                                           combined_param_values$response == "cases",
@@ -441,7 +497,7 @@ est_seasonal_dynamics <- function(PATHS,
 
                combined_param_values[combined_param_values$country_iso_code == country_iso_code_no_data &
                                           combined_param_values$response == "cases", "inferred_from_neighbor"] <-
-                    MOSAIC::convert_iso_to_country(best_neighbor_iso_code)
+                    .seasonal_location_label(best_neighbor_iso_code)
 
                message(glue::glue("Assigned data from {best_neighbor_iso_code} to {country_iso_code_no_data}"))
 
@@ -456,25 +512,51 @@ est_seasonal_dynamics <- function(PATHS,
      row.names(combined_param_values) <- NULL
 
      # Save the outputs to CSV files.
+     docs <- isTRUE(docs_tables) && !is.null(PATHS$DOCS_TABLES)
      utils::write.csv(combined_fitted_values_daily, file.path(PATHS$MODEL_INPUT, "pred_seasonal_dynamics_day.csv"), row.names = FALSE)
      path1 <- file.path(PATHS$MODEL_INPUT, "data_seasonal_precipitation.csv")
-     path2 <- file.path(PATHS$DOCS_TABLES, "data_seasonal_precipitation.csv")
      utils::write.csv(combined_precip_data, file = path1, row.names = FALSE)
-     utils::write.csv(combined_precip_data, file = path2, row.names = FALSE)
      message("Daily precipitation data saved to:")
      message(path1)
-     message(path2)
+     if (docs) {
+          path2 <- file.path(PATHS$DOCS_TABLES, "data_seasonal_precipitation.csv")
+          utils::write.csv(combined_precip_data, file = path2, row.names = FALSE)
+          message(path2)
+     }
 
      path1 <- file.path(PATHS$MODEL_INPUT, "param_seasonal_dynamics.csv")
-     path2 <- file.path(PATHS$DOCS_TABLES, "param_seasonal_dynamics.csv")
      utils::write.csv(combined_param_values, file = path1, row.names = FALSE)
-     utils::write.csv(combined_param_values, file = path2, row.names = FALSE)
      message("Estimated Fourier series parameters saved to: ")
      message(path1)
-     message(path2)
+     if (docs) {
+          path2 <- file.path(PATHS$DOCS_TABLES, "param_seasonal_dynamics.csv")
+          utils::write.csv(combined_param_values, file = path2, row.names = FALSE)
+          message(path2)
+     }
 
 }
 
+
+# Country name for an ISO3 code, or the code itself for a custom location code
+# (sub-national codes have no country name).
+.seasonal_location_label <- function(iso) {
+     nm <- tryCatch(MOSAIC::convert_iso_to_country(iso), error = function(e) rep(NA_character_, length(iso)))
+     nm[is.na(nm)] <- iso[is.na(nm)]
+     nm
+}
+
+# Custom neighbour polygons: an sf with iso_code + polygon geometry, one row per
+# location. Returned with the `iso_a3` key the neighbour search uses.
+.seasonal_check_polygons <- function(polygons) {
+     if (!inherits(polygons, "sf")) stop("`polygons` must be an sf object.")
+     if (!"iso_code" %in% names(polygons)) stop("`polygons` must have an `iso_code` column.")
+     polygons$iso_code <- as.character(polygons$iso_code)
+     if (anyNA(polygons$iso_code) || anyDuplicated(polygons$iso_code)) {
+          stop("`polygons$iso_code` must be unique and non-missing (one row per location).")
+     }
+     polygons$iso_a3 <- polygons$iso_code
+     polygons
+}
 
 # Minimum over the year (t = 1..365, p = 365) of the zero-mean two-harmonic
 # Fourier term f(t) = a1 cos + b1 sin + a2 cos2 + b2 sin2 for named coefficients

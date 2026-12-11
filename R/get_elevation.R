@@ -9,6 +9,15 @@
 #'   \item \strong{DATA_SHAPEFILES}: Path to the directory where shapefiles are saved.
 #' }
 #' @param method A character string specifying the method to use for calculating elevation statistics. Can be `"mean"` or `"median"` (default is `"median"`).
+#' @param polygons Optional \code{sf} object with a character column \code{iso_code} (location code) and polygon geometry, one row per location, used instead of \code{PATHS$DATA_SHAPEFILES/<iso>_ADM0.shp} (default \code{NULL}). Polygons are transformed to the DEM's CRS before extraction.
+#' @param dem_file Optional path to a single DEM raster (GeoTIFF, metres) covering every location, used instead of the per-country \code{PATHS$DATA_DEM/<iso>_1km_DEM.tif} (default \code{NULL}).
+#'
+#' With \code{polygons}, \code{iso_codes} defaults to every \code{polygons$iso_code}.
+#' The statistic is the unweighted mean or median of the cells touching the
+#' polygon (as for the country files). The output file name and schema
+#' (\code{country}, \code{iso_code}, \code{elevation}) are the same on every
+#' path; \code{country} is the location code where the code is not an ISO3
+#' country code.
 #'
 #' @return A data frame with ISO3 codes, country names, and the calculated mean or median elevation for each country.
 #'
@@ -32,7 +41,20 @@
 #' }
 #' @export
 
-get_elevation <- function(PATHS, iso_codes, method = "median") {
+get_elevation <- function(PATHS, iso_codes = NULL, method = "median",
+                          polygons = NULL, dem_file = NULL) {
+
+     if (!is.null(polygons)) {
+          if (!inherits(polygons, "sf")) stop("`polygons` must be an sf object.")
+          if (!"iso_code" %in% names(polygons)) stop("`polygons` must have an `iso_code` column.")
+          polygons$iso_code <- as.character(polygons$iso_code)
+          if (is.null(iso_codes)) iso_codes <- unique(polygons$iso_code)
+     }
+     if (is.null(iso_codes) || !length(iso_codes)) stop("`iso_codes` is required unless `polygons` is given.")
+     if (!is.null(dem_file)) {
+          if (!file.exists(dem_file)) stop("DEM file not found: ", dem_file)
+          dem_single <- raster::raster(dem_file)
+     }
 
      # Ensure the method is either "mean" or "median"
      if (!method %in% c("mean", "median")) {
@@ -49,25 +71,43 @@ get_elevation <- function(PATHS, iso_codes, method = "median") {
 
           message(glue::glue("Calculating {method} elevation for {iso_code}..."))
 
-          # Load the shapefile for the country
-          shapefile_path <- file.path(PATHS$DATA_SHAPEFILES, paste0(iso_code, "_ADM0.shp"))
+          if (is.null(polygons)) {
+               # Load the shapefile for the country
+               shapefile_path <- file.path(PATHS$DATA_SHAPEFILES, paste0(iso_code, "_ADM0.shp"))
 
-          if (!file.exists(shapefile_path)) {
-               message(glue::glue("Shapefile for {iso_code} not found. Skipping."))
-               next
+               if (!file.exists(shapefile_path)) {
+                    message(glue::glue("Shapefile for {iso_code} not found. Skipping."))
+                    next
+               }
+
+               country_shapefile <- sf::st_read(shapefile_path, quiet = TRUE)
+          } else {
+               country_shapefile <- polygons[polygons$iso_code == iso_code, ]
+               if (!nrow(country_shapefile)) {
+                    message(glue::glue("No polygon for {iso_code}. Skipping."))
+                    next
+               }
+               if (nrow(country_shapefile) > 1L) {
+                    country_shapefile <- sf::st_sf(iso_code = iso_code,
+                                                   geometry = sf::st_union(sf::st_geometry(country_shapefile)))
+               }
           }
 
-          country_shapefile <- sf::st_read(shapefile_path, quiet = TRUE)
+          if (is.null(dem_file)) {
+               # Load the DEM raster
+               dem_filename <- file.path(PATHS$DATA_DEM, glue::glue("{iso_code}_1km_DEM.tif"))
 
-          # Load the DEM raster
-          dem_filename <- file.path(PATHS$DATA_DEM, glue::glue("{iso_code}_1km_DEM.tif"))
+               if (!file.exists(dem_filename)) {
+                    message(glue::glue("DEM file for {iso_code} not found. Skipping."))
+                    next
+               }
 
-          if (!file.exists(dem_filename)) {
-               message(glue::glue("DEM file for {iso_code} not found. Skipping."))
-               next
+               dem_raster <- raster::raster(dem_filename)
+          } else {
+               dem_raster <- dem_single
           }
 
-          dem_raster <- raster::raster(dem_filename)
+          if (!is.null(polygons)) country_shapefile <- .elevation_to_raster_crs(country_shapefile, dem_raster)
 
           # Use exactextractr::exact_extract() for faster extraction within the country boundary
           extracted_values <- exactextractr::exact_extract(dem_raster, country_shapefile)[[1]]
@@ -84,8 +124,9 @@ get_elevation <- function(PATHS, iso_codes, method = "median") {
                next
           }
 
-          # Get the country name
-          country_name <- convert_iso_to_country(iso_code)
+          # Get the country name (the code itself for a non-ISO3 location code)
+          country_name <- tryCatch(convert_iso_to_country(iso_code), error = function(e) NA_character_)
+          if (is.na(country_name)) country_name <- iso_code
 
           # Store the result
           result_df <- data.frame(
@@ -107,4 +148,13 @@ get_elevation <- function(PATHS, iso_codes, method = "median") {
      utils::write.csv(results_df, file = file_path, row.names = FALSE)
      message(glue::glue("Elevation data saved to: {file_path}"))
 
+}
+
+
+# Transform polygons to the raster's CRS when both are defined and differ.
+.elevation_to_raster_crs <- function(poly, r) {
+     rc <- tryCatch(sf::st_crs(raster::wkt(r)), error = function(e) sf::NA_crs_)
+     pc <- sf::st_crs(poly)
+     if (!is.na(rc) && !is.na(pc) && pc != rc) poly <- sf::st_transform(poly, rc)
+     poly
 }
