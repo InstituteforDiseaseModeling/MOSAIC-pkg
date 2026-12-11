@@ -33,6 +33,20 @@ test_that("config_default ships epidemic_peaks as a 2-col character data.frame",
   expect_false(any(is.na(parsed)))
 })
 
+test_that("the shipped epidemic peaks cover only MOSAIC and WHO AFRO countries", {
+  # Two Nepal peaks, detected in AI-sourced rows from before process_AI_cholera_data()
+  # kept MOSAIC countries only, shipped in both peak objects through v1.9.1.
+  ok <- union(MOSAIC::iso_codes_mosaic, MOSAIC::iso_codes_who_afro)
+  expect_equal(setdiff(unique(MOSAIC::epidemic_peaks$iso_code), ok), character(0))
+  cfg <- MOSAIC::config_default
+  expect_equal(setdiff(unique(cfg$epidemic_peaks$iso_code), cfg$location_name), character(0))
+
+  csv <- test_path("..", "..", "model", "input", "param_epidemic_peaks.csv")
+  skip_if_not(file.exists(csv), "model/input is not part of the built package")
+  expect_equal(setdiff(unique(utils::read.csv(csv, stringsAsFactors = FALSE)$iso_code), ok),
+               character(0))
+})
+
 test_that("config_default metadata version is bumped to 3.2+", {
   v <- MOSAIC::config_default$metadata$version
   expect_true(utils::compareVersion(v, "3.2") >= 0,
