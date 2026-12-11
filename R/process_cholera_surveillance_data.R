@@ -82,7 +82,10 @@
 #'       the WHO annual total (\code{DATA_WHO_ANNUAL/who_afro_annual.csv}) or,
 #'       for a country-year without an AFRO annual row, the positive year-to-date
 #'       total of its WHO weekly rows, which accounts only for the weeks up to WHO's
-#'       last report of the year: it reconciles those weeks and any imputed AI run
+#'       last report of the year. The current year's annual total is provisional
+#'       and likewise accounts only for the weeks up to its \code{last_epiwk}
+#'       (without one, WHO's last weekly report of the year). Such an account
+#'       reconciles those weeks and any imputed AI run
 #'       that touches a WHO-reported week (Somalia 2026 in the 2026-09-18 AI
 #'       snapshot: the AI spread the WHO epidemiological update's 233 cases, which
 #'       the three WHO weekly rows already report), and leaves alone an imputed run
@@ -576,10 +579,6 @@ process_cholera_surveillance_data <- function(PATHS, include_ai = FALSE) {
 # can sum a few thousandths above it.
 .IMPUTED_ACCOUNT_TOLERANCE <- 0.01
 
-# In the current year, an AFRO annual total within this many cases of the WHO weekly sum is that
-# sum, and accounts only for the weeks WHO reported (.cap_imputed_to_annual_account).
-.ANNUAL_EQUALS_WEEKLY_TOLERANCE <- 1
-
 
 #' Trust tier of surveillance rows from their disaggregation method
 #'
@@ -858,9 +857,10 @@ process_cholera_surveillance_data <- function(PATHS, include_ai = FALSE) {
 #' WHO annual case totals used as the account for imputed rows
 #'
 #' @param PATHS Path list; uses \code{DATA_WHO_ANNUAL}.
-#' @return Data frame (iso_code, year, cases_total) without the AFRO aggregate, or
-#'   NULL (with a message when the path is not set, a warning when the file is
-#'   missing).
+#' @return Data frame (iso_code, year, cases_total, last_epiwk) without the AFRO
+#'   aggregate, or NULL (with a message when the path is not set, a warning when
+#'   the file is missing). \code{last_epiwk} is the Monday of the last week the
+#'   total covers (NA when the file has no such column).
 #' @noRd
 .read_who_annual_account <- function(PATHS) {
      if (is.null(PATHS$DATA_WHO_ANNUAL)) {
@@ -874,7 +874,8 @@ process_cholera_surveillance_data <- function(PATHS, include_ai = FALSE) {
           return(NULL)
      }
      a <- utils::read.csv(f, stringsAsFactors = FALSE)
-     a <- a[a$iso_code != "AFRO" & !is.na(a$cases_total), c("iso_code", "year", "cases_total")]
+     if (!"last_epiwk" %in% names(a)) a[["last_epiwk"]] <- rep(NA_character_, nrow(a))
+     a <- a[a$iso_code != "AFRO" & !is.na(a$cases_total), c("iso_code", "year", "cases_total", "last_epiwk")]
      if (anyDuplicated(a[, c("iso_code", "year")]))
           stop("who_afro_annual.csv has duplicated (iso_code, year) rows")
      a
@@ -953,14 +954,16 @@ process_cholera_surveillance_data <- function(PATHS, include_ai = FALSE) {
 #' year-to-date total of the WHO weekly rows when that is positive -- the AFRO
 #' annual rows for 2023 onward are sums of the same dashboard -- and otherwise the
 #' imputed rows are not reconciled (zero WHO weeks cannot tell no cases from no
-#' report). A year-to-date total, or in the current (latest, incomplete) year an
-#' annual total equal to the year's WHO weekly sum (the AFRO annual rows from 2023
-#' are sums of the dashboard), accounts only for the weeks up to WHO's last report
-#' of the year, so it reconciles the imputed rows of those weeks, and of
+#' report). A year-to-date total accounts only for the weeks up to WHO's last
+#' report of the year; so does the current (latest, incomplete) year's annual
+#' total (the AFRO annual rows from 2023 are sums of the dashboard), up to its own
+#' \code{last_epiwk} or, without one, WHO's last weekly report of the year,
+#' whether or not it equals the WHO weekly sum (the two come from separate
+#' downloads). Such an account reconciles the imputed rows of those weeks, and of
 #' any imputed AI run that touches a WHO-reported week (a re-spread of the same
 #' period), against the observed cases of those weeks; an imputed run that starts
-#' after WHO's last report is left as it is. AI \code{inferred_zero} weeks report
-#' no cases, so the account never scales or empties them.
+#' after the account's last week is left as it is. AI \code{inferred_zero} weeks
+#' report no cases, so the account never scales or empties them.
 #'
 #' @param dedup Selected rows (one per country-week) with \code{.tier} and, when
 #'   the combiner supplies it, \code{.run_overlaps_who}
@@ -982,22 +985,30 @@ process_cholera_surveillance_data <- function(PATHS, include_ai = FALSE) {
      if (!is.null(annual)) {
           an <- data.frame(key = paste(annual$iso_code, annual$year),
                            total = annual$cases_total, basis = "WHO annual total", last = as.Date(NA))
-          # In the current (latest, incomplete) year an annual total equal to the
-          # WHO weekly sum is that provisional sum (the AFRO annual rows from 2023 are
-          # sums of the dashboard: Zimbabwe 2026's 36 is its three weekly rows), so it
-          # accounts only for WHO's reported weeks. A completed year's annual total is
+          # The current (latest, incomplete) year's annual total is provisional (the
+          # AFRO annual rows from 2023 are sums of the dashboard: Zimbabwe 2026's 36 is
+          # its three weekly rows), so it accounts only for the weeks up to its own last
+          # reported week, last_epiwk -- or, without one, WHO's last weekly report of
+          # the year. This holds whether or not it still equals the WHO weekly sum: the
+          # weekly rows (the ees-cholera-mapping scrape) and the annual rows (a live
+          # dashboard download) are separate downloads, and the weeks or revisions
+          # between them must not turn the total into a whole-year count that empties
+          # imputed runs after WHO's last report. A completed year's annual total is
           # the official count for the whole year.
+          wk_last <- if (is.null(who_weekly)) as.Date(character(0)) else as.Date(who_weekly$last_week)
+          # the latest year either source covers (an annual row for a later year means
+          # the year is closed)
+          yrs <- c(annual$year, as.integer(format(wk_last + 3L, "%Y")))
+          cur <- if (length(yrs) > 0L) annual$year >= max(yrs) else logical(0)
+          last_wk <- if ("last_epiwk" %in% names(annual)) as.Date(annual$last_epiwk) else rep(as.Date(NA), nrow(annual))
           if (!is.null(who_weekly)) {
-               # the latest year either source covers (an annual row for a later year
-               # means the year is closed)
-               cur_year <- max(as.integer(format(max(as.Date(who_weekly$last_week)) + 3L, "%Y")),
-                               max(annual$year))
                wm <- match(an$key, paste(who_weekly$iso_code, who_weekly$year))
-               dash <- !is.na(wm) & annual$year >= cur_year &
-                    abs(an$total - who_weekly$cases_total[wm]) <= .ANNUAL_EQUALS_WEEKLY_TOLERANCE
-               an$last[dash]  <- as.Date(who_weekly$last_week[wm[dash]])
-               an$basis[dash] <- "WHO annual total (= the WHO weekly rows)"
+               fb <- cur & is.na(last_wk) & !is.na(wm)
+               last_wk[fb] <- wk_last[wm[fb]]
           }
+          bound <- cur & !is.na(last_wk)
+          an$last[bound]  <- last_wk[bound]
+          an$basis[bound] <- sprintf("WHO annual total (current year, to the week of %s)", format(last_wk[bound]))
           acc <- rbind(acc, an)
      }
      if (!is.null(who_weekly)) {

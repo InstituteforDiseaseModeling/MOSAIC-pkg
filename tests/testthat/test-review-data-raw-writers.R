@@ -59,9 +59,11 @@ test_that("dashboard fetch writes a validated, logged snapshot and never overwri
      expect_equal(tools::md5sum(p1), before)
      expect_equal(length(grep("^\\| 2026-", readLines(file.path(dash, "PROVENANCE.md")))), 2L)
 
-     # truncated fetch -> rejected, nothing written
+     # truncated fetch -> rejected with a warning (the current year's totals then
+     # come from an older snapshot), nothing written
      .dash_csv(file.path(src, "d.csv"), eth_cases = 49, truncate = TRUE)
-     p4 <- suppressMessages(MOSAIC:::.who_dashboard_fetch_snapshot(url, dash, now = now + 7200))
+     expect_warning(p4 <- suppressMessages(MOSAIC:::.who_dashboard_fetch_snapshot(url, dash, now = now + 7200)),
+                    "WHO dashboard download failed")
      expect_null(p4)
      expect_equal(length(list.files(dash, pattern = "^cholera")), 2L)
 })
