@@ -1702,7 +1702,10 @@ create_sampling_args <- function(pattern = "all",
 #' @param param_name Name of parameter to check
 #' @param location Optional location code for location-specific parameters
 #'
-#' @return Data frame with parameter info and sampled value
+#' @return Data frame with one row: \code{parameter}, \code{location} ("global" for a
+#'   global parameter), \code{sampled_value}, \code{distribution} and
+#'   \code{expected_mean}, the mean of the prior as \code{sample_from_prior()} draws it
+#'   (truncation included; \code{NA} for gompertz, discrete_uniform and failed priors).
 #'
 #' @export
 check_sampled_parameter <- function(config_sampled, priors,
@@ -1717,39 +1720,14 @@ check_sampled_parameter <- function(config_sampled, priors,
     stringsAsFactors = FALSE
   )
 
-  # Get sampled value from config
+  # Get sampled value from config, and the prior: the global prior, or the
+  # location's entry of a location-specific prior
   if (is.null(location)) {
     # Global parameter
     if (param_name %in% names(config_sampled)) {
       result$sampled_value <- config_sampled[[param_name]]
     }
-
-    # Get prior info
-    if (param_name %in% names(priors$parameters_global)) {
-      prior_info <- priors$parameters_global[[param_name]]
-      result$distribution <- prior_info$distribution
-
-      # Calculate expected mean based on distribution
-      params <- prior_info$parameters
-      if (prior_info$distribution == "beta") {
-        s1 <- params$shape1
-        s2 <- params$shape2
-        result$expected_mean <- s1 / (s1 + s2)
-      } else if (prior_info$distribution == "gamma") {
-        result$expected_mean <- params$shape / params$rate
-      } else if (prior_info$distribution == "lognormal") {
-        if (!is.null(params$meanlog) && !is.null(params$sdlog)) {
-          result$expected_mean <- .lognormal_trunc_mean(params$meanlog, params$sdlog,
-                                                        params$lower, params$upper)
-        }
-      } else if (prior_info$distribution == "normal") {
-        result$expected_mean <- params$mean
-      } else if (prior_info$distribution == "uniform") {
-        result$expected_mean <- (params$min + params$max) / 2
-      } else if (prior_info$distribution %in% c("fixed", "frozen")) {
-        result$expected_mean <- params$value
-      }
-    }
+    prior_info <- priors$parameters_global[[param_name]]
 
   } else {
     # Location-specific parameter
@@ -1759,34 +1737,58 @@ check_sampled_parameter <- function(config_sampled, priors,
         result$sampled_value <- config_sampled[[param_name]][loc_idx]
       }
     }
+    prior_info <- priors$parameters_location[[param_name]]$location[[location]]
+  }
 
-    # Get prior info
-    if (param_name %in% names(priors$parameters_location)) {
-      prior_info <- priors$parameters_location[[param_name]]
+  # Expected mean of the prior as sample_from_prior() draws it; it stays NA for
+  # gompertz, discrete_uniform and failed priors
+  if (!is.null(prior_info)) {
+    result$distribution <- prior_info$distribution
+    params <- prior_info$parameters
+    dist <- tolower(prior_info$distribution)
 
-      if (!is.null(prior_info$location[[location]])) {
-        loc_params <- prior_info$location[[location]]
-
-        # Get distribution from location endpoint
-        result$distribution <- loc_params$distribution
-
-        # Calculate expected mean based on distribution type
-        if (loc_params$distribution == "gamma") {
-          result$expected_mean <- loc_params$parameters$shape / loc_params$parameters$rate
-        } else if (loc_params$distribution == "beta") {
-          s1 <- loc_params$parameters$shape1
-          s2 <- loc_params$parameters$shape2
-          result$expected_mean <- s1 / (s1 + s2)
-        } else if (loc_params$distribution == "normal") {
-          result$expected_mean <- loc_params$parameters$mean
-        } else if (loc_params$distribution == "uniform") {
-          result$expected_mean <- (loc_params$parameters$min + loc_params$parameters$max) / 2
-        } else if (loc_params$distribution == "gompertz") {
-          result$expected_mean <- NA
-        } else if (loc_params$distribution %in% c("fixed", "frozen")) {
-          result$expected_mean <- loc_params$parameters$value
-        }
+    if (dist == "beta") {
+      s1 <- params$shape1
+      s2 <- params$shape2
+      result$expected_mean <- s1 / (s1 + s2)
+    } else if (dist == "gamma") {
+      result$expected_mean <- params$shape / params$rate
+    } else if (dist == "lognormal") {
+      # (meanlog, sdlog), else (mean, sd) converted to them as sample_from_prior()
+      # does; optional lower/upper truncate the parent lognormal
+      meanlog <- params$meanlog
+      sdlog <- params$sdlog
+      if ((is.null(meanlog) || is.null(sdlog)) &&
+          isTRUE(params$mean > 0) && isTRUE(params$sd > 0)) {
+        sdlog <- sqrt(log(1 + (params$sd / params$mean)^2))
+        meanlog <- log(params$mean) - sdlog^2 / 2
       }
+      if (!is.null(meanlog) && !is.null(sdlog)) {
+        result$expected_mean <- .lognormal_trunc_mean(meanlog, sdlog,
+                                                      params$lower, params$upper)
+      }
+    } else if (dist == "truncnorm") {
+      # Normal(mean, sd) truncated to [a, b]. The mass is taken from the tail the
+      # window lies in, so a window far from the mean does not cancel to zero
+      # (truncnorm::etruncnorm() returns the window midpoint beyond about 7 sd).
+      tn <- unlist(params[c("mean", "sd", "a", "b")])
+      if (length(tn) == 4L && !anyNA(tn) && tn[["sd"]] > 0) {
+        al <- (tn[["a"]] - tn[["mean"]]) / tn[["sd"]]
+        be <- (tn[["b"]] - tn[["mean"]]) / tn[["sd"]]
+        mass <- if (al > 0) {
+          stats::pnorm(al, lower.tail = FALSE) - stats::pnorm(be, lower.tail = FALSE)
+        } else {
+          stats::pnorm(be) - stats::pnorm(al)
+        }
+        result$expected_mean <- tn[["mean"]] +
+          tn[["sd"]] * (stats::dnorm(al) - stats::dnorm(be)) / mass
+      }
+    } else if (dist == "normal") {
+      result$expected_mean <- params$mean
+    } else if (dist == "uniform") {
+      result$expected_mean <- (params$min + params$max) / 2
+    } else if (dist %in% c("fixed", "frozen")) {
+      result$expected_mean <- params$value
     }
   }
 
