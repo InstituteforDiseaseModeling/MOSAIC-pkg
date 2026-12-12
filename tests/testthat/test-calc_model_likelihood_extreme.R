@@ -1,5 +1,7 @@
 # Tests for calc_model_likelihood() extreme inputs — replaces guardrail tests
 # Verifies the NB naturally handles bad fits without needing hard floors.
+# Every call scores at the Poisson limit (nb_k_* = Inf), which it reached
+# before through the no-dispersion fallback and its warning.
 
 test_that("extreme over-prediction produces very negative but finite LL", {
   n_loc <- 2
@@ -9,7 +11,8 @@ test_that("extreme over-prediction produces very negative but finite LL", {
 
   ll <- MOSAIC::calc_model_likelihood(
     obs_cases = obs, est_cases = est,
-    obs_deaths = obs, est_deaths = est
+    obs_deaths = obs, est_deaths = est,
+    nb_k_cases = Inf, nb_k_deaths = Inf
   )
   expect_true(is.finite(ll))
   expect_true(ll < -1000)  # Should be very negative
@@ -23,7 +26,8 @@ test_that("extreme under-prediction produces very negative but finite LL", {
 
   ll <- MOSAIC::calc_model_likelihood(
     obs_cases = obs, est_cases = est,
-    obs_deaths = obs, est_deaths = est
+    obs_deaths = obs, est_deaths = est,
+    nb_k_cases = Inf, nb_k_deaths = Inf
   )
   expect_true(is.finite(ll))
   expect_true(ll < -10000)  # Proportional penalty: very negative
@@ -43,11 +47,13 @@ test_that("a zero prediction against a large observation is heavily penalised", 
 
   ll <- MOSAIC::calc_model_likelihood(
     obs_cases = obs, est_cases = est,
-    obs_deaths = obs, est_deaths = est
+    obs_deaths = obs, est_deaths = est,
+    nb_k_cases = Inf, nb_k_deaths = Inf
   )
   perfect <- MOSAIC::calc_model_likelihood(
     obs_cases = obs, est_cases = obs,
-    obs_deaths = obs, est_deaths = obs
+    obs_deaths = obs, est_deaths = obs,
+    nb_k_cases = Inf, nb_k_deaths = Inf
   )
   expect_true(is.finite(ll))
   expect_lt(ll, -500)
@@ -57,7 +63,8 @@ test_that("a zero prediction against a large observation is heavily penalised", 
   softer <- MOSAIC::calc_model_likelihood(
     obs_cases = obs, est_cases = est,
     obs_deaths = obs, est_deaths = est,
-    eps_rel_cases = 0.50, eps_rel_deaths = 0.50
+    eps_rel_cases = 0.50, eps_rel_deaths = 0.50,
+    nb_k_cases = Inf, nb_k_deaths = Inf
   )
   expect_gt(softer, ll)
 })
@@ -70,7 +77,8 @@ test_that("non-finite LL returns -Inf", {
   # This should not error — NaN propagates to non-finite LL which becomes -Inf
   ll <- MOSAIC::calc_model_likelihood(
     obs_cases = obs, est_cases = est,
-    obs_deaths = obs, est_deaths = est
+    obs_deaths = obs, est_deaths = est,
+    nb_k_cases = Inf, nb_k_deaths = Inf
   )
   # Result should be finite or -Inf (non-finite safety net)
   expect_true(is.finite(ll) || identical(ll, -Inf) || is.na(ll))
@@ -85,7 +93,8 @@ test_that("negative-correlated inputs produce bad but finite LL (not floored)", 
 
   ll <- MOSAIC::calc_model_likelihood(
     obs_cases = obs, est_cases = est,
-    obs_deaths = matrix(0, 1, n_time), est_deaths = matrix(0, 1, n_time)
+    obs_deaths = matrix(0, 1, n_time), est_deaths = matrix(0, 1, n_time),
+    nb_k_cases = Inf, nb_k_deaths = Inf
   )
   # Should be finite (no guardrail floor), but very negative
   expect_true(is.finite(ll))
@@ -98,7 +107,8 @@ test_that("all-zero obs and est produces zero LL (correct behavior)", {
 
   ll <- MOSAIC::calc_model_likelihood(
     obs_cases = obs, est_cases = est,
-    obs_deaths = obs, est_deaths = est
+    obs_deaths = obs, est_deaths = est,
+    nb_k_cases = Inf, nb_k_deaths = Inf
   )
   expect_true(is.finite(ll))
   expect_equal(ll, 0, tolerance = 5e-2)

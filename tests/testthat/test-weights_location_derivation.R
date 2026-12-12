@@ -156,12 +156,13 @@ testthat::test_that("absence countries no longer dominate active ones (config_de
                obs_cases  = rc[j, , drop = FALSE], est_cases  = est_c[j, , drop = FALSE],
                obs_deaths = rd[j, , drop = FALSE], est_deaths = est_d[j, , drop = FALSE],
                weights_obs_cases  = rcw[j, , drop = FALSE],
-               weights_obs_deaths = rdw[j, , drop = FALSE]
+               weights_obs_deaths = rdw[j, , drop = FALSE],
+               nb_k_cases = Inf, nb_k_deaths = Inf
           )
      }
 
-     # A location with no observations at all (ERI in config_default) scores NA:
-     # it contributes nothing to the total likelihood.
+     # A location with nothing scorable would score NA (none does in
+     # config_default) and contribute nothing to the total likelihood.
      wll <- w * ifelse(is.na(ll), 0, ll)
      # The worst (largest-magnitude) absence contribution must fall below the
      # median active contribution -- i.e. absence no longer dominates.

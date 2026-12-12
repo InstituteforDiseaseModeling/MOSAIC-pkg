@@ -135,7 +135,6 @@ testthat::test_that("matches manual Negative Binomial log-likelihood formula", {
           observed = observed,
           estimated = estimated,
           k = k_param,
-          k_min = 0,  # Disable flooring so k=2 is used as-is
           weights = NULL,
           verbose = FALSE
      )
@@ -157,7 +156,6 @@ testthat::test_that("matches manual calculation with weights", {
           observed = observed,
           estimated = estimated,
           k = k_param,
-          k_min = 0,  # Disable flooring so k=2 is used as-is
           weights = weights,
           verbose = FALSE
      )
