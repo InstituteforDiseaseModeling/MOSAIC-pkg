@@ -813,6 +813,11 @@ run_MOSAIC <- function(config,
   # ARGUMENT VALIDATION
   # ===========================================================================
 
+  # Removed arguments (`dask_spec`, and the engine-plotting arguments) and
+  # unknown ones are rejected loudly rather than absorbed -- see
+  # .mosaic_reject_removed_args(). Checked first, before the config is read.
+  .mosaic_reject_removed_args(list(...), "run_MOSAIC")
+
   stopifnot(
     "config is required and must be a list" =
       !missing(config) && is.list(config) && length(config) > 0,
@@ -836,10 +841,6 @@ run_MOSAIC <- function(config,
 
   # Extract iso_code from config for logging
   iso_code <- config$location_name
-
-  # Removed arguments (`dask_spec`, and the engine-plotting arguments) are
-  # rejected loudly rather than absorbed -- see .mosaic_reject_removed_args().
-  .mosaic_reject_removed_args(list(...), "run_MOSAIC")
 
   # ===========================================================================
   # SETUP MOSAIC ROOT DIRECTORY

@@ -55,8 +55,16 @@ test_that("make_mosaic_cluster() is NOT removed", {
 })
 
 test_that("run_MOSAIC() rejects dask_spec instead of ignoring it", {
-  expect_error(
+  # The arguments are checked before the config is read, so a stub config
+  # raises no config warning on the way to the error.
+  expect_no_warning(expect_error(
     run_MOSAIC(config = list(location_name = "ETH"), priors = list(a = 1),
+               dir_output = tempfile(), dask_spec = list(type = "coiled")),
+    "dask_spec` has been removed"
+  ))
+  # ... and before the config's own checks
+  expect_error(
+    run_MOSAIC(config = list(a = 1), priors = list(a = 1),
                dir_output = tempfile(), dask_spec = list(type = "coiled")),
     "dask_spec` has been removed"
   )
@@ -65,11 +73,11 @@ test_that("run_MOSAIC() rejects dask_spec instead of ignoring it", {
 test_that("run_MOSAIC() rejects unknown arguments", {
   # Absent this check, a typo'd or stale argument vanishes into `...` and the
   # run silently proceeds on defaults.
-  expect_error(
+  expect_no_warning(expect_error(
     run_MOSAIC(config = list(location_name = "ETH"), priors = list(a = 1),
                dir_output = tempfile(), n_wrokers = 4L),
     "unknown argument"
-  )
+  ))
 })
 
 test_that("the removed-argument registry covers every deleted argument", {
