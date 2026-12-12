@@ -379,3 +379,47 @@ test_that("run.score_start is each channel's first scored day: the burn-in end o
   expect_identical(written(list(burn_in_days = 21L, deaths_score_start = "2020-01-05")),
                    list(cases = "2020-01-22", deaths = "2020-01-22"))
 })
+
+test_that("kl_summary.withheld counts the parameters whose KL could not be computed", {
+  set.seed(2); ll <- stats::rnorm(200, -100, 5)
+  P <- data.frame(a = stats::runif(200), b = stats::runif(200), c = stats::runif(200))
+  wh <- calc_weight_health(ll, params = P, n_obs = 3000)
+  rp <- MOSAIC:::.mosaic_ess_replay(ll, 1:200, 10 / 3000)
+  cfg <- list(location_name = "MOZ", date_start = "2020-01-01", date_stop = "2020-12-31")
+  qf <- withr::local_tempfile(fileext = ".csv")
+  write_q <- function(kl) utils::write.csv(data.frame(parameter = rep(c("a", "b", "c"), each = 2),
+                                                      type = rep(c("prior", "posterior"), 3),
+                                                      kl = c(rbind(NA_real_, kl))), qf, row.names = FALSE)
+  cd_of <- function() MOSAIC:::.mosaic_calibration_diagnostics(wh, list(mode = "fixed"), cfg,
+                                                               mosaic_control_defaults(), 3000, rp, qf)
+  # posterior Kish ESS below 20: calc_model_posterior_quantiles() writes no KL at all
+  write_q(c(NA, NA, NA))
+  cd <- cd_of()
+  expect_identical(cd$parameters$parameter, c("a", "b", "c"))
+  expect_identical(cd$kl_summary$withheld, 3L)
+  expect_identical(c(cd$kl_summary$largely_prior, cd$kl_summary$partly_informed, cd$kl_summary$data_informed),
+                   c(0L, 0L, 0L))
+  # page 2 says the bands are withheld rather than "0 largely prior, 0 partly informed, ..."
+  gl <- MOSAIC:::.mosaic_glossary()
+  d <- MOSAIC:::.mosaic_calrep_read(as_json(cd), gl)
+  drawn_text <- function() {
+    grDevices::pdf(NULL, width = 11, height = 8.5, encoding = "WinAnsi.enc")
+    on.exit(grDevices::dev.off(), add = TRUE)
+    grid::grid.newpage()
+    grid::grid.draw(MOSAIC:::.mosaic_calrep_page_parameters(d, gl, "foot"))
+    grid::grid.force()
+    labels <- character(0)
+    walk <- function(g) {
+      if (inherits(g, "text") && is.character(g$label)) labels <<- c(labels, g$label)
+      if (inherits(g, "gTree")) for (k in g$children) walk(k)
+    }
+    walk(grid::grid.grab(wrap.grobs = FALSE))
+    gsub("\\s+", " ", paste(labels, collapse = " "))
+  }
+  note <- drawn_text()
+  expect_match(note, "bands withheld for all 3 parameters", fixed = TRUE)
+  expect_no_match(note, "0 largely prior", fixed = TRUE)
+  # KL computed, band withheld (ESS < 100): counted as before
+  write_q(c(0.01, 0.2, 1))
+  expect_identical(cd_of()$kl_summary$withheld, 3L)
+})

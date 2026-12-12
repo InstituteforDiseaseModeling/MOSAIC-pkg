@@ -124,7 +124,7 @@ Field notes (added 2026-10-20 from the WS3 renderer):
 - `status.flags_text` and `status.stopping_rule_met` mirror the summary.json fields of the same names (`stopping_rule_met` null in fixed mode).
 - `run.n_simulations` is the simulations attempted (valid draws are `sampling.sims_used`); round 2.
 - `run.score_start` (written after MOSAIC 1.9.1; optional): each channel's first scored day, `YYYY-MM-DD` (`.mosaic_resolve_score_window()`): `date_start` plus `burn_in_days`, or later when the run set `control$likelihood$score_start_cases` or `deaths_score_start`. The weekly rows before it have no model values. Page 3 of the report shades each channel's series up to it and says "not scored before" that date when it is later than the burn-in. A file without it (MOSAIC 1.9.1 and earlier, and upgraded files, which do not reconstruct it) is shaded over the burn-in alone.
-- `kl_summary.withheld` counts parameters whose KL band is withheld because the ensemble ESS is below 100; round 2.
+- `kl_summary.withheld` counts parameters without a KL band: the ensemble ESS is below 100, or the KL could not be computed (`kl` null, as for every parameter when the posterior weights' Kish ESS is below 20); round 2. Up to MOSAIC 1.9.1 it counted only the first, so a run whose KL could not be computed at all wrote 0.
 - `flat_likelihood` additionally requires an untempered Kish ESS >= 20 (round 2).
 - `kl_summary.band_edges` are the KL cut points (nats on the PIT scale) separating largely prior / partly informed / data informed.
 - `fit.table[].subset` is `"scored"` (the same days as the summary.json fit fields) or `"tier12"` (observed and reconstructed weeks only); round 1.

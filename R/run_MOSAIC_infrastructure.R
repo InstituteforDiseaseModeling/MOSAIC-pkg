@@ -1614,8 +1614,10 @@
     kl_summary = list(largely_prior = sum(band %in% "largely prior"),
                       partly_informed = sum(band %in% "partly informed"),
                       data_informed = sum(band %in% "data-informed"),
-                      # KL computed but its band withheld (ensemble ESS < 100, T12 / RN3)
-                      withheld = sum(is.finite(kl) & is.na(band)),
+                      # No band: withheld below an ensemble ESS of 100 (T12 / RN3), or no
+                      # KL at all (NA below a posterior Kish ESS of 20), which counted
+                      # nowhere and left the report reading "0 largely prior, ..."
+                      withheld = sum(is.na(band)),
                       band_edges = band_edges),
     fit = fit,
     likelihood_concentration = list(ess_is_all = num(is_diag_all$ess_is),

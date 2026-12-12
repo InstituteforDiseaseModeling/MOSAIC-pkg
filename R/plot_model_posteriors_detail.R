@@ -174,14 +174,20 @@ plot_model_posteriors_detail <- function(quantiles_file,
   }
   output_subdir <- output_dir
 
-  # Get unique parameters from quantiles (only posteriors have KL values)
+  # Every sampled parameter with a posterior row, chosen by type. Not by a
+  # finite KL: KL is NA for every parameter when the posterior weights' Kish ESS
+  # is below 20 (calc_model_posterior_quantiles()), which dropped every sampled
+  # parameter, and 0 for a parameter the run did not sample, which has no
+  # posterior to show (constant over the draws).
   posterior_types <- c("posterior", "bfrs")
-  params_with_posteriors <- quantiles_df %>%
-    dplyr::filter(type %in% posterior_types, !is.na(kl)) %>%
-    dplyr::pull(parameter) %>%
-    unique()
+  params_with_posteriors <- unique(quantiles_df$parameter[quantiles_df$type %in% posterior_types])
+  is_sampled <- vapply(params_with_posteriors, function(p) {
+    x <- results_all[[p]]
+    is.numeric(x) && length(unique(x[is.finite(x)])) > 1L
+  }, logical(1))
+  params_with_posteriors <- params_with_posteriors[is_sampled]
 
-  if (verbose) cat("Found", length(params_with_posteriors), "parameters with posteriors\n")
+  if (verbose) cat("Found", length(params_with_posteriors), "sampled parameters with posteriors\n")
 
   # Store all created files
   created_files <- c()
@@ -715,7 +721,7 @@ plot_model_posteriors_detail <- function(quantiles_file,
                   fill = posterior_color, color = posterior_color,
                   alpha = 0.3, linewidth = 1.0) +
       ggplot2::labs(title = "Prior vs Posterior (Empirical)",
-           subtitle = paste("Kullback-Leibler divergence =", round(kl_divergence, 3)),
+           subtitle = .mosaic_detail_kl_subtitle(kl_divergence, ess_best),
            x = "Value", y = "Density")
 
     # Apply scale with scientific notation for tiny values
@@ -1169,4 +1175,14 @@ plot_model_posteriors_detail <- function(quantiles_file,
   }
 
   invisible(created_files)
+}
+
+# Subtitle of a detail figure's prior-vs-posterior panel: the KL, or why there is
+# none. calc_model_posterior_quantiles() leaves the KL NA when the posterior
+# weights' Kish ESS is below 20 (the percentile-scale KL needs 20 bins).
+.mosaic_detail_kl_subtitle <- function(kl, ess) {
+  if (length(kl) == 1L && is.finite(kl)) return(paste("Kullback-Leibler divergence =", round(kl, 3)))
+  if (length(ess) == 1L && is.finite(ess) && ess < 20)
+    return(sprintf("Kullback-Leibler divergence unavailable: Kish ESS of the posterior weights %.1f < 20", ess))
+  "Kullback-Leibler divergence unavailable"
 }
