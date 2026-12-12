@@ -23,7 +23,8 @@ White background, light gridlines, appropriate text sizing.
 \examples{
 \dontrun{
 library(ggplot2)
-ggplot(data, aes(x, y)) + geom_point() + theme_mosaic()
+df <- data.frame(x = 1:10, y = (1:10)^2)
+ggplot(df, aes(x, y)) + geom_point() + theme_mosaic()
 }
 
 }

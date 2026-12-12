@@ -37,6 +37,7 @@ get_greek_unicode("omega", FALSE)
 get_greek_unicode("sigma", TRUE)
 
 # Use in ggplot2 title
+library(ggplot2)
 ggplot() + labs(title = paste("Example with Greek letter", get_greek_unicode("Psi", TRUE)))
 }
 
