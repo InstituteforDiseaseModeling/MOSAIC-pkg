@@ -2536,6 +2536,9 @@
           if (isTRUE(.mosaic_sampling_green(wh)) && !identical(wh$status, "green")) " (sampling checks green)" else "", vs(wh$bestfit$ess_best, wh$targets$ess_best_target), col("ess"),
           vs(wh$coarsened$ess_kish, wh$targets$ess_all_target),
           { nm <- suppressWarnings(as.numeric(wh$bestfit$n_members))
+            # With no usable draw the weight health is not assessed and leaves
+            # the count unset, but there is no ensemble: 0 members.
+            if (!(length(nm) == 1L && is.finite(nm)) && isTRUE(as.numeric(wh$n_valid) == 0)) nm <- 0
             sprintf("%s member%s", fmt_n(nm), if (length(nm) == 1L && isTRUE(nm == 1)) "" else "s") },
           if (length(mce) == 1L && is.finite(mce))
             .mosaic_fmt_thr(mce, c(wh$targets$thresholds$mce_green, wh$targets$thresholds$mce_yellow), 1,

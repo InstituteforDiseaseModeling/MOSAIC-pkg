@@ -44,6 +44,11 @@ test_that("a run with no valid draw writes the RED summary and diagnostics, and 
   d <- withr::local_tempdir()
   .stub_run_mosaic(d, mode = "fixed", n_sims = 30L, ll_mode = "allfail")
   check_red(d)
+  # The log gives the empty ensemble as 0 members, not "NA members" (follow-up 4).
+  lg <- readLines(file.path(d, "run.log"), warn = FALSE)
+  expect_true(any(grepl("Ensemble: 0 members (0 unique)", lg, fixed = TRUE)))
+  expect_true(any(grepl("\\(ESS_all NA of [0-9,]+, 0 members\\)", lg)))
+  expect_false(any(grepl("NA member", lg, fixed = TRUE)))
   # resume = TRUE on the finished run is the completed-run no-op
   expect_no_error(.stub_run_mosaic(d, mode = "fixed", n_sims = 30L, ll_mode = "allfail", resume = TRUE))
   check_red(d)

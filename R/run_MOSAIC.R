@@ -3447,9 +3447,13 @@ run_MOSAIC <- function(config,
     if (is.finite(x %||% NA) && is.finite(tgt %||% NA) && x >= tgt)
       sprintf("%s >= target %s", xs, fmt_n(tgt)) else sprintf("%s (target %s)", xs, fmt_n(tgt))
   }
+  # A run with no usable draw has no ensemble. summary.json leaves its member
+  # counts unset (the weight health was not assessed); the log says 0.
+  n_members_h <- if (any(results$is_valid %in% TRUE)) summary_obj$ensemble_members else 0
+  n_unique_h <- if (any(results$is_valid %in% TRUE)) summary_obj$ensemble_members_unique else 0
   log_msg("  Ensemble: %s member%s (%s unique), ensemble ESS %s, ESS_all %s (posterior_weighting = %s)",
-          fmt_n(summary_obj$ensemble_members), if (isTRUE(summary_obj$ensemble_members == 1)) "" else "s",
-          fmt_n(summary_obj$ensemble_members_unique),
+          fmt_n(n_members_h), if (isTRUE(n_members_h == 1)) "" else "s",
+          fmt_n(n_unique_h),
           vs_n(summary_obj$ess_best, summary_obj$ess_best_target),
           vs_n(summary_obj$ess_all, summary_obj$ess_all_target), weighting_scheme)
   if (!is.null(summary_obj$sims_projected_for_green) && is.finite(summary_obj$sims_projected_for_green))
