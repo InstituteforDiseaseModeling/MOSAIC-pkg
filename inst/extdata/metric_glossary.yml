@@ -1097,7 +1097,11 @@ metrics:
       scored day when the run started scoring it later; the model is not drawn
       there. The cases bands are the weekly negative binomial at the fitted
       dispersion k, so they are wider than the per-day likelihood implies; since
-      k is fitted on weekly totals they are the right weekly predictive. With
+      k is fitted on weekly totals they are the right weekly predictive. The
+      line is engine-level and the bands observation-level, so the line can lie
+      outside them: on sparse deaths, a week in which nearly all draws are 0 has
+      a 95% band of 0, while a weighted-mean line (the deaths default) stays
+      above it. With
       one member and S stochastic runs the 95% band is just the range of the S
       draws. In a multi-location run the line and bands are of the all-locations
       total: each trajectory is summed over the locations before the week is

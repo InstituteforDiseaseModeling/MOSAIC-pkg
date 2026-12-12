@@ -131,7 +131,10 @@ intervals when the ensemble was built with an observation model; the caption
 then says so, and notes that the line can lie above the 50\% band where the
 reporting dispersion is small (a small weekly negative binomial size
 \eqn{k} skews the observation-level predictive toward zero, so its upper
-50\% bound can fall below the engine-level median). By default the
+50\% bound can fall below the engine-level median), and that the deaths line
+can lie above a 95\% band of zero width: on a day when nearly all draws are 0
+the 95\% bounds are 0, while the weighted mean, which the few draws with
+deaths keep above 0, is not. By default the
 predictions are drawn from the first time step, and the steps before the
 scoring window (burn-in and cases warm-up) are shaded grey, with a dashed
 line at the scoring-window start labelled with its date (e.g. "scored from

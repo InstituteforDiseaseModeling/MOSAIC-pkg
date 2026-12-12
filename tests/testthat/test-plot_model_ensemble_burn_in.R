@@ -341,9 +341,14 @@ test_that("an observation-model ensemble keeps the shaded burn-in, the central l
   # correlation R2 is unchanged and cases Pred and Bias scale by 0.9 (AAA:
   # 18.6 of 61 observed, 0.305; all: 55.8 of 183); deaths keep the mean. The
   # captions also say that the engine-level line can lie above the
-  # observation-level 50% band (release red team OBS-2).
+  # observation-level 50% band (release red team OBS-2), and the deaths line
+  # above a 95% band of 0 where nearly all draws are 0 (shelf review 2026-12,
+  # DOC-5).
+  zero_band <- paste0("Deaths: the 95% band is 0 on days when nearly all draws are 0, ",
+                      "and the line can lie above it")
   line_note <- paste0("Line: engine-level central trajectory, before observation noise; ",
-                      "it can lie above the 50% band where the reporting dispersion k is small\n")
+                      "it can lie above the 50% band where the reporting dispersion k is small\n",
+                      zero_band, "\n")
   faceted_note <- function(where) paste0(
     "\nRibbons: 95% and 50% observation-level predictive intervals; line: engine-level ",
     "central trajectory, before observation noise, which can lie above the 50% band ", where)
@@ -359,7 +364,8 @@ test_that("an observation-model ensemble keeps the shaded burn-in, the central l
     cases_all  = paste0("Total: Obs = 183, Pred = 56, R² = 0.97, Bias = 0.3 (central: median)",
                         faceted_note("where the reporting dispersion k is small")),
     deaths_all = paste0(golden_captions[["deaths_all"]],
-                        faceted_note("where deaths are sparse or overdispersed")))
+                        faceted_note("where deaths are sparse or overdispersed"),
+                        "\n", zero_band))
   expect_identical(captions_of(res), expected)
   hidden <- suppressWarnings(plot_model_ensemble(ens, output_dir = out, verbose = FALSE,
                                                  show_burn_in = FALSE))

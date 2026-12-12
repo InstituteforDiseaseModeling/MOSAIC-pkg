@@ -730,14 +730,61 @@
 #' }
 #'
 #' @section Output Files:
-#' Results are organized in a structured directory tree:
+#' Results are organized in a structured directory tree under
+#' \code{dir_output}, with \code{run.log} and \code{_README.md} at its root:
 #' \itemize{
-#'   \item \code{1_inputs/}: Configuration files (JSON format)
-#'   \item \code{2_calibration/samples.parquet}: Simulation results (Parquet format)
-#'   \item \code{2_calibration/diagnostics/}: ESS metrics, convergence results
-#'   \item \code{2_calibration/posterior/}: Posterior quantiles and distributions
-#'   \item \code{3_results/figures/}: Diagnostic, parameter, and prediction plots
-#'   \item \code{3_results/}: Final combined results
+#'   \item \code{1_inputs/}: the inputs as the run used them:
+#'     \code{config.json}, \code{priors.json}, \code{control.json},
+#'     \code{environment.json} (package, R and system versions) and, when the
+#'     travel-probability fit is in the model inputs, \code{mobility_tau_ci.csv}
+#'   \item \code{2_calibration/samples.parquet}: every draw, with its
+#'     parameters, likelihood, weights and ensemble flags (the per-batch shards
+#'     under \code{2_calibration/samples/} are deleted once combined)
+#'   \item \code{2_calibration/posterior/}: \code{posterior_quantiles.csv},
+#'     \code{posteriors.json}
+#'   \item \code{2_calibration/diagnostics/}: \code{convergence_diagnostics.json},
+#'     \code{convergence_results.parquet}, \code{parameter_ess.csv},
+#'     \code{nb_dispersion.csv}
+#'   \item \code{2_calibration/best_model/config_medoid.json}: the medoid
+#'     member's configuration (no \code{config_best.json} is written)
+#'   \item \code{2_calibration/ensemble_candidate.rds},
+#'     \code{ensemble_optimized.rds} (the optimized subset, else the candidate
+#'     ensemble again), \code{medoid_ensemble.rds} and, when subset
+#'     optimization ran, \code{subset_opt.rds}: \code{mosaic_ensemble} objects,
+#'     saved without their per-draw arrays unless
+#'     \code{control$io$persist_ensemble_arrays = TRUE}
+#'   \item \code{2_calibration/trajectories_ensemble.rds} (when
+#'     \code{control$predictions$capture_trajectories}),
+#'     \code{spatial_hazard_ensemble.rds}, \code{coupling_ensemble.rds},
+#'     \code{pi_ij_ensemble.rds}: what the trajectory and spatial figures are
+#'     drawn from; \code{deaths_integration.rds}: the reported-CFR fit the
+#'     ensemble deaths are redrawn from
+#'   \item \code{2_calibration/state/}: \code{run_state.json} and the state a
+#'     resume continues from
+#'   \item \code{3_results/summary.json}: the machine-readable run summary
+#'     (convergence status, ensemble metrics, wall time)
+#'   \item \code{3_results/calibration_diagnostics.json}: every number and
+#'     display string of the calibration report, written whatever \code{plots}
+#'     is
+#'   \item \code{3_results/posterior/}: \code{parameter_estimates.csv},
+#'     \code{cfr_posterior.csv}
+#'   \item \code{3_results/predictions/}: \code{predictions_ensemble_<LOC>.csv}
+#'     and \code{predictions_medoid_<LOC>.csv} with their combined
+#'     \code{*_all.csv}, and \code{trajectories_<LOC>.csv} (when trajectories
+#'     are captured). \code{predicted_central} is the engine-level central line
+#'     (before observation noise; by default the weighted median for cases and
+#'     the weighted mean for deaths), while \code{predicted_median} and the
+#'     \code{ci_*} columns are quantiles of the observation-level posterior
+#'     predictive draws. \code{predicted_median} always lies within the
+#'     intervals, but \code{predicted_central} need not: on a day when nearly
+#'     all deaths draws are 0 the 95% bounds are 0 while the mean is not. Days
+#'     before the scoring window (the burn-in) are \code{NA}.
+#'   \item \code{3_results/figures/}: the diagnostic, posterior, prediction,
+#'     spatial and trajectory figures and
+#'     \code{diagnostics/calibration_report.pdf}, when \code{plots = TRUE};
+#'     \code{diagnostics/model_fit_windows.csv} and
+#'     \code{diagnostics/parameter_sensitivity.csv} are written whatever
+#'     \code{plots} is
 #' }
 #'
 #' @examples
