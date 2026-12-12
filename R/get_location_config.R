@@ -4,7 +4,7 @@
 #' Systematically subsets all location-specific parameters to only include
 #' the requested location(s).
 #'
-#' @param iso Character vector of ISO3 country codes to extract (e.g., "ETH" or c("ETH", "KEN")).
+#' @param iso Character vector of location names to extract (e.g. "ETH", c("ETH", "KEN") or "MOZ_Cabo_Delgado"), matched exactly; a name not found is upper-cased, so ISO3 codes may be given in any case.
 #' @param config A configuration list object in the format of MOSAIC::config_default.
 #'   If NULL, will use MOSAIC::config_default.
 #'
@@ -81,8 +81,11 @@ get_location_config <- function(iso, config = NULL) {
      original_locations <- config$location_name
      n_original_locations <- length(original_locations)
 
-     # Ensure ISO codes are uppercase
-     iso <- toupper(iso)
+     # Match location names exactly first; a name the config does not hold falls
+     # back to upper case, so an ISO3 code in any case ("eth") still works.
+     # Upper-casing every name would turn a non-ISO location such as
+     # "MOZ_Cabo_Delgado" or "Lusaka-1" into one the config does not hold.
+     iso <- ifelse(iso %in% original_locations, as.character(iso), toupper(iso))
 
      # Check that all requested locations exist
      missing_locations <- setdiff(iso, original_locations)

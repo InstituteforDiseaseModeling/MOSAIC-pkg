@@ -254,3 +254,25 @@ test_that("get_location_config never returns an empty (0-row) epidemic_peaks", {
                       info = sprintf("epidemic_peaks for %s must be NULL or non-empty", iso))
      }
 })
+test_that("get_location_config matches location names exactly before upper-casing them", {
+     # Upper-casing every requested name turned a non-ISO location into one the
+     # config does not hold ("MOZ_Cabo_Delgado" -> "MOZ_CABO_DELGADO"), so a
+     # subnational or district config could not be subset at all. Names are now
+     # matched exactly first; an ISO3 code in any case still resolves.
+     cfg <- MOSAIC::config_simulation_epidemic
+     cfg$location_name <- c("MOZ_Cabo_Delgado", "Lusaka-1", "ETH")
+
+     one <- get_location_config(iso = "MOZ_Cabo_Delgado", config = cfg)
+     expect_identical(one$location_name, "MOZ_Cabo_Delgado")
+     expect_identical(one$N_j_initial, cfg$N_j_initial[1])
+     expect_identical(one$psi_jt, cfg$psi_jt[1, , drop = FALSE])
+
+     two <- get_location_config(iso = c("Lusaka-1", "MOZ_Cabo_Delgado"), config = cfg)
+     expect_identical(two$location_name, c("MOZ_Cabo_Delgado", "Lusaka-1"))   # config order
+     expect_identical(two$S_j_initial, cfg$S_j_initial[1:2])
+     expect_identical(two$psi_jt, cfg$psi_jt[1:2, , drop = FALSE])
+
+     expect_identical(get_location_config(iso = "eth", config = cfg)$location_name, "ETH")
+     expect_error(get_location_config(iso = "Lusaka-2", config = cfg),
+                  "not found in config: LUSAKA-2")
+})
