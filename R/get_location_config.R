@@ -125,9 +125,14 @@ get_location_config <- function(iso, config = NULL) {
 
      location_params <- intersect(location_params, names(out))
 
+     # Only a per-location vector is subset. A single value applies to every
+     # location and stays as it is: make_simulation_config() accepts
+     # epidemic_threshold as a scalar and the engine broadcasts it
+     # (.sim_patch_vector()), while x[sel] made it NA at every selected location
+     # but the first.
      for (l in location_params) {
 
-          out[[l]] <- out[[l]][sel]
+          if (length(out[[l]]) == n_original_locations) out[[l]] <- out[[l]][sel]
 
      }
 
