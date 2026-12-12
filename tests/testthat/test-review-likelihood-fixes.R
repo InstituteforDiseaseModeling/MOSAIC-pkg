@@ -246,9 +246,12 @@ test_that(".mosaic_unscorable_locations applies the weekly core's complete-week 
 })
 
 test_that("run_MOSAIC stops up front when no location has a scorable observation", {
+  # Blank both series rather than rely on a location that happens to have no
+  # data: ERI has observations in config_default, and a skip on that condition
+  # left the guard untested on every runner.
   cfg <- MOSAIC::get_location_config(MOSAIC::config_default, iso = "ERI")
-  skip_if(any(is.finite(cfg$reported_cases)) || any(is.finite(cfg$reported_deaths)),
-          "ERI has observations in this config_default")
+  cfg$reported_cases[] <- NA_real_
+  cfg$reported_deaths[] <- NA_real_
   pri <- MOSAIC::get_location_priors("ERI", MOSAIC::priors_default)
   withr::local_options(root_directory = withr::local_tempdir())
   expect_error(
