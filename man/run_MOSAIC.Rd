@@ -57,10 +57,12 @@ reconstructed from the shards). Behaviour by mode: in adaptive (auto) mode
 the run continues from \code{max(sim_id)+1} and does \emph{not} backfill
 interior gaps (a lost/quarantined shard reduces the pool); in fixed mode any
 missing id within the target is re-run so the exact target is met. With
-\code{resume = FALSE}, shards already in the samples directory are moved to
+\code{resume = FALSE}, shards already in the samples directory and an
+earlier run's \code{2_calibration/samples.parquet} are moved to
 \code{2_calibration/samples_stale_<time>/} (never pooled), and the
-post-calibration artifacts of an earlier run into the same directory are
-removed before they are rebuilt.
+post-calibration artifacts of an earlier run into the same directory
+(\code{summary.json}, the ensembles, ...) and its resume checkpoint are
+removed, before sampling starts.
 
 \strong{Post-calibration resume (MOSAIC 1.5.0).} Once sampling has
 finished, the shards are combined into \code{2_calibration/samples.parquet}
@@ -106,7 +108,9 @@ check is skipped with a warning. Has no effect when no shards exist
 cluster creation and teardown, reusing existing workers. Useful for staged
 estimation where multiple \code{run_MOSAIC} calls share a cluster. The
 caller retains ownership of any cluster passed and is responsible for
-stopping it after \code{run_MOSAIC} returns.}
+stopping it after \code{run_MOSAIC} returns. A worker that has died (in an
+earlier run, say) is left out of the run with a warning; if every worker
+has died, the run stops.}
 
 \item{...}{Reserved. Supplying a removed argument (\code{dask_spec}) or any
 unrecognised argument raises an error naming it rather than silently

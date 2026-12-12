@@ -654,10 +654,12 @@
 #'   the run continues from \code{max(sim_id)+1} and does \emph{not} backfill
 #'   interior gaps (a lost/quarantined shard reduces the pool); in fixed mode any
 #'   missing id within the target is re-run so the exact target is met. With
-#'   \code{resume = FALSE}, shards already in the samples directory are moved to
+#'   \code{resume = FALSE}, shards already in the samples directory and an
+#'   earlier run's \code{2_calibration/samples.parquet} are moved to
 #'   \code{2_calibration/samples_stale_<time>/} (never pooled), and the
-#'   post-calibration artifacts of an earlier run into the same directory are
-#'   removed before they are rebuilt.
+#'   post-calibration artifacts of an earlier run into the same directory
+#'   (\code{summary.json}, the ensembles, ...) and its resume checkpoint are
+#'   removed, before sampling starts.
 #'
 #'   \strong{Post-calibration resume (MOSAIC 1.5.0).} Once sampling has
 #'   finished, the shards are combined into \code{2_calibration/samples.parquet}
@@ -702,7 +704,9 @@
 #'   cluster creation and teardown, reusing existing workers. Useful for staged
 #'   estimation where multiple \code{run_MOSAIC} calls share a cluster. The
 #'   caller retains ownership of any cluster passed and is responsible for
-#'   stopping it after \code{run_MOSAIC} returns.
+#'   stopping it after \code{run_MOSAIC} returns. A worker that has died (in an
+#'   earlier run, say) is left out of the run with a warning; if every worker
+#'   has died, the run stops.
 #' @param ... Reserved. Supplying a removed argument (\code{dask_spec}) or any
 #'   unrecognised argument raises an error naming it rather than silently
 #'   ignoring it. See \link{removed_api}.
@@ -1064,11 +1068,21 @@ run_MOSAIC <- function(config,
     # A fresh (non-resume) run issues sim ids from 1 and the combine step reads
     # every sim_*.parquet in the samples directory, so shards left by an
     # earlier interrupted run would be pooled into this posterior unchecked
-    # (possibly from other priors or another config). Move them aside.
+    # (possibly from other priors or another config). Move them aside, with an
+    # earlier run's samples.parquet.
     .mosaic_quarantine_stale_shards(dirs, log_warn)
     # A fresh run has not finished sampling: an earlier run's marker must not
     # let a later resume skip this run's sampling.
     unlink(.mosaic_sampling_marker_file(dirs), force = TRUE)
+    # Nor may an interrupted earlier run's resume checkpoint and run_state.json
+    # stand until this run saves its own after its first batch: a resume after
+    # a kill in that batch restored the earlier run's batch count and
+    # convergence history over this run's draws.
+    unlink(file.path(dirs$cal_state, c("resume_checkpoint.rds", "run_state.json")), force = TRUE)
+    # Nor may an earlier run's outputs (summary.json, the ensembles, ...) stay
+    # beside this run's inputs while it samples: a run killed then read as the
+    # earlier, finished run.
+    .mosaic_clear_posterior_artifacts(dirs, log_msg)
   }
 
   # Capture full environment snapshot (versions, system, git, data)
@@ -1439,6 +1453,22 @@ run_MOSAIC <- function(config,
     # User provided a pre-built cluster (e.g. from make_mosaic_cluster)
     cl <- cluster
     owns_cluster <- FALSE
+    # The caller's cluster outlives each run, so a worker may have died in an
+    # earlier one. The exports below write to every worker, and a write to a
+    # dead one fails ("error reading from connection") or raises "ignoring
+    # SIGPIPE signal", so this run leaves such workers out.
+    dead <- .mosaic_cluster_dead_workers(cl)
+    if (length(cl) && all(dead)) {
+      stop(sprintf(paste0(
+        "All %d worker(s) of the supplied cluster have died (a worker process crashed or ",
+        "was killed, e.g. in an earlier run). Create a new cluster, e.g. with ",
+        "make_mosaic_cluster()."), length(cl)), call. = FALSE)
+    }
+    if (any(dead)) {
+      log_warn("%d of the %d workers of the supplied cluster have died; this run uses the other %d",
+               sum(dead), length(cl), sum(!dead))
+      cl <- cl[!dead]
+    }
     log_msg("Using pre-built cluster (%d workers)", length(cl))
   } else if (control$parallel$n_cores > 1L) {
     # Create cluster internally via make_mosaic_cluster
@@ -2913,16 +2943,24 @@ run_MOSAIC <- function(config,
   )
   log_msg("Saved %s", file.path(dirs$cal_posterior, "posterior_quantiles.csv"))
 
-  # Calculate posterior distributions
-  log_msg("Calculating posterior distributions")
-  calc_model_posterior_distributions(
-    quantiles_file = file.path(dirs$cal_posterior, "posterior_quantiles.csv"),
-    priors_file = file.path(dirs$inputs, "priors.json"),
-    output_dir = dirs$cal_posterior,
-    control = control,
-    verbose = control$logging$verbose
-  )
-  log_msg("Saved %s", file.path(dirs$cal_posterior, "posteriors.json"))
+  # Calculate posterior distributions. With no ensemble member (no draw has a
+  # finite likelihood) there is no posterior to fit; the run goes on to write
+  # its RED summary.json and calibration_diagnostics.json.
+  if (isTRUE(any(as.logical(results[[active_cols$subset_col]]), na.rm = TRUE))) {
+    log_msg("Calculating posterior distributions")
+    calc_model_posterior_distributions(
+      quantiles_file = file.path(dirs$cal_posterior, "posterior_quantiles.csv"),
+      priors_file = file.path(dirs$inputs, "priors.json"),
+      output_dir = dirs$cal_posterior,
+      control = control,
+      verbose = control$logging$verbose
+    )
+    log_msg("Saved %s", file.path(dirs$cal_posterior, "posteriors.json"))
+  } else {
+    log_warn("no best subset \u2014 skipping posterior distributions")
+    # An earlier run's posteriors.json in this directory must not stand in for it.
+    unlink(file.path(dirs$cal_posterior, "posteriors.json"))
+  }
 
   # ===========================================================================
   # PARAMETER SENSITIVITY (data layer)
@@ -3409,9 +3447,13 @@ run_MOSAIC <- function(config,
     if (is.finite(x %||% NA) && is.finite(tgt %||% NA) && x >= tgt)
       sprintf("%s >= target %s", xs, fmt_n(tgt)) else sprintf("%s (target %s)", xs, fmt_n(tgt))
   }
+  # A run with no usable draw has no ensemble. summary.json leaves its member
+  # counts unset (the weight health was not assessed); the log says 0.
+  n_members_h <- if (any(results$is_valid %in% TRUE)) summary_obj$ensemble_members else 0
+  n_unique_h <- if (any(results$is_valid %in% TRUE)) summary_obj$ensemble_members_unique else 0
   log_msg("  Ensemble: %s member%s (%s unique), ensemble ESS %s, ESS_all %s (posterior_weighting = %s)",
-          fmt_n(summary_obj$ensemble_members), if (isTRUE(summary_obj$ensemble_members == 1)) "" else "s",
-          fmt_n(summary_obj$ensemble_members_unique),
+          fmt_n(n_members_h), if (isTRUE(n_members_h == 1)) "" else "s",
+          fmt_n(n_unique_h),
           vs_n(summary_obj$ess_best, summary_obj$ess_best_target),
           vs_n(summary_obj$ess_all, summary_obj$ess_all_target), weighting_scheme)
   if (!is.null(summary_obj$sims_projected_for_green) && is.finite(summary_obj$sims_projected_for_green))

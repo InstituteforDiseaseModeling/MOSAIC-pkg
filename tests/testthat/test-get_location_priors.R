@@ -152,3 +152,31 @@ test_that("get_location_priors class attribute is preserved if exists", {
           expect_type(eth_priors, "list")
      }
 })
+test_that("get_location_priors matches location names exactly before upper-casing them", {
+     # Upper-casing every requested name turned a non-ISO location into one the
+     # priors do not hold ("MOZ_Cabo_Delgado" -> "MOZ_CABO_DELGADO"). Names are
+     # now matched exactly first; an ISO3 code in any case still resolves.
+     pr <- get_location_priors(iso = c("ETH", "KEN", "UGA"))
+     rename <- c(ETH = "ETH", KEN = "MOZ_Cabo_Delgado", UGA = "Lusaka-1")
+     for (p in names(pr$parameters_location)) {
+          loc <- pr$parameters_location[[p]]$location
+          names(loc) <- unname(rename[names(loc)])
+          pr$parameters_location[[p]]$location <- loc
+     }
+     if (!is.null(pr$mu_jt$location)) {
+          names(pr$mu_jt$location) <- unname(rename[names(pr$mu_jt$location)])
+     }
+     first <- names(pr$parameters_location)[1]
+
+     sub <- get_location_priors(iso = c("Lusaka-1", "MOZ_Cabo_Delgado"), priors = pr)
+     expect_identical(names(sub$parameters_location[[first]]$location),
+                      c("MOZ_Cabo_Delgado", "Lusaka-1"))                      # source order
+     expect_identical(sub$parameters_location[[first]]$location[["Lusaka-1"]],
+                      pr$parameters_location[[first]]$location[["Lusaka-1"]])
+     if (!is.null(pr$mu_jt$location)) {
+          expect_setequal(names(sub$mu_jt$location), c("MOZ_Cabo_Delgado", "Lusaka-1"))
+     }
+
+     eth <- get_location_priors(iso = c("eth", "ETH"), priors = pr)
+     expect_identical(names(eth$parameters_location[[first]]$location), "ETH")
+})

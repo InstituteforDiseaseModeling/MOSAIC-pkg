@@ -6,6 +6,8 @@
 # - Fixed 1,000-draw budget by default; --adaptive for the adaptive mode
 #   (stops on the 1.4.0 convergence status)
 # - Multi-location mobility params auto-enabled when length(iso_codes) > 1
+# - Resumes an interrupted run in dir_output instead of wiping it (see
+#   FORCE_RERUN below)
 # ==============================================================================
 #
 # Run via the GLIBCXX wrapper (see vm/HEDGEHOG.md), e.g.:
@@ -25,6 +27,21 @@ library(MOSAIC)
 
 # Create output directory and set up logging
 dir_output <- path.expand("~/MOSAIC/output/SOM")
+
+# An interrupted run in dir_output is resumed, not wiped: run_MOSAIC(resume =
+# TRUE) with clean_output = FALSE. A run killed while sampling continues from
+# its shards; one killed after sampling (2_calibration/samples.parquet with the
+# marker 2_calibration/state/sampling_complete.rds, MOSAIC 1.5.0+) restarts
+# post-calibration. A complete run (3_results/summary.json), a samples.parquet
+# combined before MOSAIC 1.5.0 (no marker), or FORCE_RERUN = TRUE runs fresh and
+# wipes the directory. Resuming needs the config, priors and control of the
+# interrupted run (run_MOSAIC() stops otherwise): after changing them, delete
+# dir_output or set FORCE_RERUN = TRUE.
+FORCE_RERUN <- FALSE
+resume_run <- !FORCE_RERUN && dir.exists(dir_output) &&
+  !file.exists(file.path(dir_output, "3_results", "summary.json")) &&
+  (!file.exists(file.path(dir_output, "2_calibration", "samples.parquet")) ||
+     file.exists(file.path(dir_output, "2_calibration", "state", "sampling_complete.rds")))
 if (!dir.exists(dir_output)) dir.create(dir_output, recursive = TRUE)
 
 set_root_directory("~/MOSAIC")
@@ -34,6 +51,7 @@ cat("MOSAIC Production Calibration\n")
 cat("==============================================================================\n")
 cat("Start time:", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "\n")
 cat("Output directory:", dir_output, "\n")
+cat("Resume:", if (resume_run) "yes (interrupted run found)" else "no (fresh run)", "\n")
 cat("==============================================================================\n\n")
 
 start_time <- Sys.time()
@@ -89,7 +107,7 @@ control$likelihood$weight_deaths <- 0.05
 control$predictions$n_iter_best <- 100
 control$predictions$n_iter_ensemble <- 10
 
-control$paths$clean_output <- TRUE
+control$paths$clean_output <- !resume_run   # never wipe a run being resumed
 control$io <- mosaic_io_presets("fast")
 
 control$logging$verbose <- TRUE
@@ -100,7 +118,8 @@ result <- run_MOSAIC(
      dir_output = dir_output,
      config = config,
      priors = priors,
-     control = control
+     control = control,
+     resume = resume_run
 )
 
 

@@ -4,7 +4,7 @@
 #' Systematically subsets all location-specific parameters to only include
 #' the requested location(s).
 #'
-#' @param iso Character vector of ISO3 country codes to extract (e.g., "ETH" or c("ETH", "KEN")).
+#' @param iso Character vector of location names to extract (e.g. "ETH", c("ETH", "KEN") or "MOZ_Cabo_Delgado"), matched exactly; a name not found is upper-cased, so ISO3 codes may be given in any case.
 #' @param config A configuration list object in the format of MOSAIC::config_default.
 #'   If NULL, will use MOSAIC::config_default.
 #'
@@ -81,8 +81,11 @@ get_location_config <- function(iso, config = NULL) {
      original_locations <- config$location_name
      n_original_locations <- length(original_locations)
 
-     # Ensure ISO codes are uppercase
-     iso <- toupper(iso)
+     # Match location names exactly first; a name the config does not hold falls
+     # back to upper case, so an ISO3 code in any case ("eth") still works.
+     # Upper-casing every name would turn a non-ISO location such as
+     # "MOZ_Cabo_Delgado" or "Lusaka-1" into one the config does not hold.
+     iso <- ifelse(iso %in% original_locations, as.character(iso), toupper(iso))
 
      # Check that all requested locations exist
      missing_locations <- setdiff(iso, original_locations)
@@ -122,9 +125,14 @@ get_location_config <- function(iso, config = NULL) {
 
      location_params <- intersect(location_params, names(out))
 
+     # Only a per-location vector is subset. A single value applies to every
+     # location and stays as it is: make_simulation_config() accepts
+     # epidemic_threshold as a scalar and the engine broadcasts it
+     # (.sim_patch_vector()), while x[sel] made it NA at every selected location
+     # but the first.
      for (l in location_params) {
 
-          out[[l]] <- out[[l]][sel]
+          if (length(out[[l]]) == n_original_locations) out[[l]] <- out[[l]][sel]
 
      }
 
@@ -161,6 +169,24 @@ get_location_config <- function(iso, config = NULL) {
      for (l in location_params) {
           # Use drop=FALSE to maintain matrix structure even for single location
           out[[l]] <- out[[l]][sel, , drop = FALSE]
+     }
+
+     # beta_jt_multiplier (v1.8.0) does not end in "_jt", and the engine takes it
+     # in every shape it takes psi_jt (.sim_time_matrix()): a scalar, left for
+     # the engine to broadcast; a per-location vector; or a matrix (or data
+     # frame) as [locations, days], the orientation preferred when square, or
+     # [days, locations].
+     bm <- out$beta_jt_multiplier
+     if (!is.null(bm)) {
+          if (is.matrix(bm) || is.data.frame(bm)) {
+               if (nrow(bm) == n_original_locations) {
+                    out$beta_jt_multiplier <- bm[sel, , drop = FALSE]
+               } else if (ncol(bm) == n_original_locations) {
+                    out$beta_jt_multiplier <- bm[, sel, drop = FALSE]
+               }
+          } else if (!is.array(bm) && length(bm) == n_original_locations) {
+               out$beta_jt_multiplier <- bm[sel]
+          }
      }
 
      # Filter epidemic_peaks to the selected ISO codes. laser-cholera v0.13+

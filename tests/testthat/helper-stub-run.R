@@ -20,12 +20,15 @@
 
 .stub_run_mosaic <- function(dir_output, weighting = NULL, mode = c("fixed", "auto"),
                              n_sims = 150L, optimize_subset = NULL, targets_extra = list(),
-                             plots = FALSE, ll_mode = c("normal", "onegood"),
+                             plots = FALSE, ll_mode = c("normal", "onegood", "allfail"),
                              calib_extra = list(), predictions_extra = list(), keep_tier = FALSE,
                              assign_targets = FALSE, resume = FALSE, clean_output = NULL,
-                             io_extra = list(), iso = "MOZ", inputs = NULL) {
+                             io_extra = list(), iso = "MOZ", inputs = NULL, cluster = NULL) {
   mode <- match.arg(mode)
   ll_mode <- match.arg(ll_mode)
+  # `cluster` goes to run_MOSAIC(cluster =). Its workers would run the real
+  # engine (the stub is mocked in this process only), so a test that passes one
+  # stops the run before it simulates.
   # `inputs` (list(config, priors)) replaces the shipped config_default and
   # priors_default. The golden comparisons pass .stub_golden_inputs(), the MOZ
   # inputs their fixtures were made on, so a rebuild of the data objects does
@@ -42,6 +45,8 @@
   od <- matrix(as.numeric(config$reported_deaths), nrow = n_loc)
   oc[!is.finite(oc)] <- 0; od[!is.finite(od)] <- 0
   fake_engine <- function(config, seed = NULL, quiet = FALSE, ...) {
+    # "allfail": the engine rejects every simulation, so no draw is valid.
+    if (identical(ll_mode, "allfail")) stop("stub engine: every simulation fails")
     s <- if (!is.null(seed)) as.numeric(seed)[1] else 1
     b <- tryCatch(as.numeric(config$beta_j0_tot)[1], error = function(e) 0); if (!is.finite(b)) b <- 0
     g <- tryCatch(as.numeric(config$psi_star_a)[1], error = function(e) 1); if (!is.finite(g)) g <- 1
@@ -81,7 +86,7 @@
   res <- testthat::with_mocked_bindings(
     suppressWarnings(suppressMessages(run_MOSAIC(config = config, priors = priors,
                                                  dir_output = dir_output, control = control,
-                                                 resume = resume))),
+                                                 resume = resume, cluster = cluster))),
     run_simulation = fake_engine, .package = "MOSAIC")
   # run_MOSAIC()'s return value rides along as an attribute.
   invisible(structure(dir_output, result = res))
