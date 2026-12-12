@@ -116,6 +116,15 @@ process_AI_cholera_data <- function(PATHS) {
      if (nrow(ai) == 0) stop("No MOSAIC-country AI rows passed the filters.", call. = FALSE)
 
      week_start <- as.Date(ai$week_start)
+     # The surveillance combiner keys each week on its Monday; a week_start on another
+     # day would fall out of its weekly grid, so stop here rather than write it.
+     not_monday <- !is.na(week_start) & as.POSIXlt(week_start)$wday != 1L
+     if (any(not_monday)) {
+          stop(sprintf(paste0("%d AI row(s) have a week_start that is not a Monday (country code(s): %s; ",
+                              "first: %s). Weeks are keyed on the Monday of each Monday-Sunday week."),
+                       sum(not_monday), paste(sort(unique(ai$iso_code[not_monday])), collapse = ", "),
+                       format(min(week_start[not_monday]))), call. = FALSE)
+     }
      out <- data.frame(
           iso_code              = ai$iso_code,
           country               = MOSAIC::convert_iso_to_country(ai$iso_code),

@@ -59,9 +59,11 @@ test_that("dashboard fetch writes a validated, logged snapshot and never overwri
      expect_equal(tools::md5sum(p1), before)
      expect_equal(length(grep("^\\| 2026-", readLines(file.path(dash, "PROVENANCE.md")))), 2L)
 
-     # truncated fetch -> rejected, nothing written
+     # truncated fetch -> rejected with a warning (the current year's totals then
+     # come from an older snapshot), nothing written
      .dash_csv(file.path(src, "d.csv"), eth_cases = 49, truncate = TRUE)
-     p4 <- suppressMessages(MOSAIC:::.who_dashboard_fetch_snapshot(url, dash, now = now + 7200))
+     expect_warning(p4 <- suppressMessages(MOSAIC:::.who_dashboard_fetch_snapshot(url, dash, now = now + 7200)),
+                    "WHO dashboard download failed")
      expect_null(p4)
      expect_equal(length(list.files(dash, pattern = "^cholera")), 2L)
 })
@@ -227,4 +229,59 @@ test_that("process_WB_GDP_data writes world_bank_GDP_data.csv and creates its di
      out <- suppressMessages(process_WB_GDP_data(PATHS))
      expect_true(file.exists(file.path(tmp, "processed", "world_bank", "world_bank_GDP_data.csv")))
      expect_equal(out$GDP, c(1, 2))
+})
+
+# ---- EM-DAT downloads ----------------------------------------------------------
+
+# A stand-in for .emdat_api_query(): reports `total` events and serves pages of
+# the given sizes, then empty pages.
+.emdat_fake_api <- function(total, sizes) {
+     fields <- names(MOSAIC:::.emdat_api_field_map())
+     i <- 0L
+     function(...) {
+          i <<- i + 1L
+          n <- if (i <= length(sizes)) sizes[[i]] else 0L
+          page <- if (n > 0L) as.data.frame(stats::setNames(
+               replicate(length(fields), as.character(seq_len(n)), simplify = FALSE), fields))
+          list(total_available = total, data = page)
+     }
+}
+
+test_that("download_EMDAT_data writes nothing when the API stops short of its reported total", {
+     raw <- withr::local_tempdir()
+     P <- list(DATA_EMDAT_RAW = raw)
+     local_mocked_bindings(.emdat_api_query = .emdat_fake_api(5L, list(2L)))
+     expect_error(download_EMDAT_data(P, api_key = "x", snapshot_date = as.Date("2026-12-11"),
+                                      verbose = FALSE),
+                  "returned 2 of the 5 events it reported; refusing to write a partial snapshot")
+     expect_length(list.files(raw, all.files = TRUE, no.. = TRUE), 0L)
+
+     # a complete pull is written and logged
+     local_mocked_bindings(.emdat_api_query = .emdat_fake_api(5L, list(2L, 2L, 1L)))
+     f <- download_EMDAT_data(P, api_key = "x", snapshot_date = as.Date("2026-12-11"), verbose = FALSE)
+     expect_equal(nrow(utils::read.csv(f)), 5L)
+     expect_true(any(grepl(basename(f), readLines(file.path(raw, "PROVENANCE.md")), fixed = TRUE)))
+
+     # with no reported total there is nothing to check against: paging ends on
+     # the first empty page, as before
+     local_mocked_bindings(.emdat_api_query = .emdat_fake_api(NULL, list(2L)))
+     f2 <- download_EMDAT_data(P, api_key = "x", snapshot_date = as.Date("2026-12-12"), verbose = FALSE)
+     expect_equal(nrow(utils::read.csv(f2)), 2L)
+})
+
+test_that("the EM-DAT portal download is moved into raw/ atomically", {
+     raw <- withr::local_tempdir()
+     fx  <- normalizePath(test_path("fixtures", "public_emdat_2099-01-01_synthetic.xlsx"), winslash = "/")
+     real <- MOSAIC:::.write_file_atomic
+     seen <- character(0)
+     local_mocked_bindings(.write_file_atomic = function(dest, writer) {
+          seen <<- c(seen, dest)
+          real(dest, writer)
+     })
+     out <- download_EMDAT_data(list(DATA_EMDAT_RAW = raw), source = "portal", cookie = "x",
+                                url = paste0("file:///", sub("^/", "", fx)), verbose = FALSE)
+     expect_equal(basename(out), "public_emdat_2099-01-01.xlsx")
+     expect_equal(seen, out)
+     expect_equal(unname(tools::md5sum(out)), unname(tools::md5sum(fx)))
+     expect_setequal(list.files(raw, all.files = TRUE, no.. = TRUE), c("PROVENANCE.md", basename(out)))
 })

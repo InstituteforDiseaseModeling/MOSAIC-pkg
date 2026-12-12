@@ -47,7 +47,9 @@
 #' then moved into the raw directory. A fetch byte-identical to the newest
 #' existing snapshot is discarded, an existing snapshot is never overwritten
 #' (a second, different fetch on the same day gets a \code{_HHMMSS} suffix), and
-#' each new snapshot is logged in \code{who_global_dashboard/PROVENANCE.md}.
+#' each new snapshot is logged in \code{who_global_dashboard/PROVENANCE.md}. A
+#' failed fetch is a warning: the existing snapshots are used, so the current
+#' year's totals may lag the WHO weekly data.
 #'
 #' \strong{To refresh through a given calendar year}: place a year-filtered
 #' CSV in \code{raw/WHO/annual/who_global_dashboard/} named
@@ -441,7 +443,7 @@ process_WHO_annual_data <- function(PATHS) {
 #' discards the fetch if it is byte-identical to the newest existing snapshot,
 #' never overwrites an existing snapshot (a different same-day fetch gets a
 #' \code{_HHMMSS} suffix), moves it into place atomically and logs a
-#' provenance row. A failed fetch leaves the directory untouched.
+#' provenance row. A failed fetch leaves the directory untouched and warns.
 #'
 #' @param url Dashboard CSV URL.
 #' @param dashboard_dir Raw snapshot directory.
@@ -468,7 +470,11 @@ process_WHO_annual_data <- function(PATHS) {
      dl <- .mosaic_download(url, tmp, min_bytes = 100L, validate = validate,
                             overwrite = TRUE, verbose = FALSE)
      if (!isTRUE(dl$ok)) {
-          message(sprintf("  Download failed (%s); using previously downloaded snapshots.", dl$note))
+          # A warning, not a message: the current year's totals then come from an
+          # older snapshot than the WHO weekly rows they are reconciled with.
+          warning(sprintf(paste0("WHO dashboard download failed (%s); using previously downloaded ",
+                                 "snapshots, so the current year's annual totals may lag the WHO weekly data."),
+                          dl$note), call. = FALSE)
           return(invisible(NULL))
      }
 
