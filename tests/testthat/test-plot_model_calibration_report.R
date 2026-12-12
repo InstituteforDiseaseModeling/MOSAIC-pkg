@@ -154,6 +154,20 @@ test_that("the legacy notice is returned for pre-1.4.0 runs only, worded by the 
      expect_error(MOSAIC:::.mosaic_calibration_report_legacy_notice(withr::local_tempdir()), "no summary.json")
 })
 
+test_that("the run title stays on the page whatever the location names", {
+     gl <- gl_pkg()
+     title <- function(L) MOSAIC:::.mosaic_calrep_title(list(run = list(locations = L)), gl)
+     # four 30-character names made a 126-character title that ran off the page
+     expect_lte(nchar(title(strrep(letters[1:4], 30))), 80)
+     expect_identical(title(strrep(letters[1:4], 30)),
+                      sprintf("%s ... %s (4 locations)", strrep("a", 30), strrep("d", 30)))
+     expect_lte(nchar(title(c(strrep("a", 100), "MWI"))), 80)
+     expect_lte(nchar(title(strrep("z", 100))), 60)
+     expect_identical(title(c("MOZ", "MWI", "ZMB", "TZA")), "MOZ, MWI, ZMB, TZA")
+     expect_identical(title("MOZ_Zambezia"), "MOZ_Zambezia")
+     expect_identical(title(c("AGO", "BDI", "BEN", "BFA", "BWA")), "AGO ... BWA (5 locations)")
+})
+
 test_that("every metric the report shows has a glossary entry; the appendix shows those and the retired note", {
      gl <- gl_pkg()
      for (id in c("MOZ", "multi", "edge", "edge_pre151")) {

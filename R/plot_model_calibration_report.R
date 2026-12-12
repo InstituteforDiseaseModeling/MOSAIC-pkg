@@ -473,11 +473,19 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
      }, character(1))
 }
 
+# The run's title (page headers and footer), at most about 80 characters so it
+# stays on the page whatever the location names: up to four names when they
+# fit in 60 characters, else "first ... last (n locations)" with each of the
+# two cut to 30 characters (a single long name to 60).
 .mosaic_calrep_title <- function(d, gl) {
      L <- d$run$locations
      if (!length(L)) return(.mosaic_gl_text(gl, "title_none"))
-     if (length(L) <= 4L) return(paste(L, collapse = ", "))
-     .mosaic_fill(.mosaic_gl_text(gl, "title_many"), first = L[1], last = L[length(L)], n = length(L))
+     joined <- paste(L, collapse = ", ")
+     if (length(L) <= 4L && nchar(joined) <= 60L) return(joined)
+     cut <- function(x, n) if (nchar(x) > n) paste0(substr(x, 1L, n - 3L), "...") else x
+     if (length(L) == 1L) return(cut(L, 60L))
+     .mosaic_fill(.mosaic_gl_text(gl, "title_many"), first = cut(L[1], 30L), last = cut(L[length(L)], 30L),
+                  n = length(L))
 }
 
 .mosaic_calrep_theme <- function(base = 9) {
