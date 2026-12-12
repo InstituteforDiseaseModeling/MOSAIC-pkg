@@ -25,4 +25,10 @@ the scripts are out of always-loaded context scope but will mislead a debugging 
 the human (best fix is merging/restoring the runbook, a judgment call), don't silently edit code I
 don't own.
 
+**Second instance (2026-12, a move rather than a branch):** commit 39d4415a8 moved
+`migrate-laser-r.md` and `pipeline-performance-plan.md` into `dev/`. It fixed the citations in `R/`,
+`inst/`, `man/` and `tests/`, but not the six in CLAUDE.md (Lesson 18), `swe.md`, `hedgehog-run` and two
+ai-architect notes. These were fixed in the next round. After any `git mv` of a cited doc, also run
+`git grep -n '<basename>' -- .claude CLAUDE.md`.
+
 Related: [[reference-agent-roster-sharing]] (the README/roster tables are the usual co-drift cluster).

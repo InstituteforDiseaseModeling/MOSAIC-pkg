@@ -32,7 +32,7 @@ how bad the incident was):
   author grepped for the *identifier* rather than the pattern.
 - **#14(a)** — deleting a file on the strength of its docstring instead of its call sites. Keeps
   recurring as *documentation* staleness, not just deletion: the root CLAUDE.md's live
-  `reticulate::import("laser_cholera")` snippet and `migrate-laser-r.md` §614's "`run_LASER()` … the
+  `reticulate::import("laser_cholera")` snippet and `dev/migrate-laser-r.md` line 614's "`run_LASER()` … the
   only engine entry point" are both this shape, inside the very documents that record the lesson.
 
 **What does not:** #1/#3/#6/#7/#8/#9/#10 are seven statements of one rule — *a function created with

@@ -51,7 +51,7 @@ migration removes the reason it existed. `dask_spec`, `check_coiled_workspace()`
 now raise an error rather than being ignored.
 
 **This skill is on notice.** Once the R engine's real throughput and per-worker memory are measured
-(migrate-laser-r.md phase A-3a), a 120-core VM may no longer be needed for calibration at all. Keep
+(dev/migrate-laser-r.md phase A-3a), a 120-core VM may no longer be needed for calibration at all. Keep
 it for wide sweeps and psi/LSTM training until those numbers exist.
 
 ## 3. Stage and launch (run MUST survive SSH disconnect)
