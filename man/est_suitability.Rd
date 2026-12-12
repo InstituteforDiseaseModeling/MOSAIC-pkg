@@ -95,10 +95,18 @@ diagnostic plots during the smoothing loop (legacy path only).}
 \code{train_prop}, \code{exclude_covariates} (ignored with a deprecation message).}
 }
 \value{
-This function processes climate and cholera case data, fits an LSTM model, makes predictions on
-environmental suitability (psi), and saves both the predictions and covariate data. It also
-generates a plot showing the model fit (MAE and loss over training epochs) and saves it to a
-specified directory.
+Called for its side effects: it writes the suitability files to
+\code{PATHS$MODEL_INPUT}. On the default \code{"lstm_v2_hierarchical_film"}
+path these are \code{pred_psi_suitability_day.csv} (the canonical
+\code{psi} that \code{config_default$psi_jt} is built from),
+\code{pred_psi_suitability_week.csv}, \code{data_psi_suitability.csv} and
+the run manifest \code{psi_suitability_config.json}, and it invisibly
+returns a list with elements \code{daily} and \code{weekly} (the written
+prediction tables), \code{fit_info} (one row per seed: validation loss and
+metric, epochs, status and error) and \code{config} (the manifest). The
+frozen \code{"lstm_v1_legacy"} path writes the same four files plus a
+training-curve plot (MAE and loss by epoch) to \code{PATHS$DOCS_FIGURES},
+and invisibly returns \code{NULL}.
 }
 \description{
 This function loads climate data, ENSO data, and weekly cholera cases data to estimate the environmental

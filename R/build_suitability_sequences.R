@@ -378,6 +378,10 @@
 
      # ---- Preserve observed target series BEFORE feature filtering ----------
      obs_all <- d[, c("date", "iso_code", "cases", "intensity")]
+     # obs_all feeds the output files (cases, cases_binary), not the model:
+     # restore NA on the unobserved weeks the sanitiser above set to 0 (rows still
+     # align with `unobserved`; obs_all is reordered only below).
+     obs_all$cases[unobserved] <- NA_real_
      obs_all <- obs_all[order(obs_all$iso_code, obs_all$date), ]
      obs_target_full <- obs_all[obs_all$iso_code == target_iso,
                                 c("date", "cases", "intensity")]

@@ -61,9 +61,13 @@
           try(tf$config$threading$set_intra_op_parallelism_threads(.tf_intra), silent = TRUE)
      if (!is.na(.tf_inter) && .tf_inter > 0L)
           try(tf$config$threading$set_inter_op_parallelism_threads(.tf_inter), silent = TRUE)
-     tf$random$set_seed(as.integer(seed))
-     np <- reticulate::import("numpy", convert = FALSE)
-     np$random$seed(as.integer(seed))
+     # Seed every generator the fit draws from, after the thread configuration
+     # above. Keras 3 takes its default seeds (weight initializers, dropout and
+     # recurrent-dropout masks) from Python's `random` module, which seeding TF
+     # and NumPy alone leaves untouched: before v1.10.0 a seed did not reproduce
+     # its fit, even twice in one process. set_random_seed() seeds R, Python
+     # `random`, NumPy and TF and resets the global Keras SeedGenerator.
+     keras3::set_random_seed(as.integer(seed))
 
      hp <- utils::modifyList(list(
           units_1       = 128L, units_2 = 64L, units_3 = 32L,
