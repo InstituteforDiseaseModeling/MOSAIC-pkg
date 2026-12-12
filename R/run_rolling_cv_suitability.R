@@ -340,10 +340,12 @@
                                      plot_country_diagnostics = FALSE,
                                      verbose = TRUE) {
 
-     if (!requireNamespace("keras3", quietly = TRUE) ||
-         !requireNamespace("reticulate", quietly = TRUE))
-          stop("est_suitability(architecture='lstm_v2_hierarchical_film') requires the 'keras3' + 'reticulate' Python stack. Run MOSAIC::install_dependencies() and MOSAIC::check_dependencies().",
-               call. = FALSE)
+     # keras3 is in Suggests (reticulate is in Imports); stop before any data is
+     # read when it is missing.
+     if (!requireNamespace("keras3", quietly = TRUE))
+          stop("est_suitability(architecture = 'lstm_v2_hierarchical_film'): package 'keras3' is required ",
+               "(install.packages('keras3')); its Python environment comes from ",
+               "MOSAIC::install_dependencies().", call. = FALSE)
 
      if (length(PATHS$MODEL_INPUT) != 1L || !nzchar(PATHS$MODEL_INPUT))
           stop("est_suitability: PATHS$MODEL_INPUT must be a non-empty path (use get_paths()).",

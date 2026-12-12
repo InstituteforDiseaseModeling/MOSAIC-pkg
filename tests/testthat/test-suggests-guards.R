@@ -10,6 +10,13 @@ test_that(".est_suitability_legacy() stops when keras3 is not installed", {
                "package 'keras3' is required")
 })
 
+test_that(".est_suitability_lstm_v2() stops when keras3 is not installed", {
+  skip_if_not_installed("mockery")
+  mockery::stub(.est_suitability_lstm_v2, "requireNamespace", FALSE)
+  expect_error(.est_suitability_lstm_v2(PATHS = list()),
+               "package 'keras3' is required \\(install.packages\\('keras3'\\)\\)")
+})
+
 test_that(".psi_fit_predict_lstm() stops when keras3 is not installed", {
   skip_if_not_installed("mockery")
   mockery::stub(.psi_fit_predict_lstm, "requireNamespace", FALSE)

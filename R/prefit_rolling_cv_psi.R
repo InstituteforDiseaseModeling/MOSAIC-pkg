@@ -471,7 +471,7 @@ prefit_rolling_cv_psi <- function(PATHS,
 #'     (v0.100.0, 610e93557); compile_suitability_data() gives backfilled weeks
 #'     no target anchor and a reduced confidence weight and no longer backfills
 #'     by default (v0.101.0, dc1048068 and 802fcb062); calibrate_psi_predictions()
-#'     falls back to identity when the clamped slope is below amp_range[1]
+#'     falls back to identity when the clamped slope is below `amp_range[1]`
 #'     (v0.102.0, 1e4a1f149) -- plus, in v1.10.0, the LSTM fit seeds Python
 #'     `random` through keras3::set_random_seed(), so every fit changes.
 #' }
