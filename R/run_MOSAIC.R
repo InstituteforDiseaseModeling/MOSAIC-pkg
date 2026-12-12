@@ -733,7 +733,7 @@
 #' Results are organized in a structured directory tree:
 #' \itemize{
 #'   \item \code{1_inputs/}: Configuration files (JSON format)
-#'   \item \code{2_calibration/samples/}: Simulation results (Parquet format)
+#'   \item \code{2_calibration/samples.parquet}: Simulation results (Parquet format)
 #'   \item \code{2_calibration/diagnostics/}: ESS metrics, convergence results
 #'   \item \code{2_calibration/posterior/}: Posterior quantiles and distributions
 #'   \item \code{3_results/figures/}: Diagnostic, parameter, and prediction plots
@@ -742,12 +742,10 @@
 #'
 #' @examples
 #' \dontrun{
-#' # === BASIC CUSTOM CONFIG ===
+#' # === BASIC RUN ===
 #'
-#' # Load and modify default config
+#' # Config and priors for one country, from the package defaults
 #' config <- get_location_config(iso = "ETH")
-#' config$population_size <- 1000000
-#'
 #' priors <- get_location_priors(iso = "ETH")
 #'
 #' run_MOSAIC(
@@ -786,19 +784,10 @@
 #'
 #' # === COMPLETELY CUSTOM CONFIG ===
 #'
-#' # Non-standard location names
-#' custom_config <- list(
-#'   location_name = c("Region1", "Region2"),
-#'   reported_cases = my_cases_data,
-#'   reported_deaths = my_deaths_data,
-#'   # ... all other simulation parameters
-#' )
-#'
-#' custom_priors <- list(
-#'   # ... custom prior specifications
-#' )
-#'
-#' run_MOSAIC(custom_config, custom_priors, "./output")
+#' # A config can also be built from scratch with make_simulation_config(), and
+#' # location names need not be ISO codes (e.g. "MOZ_Cabo_Delgado"). The priors
+#' # must then use the same location names: every location-specific prior is
+#' # keyed by name under priors$parameters_location$<parameter>$location.
 #'
 #' # === RESUME AN INTERRUPTED RUN ===
 #'

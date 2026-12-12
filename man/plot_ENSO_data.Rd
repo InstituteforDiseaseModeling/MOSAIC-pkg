@@ -32,8 +32,8 @@ This function uses \code{ggplot2} to create a line plot with facets for each var
 }
 \examples{
 \dontrun{
-# Load the ENSO and IOD data and plot it
+# Load the weekly ENSO and IOD data and plot it
 PATHS <- get_paths()
-plot_ENSO_data(PATHS)
+plot_ENSO_data(PATHS, frequency = "weekly")
 }
 }

@@ -18,6 +18,7 @@ Retrieves sampling flag metadata from a config object that was created with
 }
 \examples{
 \dontrun{
+PATHS <- get_paths()
 config <- sample_parameters(PATHS, seed = 123)
 config <- store_sampling_metadata(config, sample_alpha_1 = FALSE)
 

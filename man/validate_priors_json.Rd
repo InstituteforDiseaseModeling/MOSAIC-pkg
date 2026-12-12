@@ -21,7 +21,9 @@ and warns about potential issues like array wrapping.
 \examples{
 \dontrun{
 # Validate a priors file
-validate_priors_json("priors.json")
+priors_file <- file.path(tempdir(), "priors.json")
+write_model_json(priors_default, priors_file, type = "priors")
+validate_priors_json(priors_file)
 
 # Validate a priors object
 validate_priors_json(priors_default)

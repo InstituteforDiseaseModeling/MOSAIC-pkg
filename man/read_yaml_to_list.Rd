@@ -22,13 +22,19 @@ The YAML content is then parsed using \code{yaml::read_yaml()} or \code{yaml::ya
 }
 \examples{
 \dontrun{
+  # Write a list as plain and gzipped YAML (see write_list_to_yaml()).
+  input_file <- file.path(tempdir(), "output.yaml")
+  sample_data <- list(group1 = list(value1 = rnorm(5)),
+                      group2 = list(message = "Hello, MOSAIC!"))
+  write_list_to_yaml(sample_data, input_file, compress = FALSE)
+  write_list_to_yaml(sample_data, input_file, compress = TRUE)
+
   # Read from a plain YAML file.
-  input_file <- "output.yaml"
   data_list <- read_yaml_to_list(file_path = input_file)
   print(data_list)
 
   # Read from a gzipped YAML file.
-  input_file_gz <- "output.yaml.gz"
+  input_file_gz <- paste0(input_file, ".gz")
   data_list_gz <- read_yaml_to_list(file_path = input_file_gz)
   print(data_list_gz)
 }

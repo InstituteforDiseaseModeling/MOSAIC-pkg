@@ -62,7 +62,10 @@
 #'   target_CVw = 0.75
 #' )
 #'
-#' # Loop through tiers in calibration with grid search
+#' # Loop through tiers in calibration with grid search, on the samples of a
+#' # run_MOSAIC() output directory
+#' dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
+#' results <- arrow::read_parquet(file.path(dir_output, "2_calibration", "samples.parquet"))
 #' for (tier_name in names(tiers)) {
 #'   tier <- tiers[[tier_name]]
 #'   result <- grid_search_best_subset(

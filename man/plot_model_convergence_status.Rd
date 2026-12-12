@@ -51,14 +51,12 @@ diagnostics by checking for the presence of diagnostics files in this order:
 }
 \examples{
 \dontrun{
-# Works with likelihood-based calibration (calibration_test_10.R)
+# Deprecated: use plot_model_calibration_report() instead.
+# results_dir holds convergence_diagnostics.json, written by run_MOSAIC()
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
 plot_model_convergence_status(
-  results_dir = "./local/calibration/calibration_test_10/results"
-)
-
-# Also works with loss-based calibration (older methods)
-plot_model_convergence_status(
-  results_dir = "./local/calibration/calibration_test_9/results"
+  results_dir = file.path(dir_output, "2_calibration", "diagnostics"),
+  plots_dir = file.path(tempdir(), "plots")
 )
 }
 }

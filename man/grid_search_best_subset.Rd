@@ -93,6 +93,11 @@ If no size meets criteria, returns results at max_size with converged=FALSE.
 }
 \examples{
 \dontrun{
+# Calibration results: the samples of a run_MOSAIC() output directory
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
+calibration_results <- arrow::read_parquet(
+  file.path(dir_output, "2_calibration", "samples.parquet"))
+
 result <- grid_search_best_subset(
   results = calibration_results,
   target_ESS = 500,

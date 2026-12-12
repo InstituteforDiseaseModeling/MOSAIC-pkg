@@ -46,14 +46,17 @@ produce nothing).
 }
 \examples{
 \dontrun{
+  my_config <- get_location_config(iso = "ETH")
+  config_file <- file.path(tempdir(), "config.json")
+
   # Plain JSON only (default)
-  write_json_or_gz(my_config, "config.json")
+  write_json_or_gz(my_config, config_file)
 
   # gzip only
-  write_json_or_gz(my_config, "config.json", write_json = FALSE, write_gz = TRUE)
+  write_json_or_gz(my_config, config_file, write_json = FALSE, write_gz = TRUE)
 
   # Both, guaranteed byte-equal
-  write_json_or_gz(my_config, "config.json", write_json = TRUE, write_gz = TRUE)
+  write_json_or_gz(my_config, config_file, write_json = TRUE, write_gz = TRUE)
 }
 
 }

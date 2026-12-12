@@ -21,7 +21,8 @@
 #   Python engine. Under the per-capita environmental dose-response (v0.89.0)
 #   their seeded infections die out before the first suitability trigger for
 #   most seeds, so they produce no outbreaks; the script warns when a setting
-#   returns zero cases. Treat their output as unusable until they are re-tuned.
+#   has no cases after its first 90 days. Treat their output as unusable until
+#   they are re-tuned.
 #
 #   "epidemic" and "endemic" use the validated configs that ship with MOSAIC
 #   (config_simulation_epidemic / config_simulation_endemic). "recurring",
@@ -340,15 +341,19 @@ for (key in names(settings)) {
                   key, key))
 }
 
-# A regime that goes extinct before its trigger writes an all-zero CSV and a
-# flat figure; say so loudly instead of handing that on as scenario data.
-dead <- vapply(summary_rows, function(r) r$total_cases == 0, logical(1))
+# A regime that goes extinct before its trigger writes a CSV and figure that
+# are flat after the few seeded cases; say so loudly instead of handing that on
+# as scenario data.
+dead <- vapply(aggregate_cases, function(a) {
+  !any(a$total[a$dates > a$dates[1] + 90] > 0, na.rm = TRUE)
+}, logical(1))
 if (any(dead)) {
   warning(sprintf(paste0(
-    "Setting(s) %s produced zero reported cases: the seeded infections died out ",
-    "before any suitability trigger, so their CSVs and figures are flat. Re-tune ",
-    "the transmission levers for these settings before using their output."),
-    paste(names(summary_rows)[dead], collapse = ", ")), call. = FALSE)
+    "Setting(s) %s produced no reported cases after their first 90 days: the ",
+    "seeded infections died out before any suitability trigger, so their CSVs ",
+    "and figures are flat. Re-tune the transmission levers for these settings ",
+    "before using their output."),
+    paste(names(aggregate_cases)[dead], collapse = ", ")), call. = FALSE)
 }
 
 # -----------------------------------------------------------------------------

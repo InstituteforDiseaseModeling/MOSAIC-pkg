@@ -52,7 +52,7 @@ If \code{k} is not supplied, it is estimated as \eqn{k = \bar{x}^2 / (s^2 - \bar
 If \eqn{s^2 \le \bar{x}}, the function uses the Poisson limit (\code{k = Inf}).
 }
 \examples{
-# k is used as supplied
+# k omitted: estimated from observed by the method of moments
 calc_log_likelihood_negbin(c(0, 5, 9), c(3, 4, 5))
 # Supply the dispersion k explicitly (used exactly as given)
 calc_log_likelihood_negbin(c(0, 5, 9), c(3, 4, 5), k = 1.2)

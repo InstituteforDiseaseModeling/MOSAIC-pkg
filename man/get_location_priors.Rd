@@ -50,16 +50,18 @@ east_africa_priors <- get_location_priors(
   iso = c("ETH", "KEN", "UGA", "TZA")
 )
 
-# Use with custom priors object
+# Use with a custom priors object (here a copy of the defaults)
+my_custom_priors <- priors_default
 my_priors <- get_location_priors(
   priors = my_custom_priors,
   iso = "SEN"
 )
 
 # Use extracted priors with sample_parameters
+eth_config <- get_location_config(iso = "ETH")
 config_sampled <- sample_parameters(
   priors = eth_priors,
-  config = my_config,
+  config = eth_config,
   seed = 123
 )
 }

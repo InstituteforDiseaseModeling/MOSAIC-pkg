@@ -40,8 +40,10 @@
 #'
 #' @examples
 #' \dontrun{
-#' # Load cholera case data
-#' data <- read.csv("cholera_weekly_data.csv")
+#' # Load the combined weekly cholera surveillance data
+#' PATHS <- get_paths()
+#' data <- read.csv(file.path(PATHS$DATA_CHOLERA_WEEKLY,
+#'                            "cholera_surveillance_weekly_combined.csv"))
 #' 
 #' # Create binary suitability indicator with default cutoff
 #' data_with_binary <- get_cases_binary(data)

@@ -7,7 +7,8 @@
 batch_clean_json(pattern, path = ".", dry_run = FALSE)
 }
 \arguments{
-\item{pattern}{File pattern to match (e.g., "**/priors.json")}
+\item{pattern}{Regular expression matched against file names (not paths),
+as in \code{\link[base:list.files]{base::list.files()}}; e.g. \code{"^priors[.]json$"}}
 
 \item{path}{Base path to search in}
 
@@ -23,10 +24,10 @@ cleaning up calibration directories.
 \examples{
 \dontrun{
 # Dry run to see what would be cleaned
-batch_clean_json("**/priors.json", "local/calibration", dry_run = TRUE)
+batch_clean_json("^priors[.]json$", "local/calibration", dry_run = TRUE)
 
 # Actually clean all priors.json files
-batch_clean_json("**/priors.json", "local/calibration")
+batch_clean_json("^priors[.]json$", "local/calibration")
 }
 
 }

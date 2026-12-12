@@ -21,9 +21,9 @@
 #'
 #' @examples
 #' \dontrun{
-#' # Load the ENSO and IOD data and plot it
+#' # Load the weekly ENSO and IOD data and plot it
 #' PATHS <- get_paths()
-#' plot_ENSO_data(PATHS)
+#' plot_ENSO_data(PATHS, frequency = "weekly")
 #'}
 #' @importFrom ggplot2 ggplot geom_hline geom_line geom_vline annotate labs theme_minimal theme element_blank
 #' @importFrom arrow read_parquet

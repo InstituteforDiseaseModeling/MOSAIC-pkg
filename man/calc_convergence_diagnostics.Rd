@@ -207,6 +207,10 @@ ESS proportion instead:
 \examples{
 \dontrun{
 # After running BFRS calibration and calculating metrics
+# Per-parameter ESS, e.g. from calc_model_ess_parameter()
+param_ess_df <- data.frame(parameter = c("phi_1", "gamma_1", "iota"),
+                           ess = c(410, 275, 120))
+
 diagnostics <- calc_convergence_diagnostics(
     n_total = 10000,
     n_successful = 9500,

@@ -26,6 +26,7 @@ The metadata is stored in a special field to avoid conflicts with model paramete
 }
 \examples{
 \dontrun{
+PATHS <- get_paths()
 config <- sample_parameters(PATHS, seed = 123, sample_alpha_1 = FALSE)
 config <- store_sampling_metadata(config, sample_alpha_1 = FALSE, sample_phi_1 = TRUE)
 

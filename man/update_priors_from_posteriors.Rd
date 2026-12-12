@@ -69,15 +69,19 @@ with original priors).
 
 \examples{
 \dontrun{
-# After a completed calibration stage
-priors <- jsonlite::read_json("1_inputs/priors.json")
-posteriors <- jsonlite::read_json("2_calibration/posterior/posteriors.json")
+# After a completed calibration stage (a run_MOSAIC() output directory)
+dir_output <- "~/MOSAIC/output/ETH_fixed"
+priors <- file.path(dir_output, "1_inputs", "priors.json")
+posteriors <- file.path(dir_output, "2_calibration", "posterior", "posteriors.json")
 
 # Merge posteriors into priors for the next stage
 updated_priors <- update_priors_from_posteriors(priors, posteriors)
 
 # Use in next calibration stage
-run_MOSAIC(priors = updated_priors, ...)
+control <- mosaic_control_defaults()
+control$calibration$n_simulations <- 500
+run_MOSAIC(config = get_location_config(iso = "ETH"), priors = updated_priors,
+           dir_output = "~/MOSAIC/output/ETH_stage_2", control = control)
 }
 
 }
