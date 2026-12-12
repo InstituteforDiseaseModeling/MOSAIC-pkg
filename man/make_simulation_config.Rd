@@ -151,19 +151,19 @@ Time-varying birth and mortality rate matrices.
 }}
 
 \item{b_jt}{A matrix of birth rates with rows equal to length(location_name) and columns equal to the daily
-sequence from date_start to date_stop.}
+sequence from date_start to date_stop. Values must be finite.}
 
 \item{d_jt}{A matrix of mortality rates with rows equal to length(location_name) and columns equal to the daily
-sequence from date_start to date_stop.
+sequence from date_start to date_stop. Values must be finite.
 \subsection{Vaccination}{
 
 OCV dosing schedules, dose effectiveness, waning rates, and eligible
 source compartments.
 }}
 
-\item{nu_1_jt}{A matrix of first-dose OCV vaccinations for each location and time step.}
+\item{nu_1_jt}{A matrix of first-dose OCV vaccinations for each location and time step (finite, non-negative).}
 
-\item{nu_2_jt}{A matrix of second-dose OCV vaccinations for each location and time step.}
+\item{nu_2_jt}{A matrix of second-dose OCV vaccinations for each location and time step (finite, non-negative).}
 
 \item{phi_1}{Effectiveness of one dose of OCV (numeric in [0, 1]).}
 
@@ -175,8 +175,8 @@ source compartments.
 
 \item{nu_jt_sources}{Character vector of compartment names eligible for first-dose vaccination
 (default \code{c("S", "E", "Isym", "Iasym", "R")}). Must be a non-empty subset of
-\code{c("S", "E", "Isym", "Iasym", "R")}. Passed to laser-cholera v0.12+ which draws
-first doses proportionally from all listed compartments.
+\code{c("S", "E", "Isym", "Iasym", "R")}, each named at most once. The engine draws
+first doses proportionally from all listed compartments, in the order given.
 \subsection{Infection dynamics}{
 
 Transition rates between SEIR compartments and the reported case fatality
@@ -263,9 +263,9 @@ Location coordinates and the gravity-model mobility parameters governing
 between-location movement.
 }}
 
-\item{longitude}{A numeric vector of longitudes for each location. Must be same length as location_name.}
+\item{longitude}{A numeric vector of longitudes for each location, in [-180, 180]. Must be same length as location_name.}
 
-\item{latitude}{A numeric vector of latitudes for each location. Must be same length as location_name.}
+\item{latitude}{A numeric vector of latitudes for each location, in [-90, 90]. Must be same length as location_name.}
 
 \item{mobility_omega}{Exponent weight for destination population in the gravity mobility model. Must be numeric and non-negative.}
 
