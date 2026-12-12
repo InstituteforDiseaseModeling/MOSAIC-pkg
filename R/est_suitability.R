@@ -424,7 +424,8 @@ est_suitability <- function(PATHS,
 # tunable); `bias_correct` drives the v0.33 `calibrate` switch, and
 # `exclude_covariates` is fixed at NULL (its v0.33 default: derived from
 # feature_set). Everything from "# All required packages loaded via NAMESPACE"
-# onward is unchanged v0.33 source -- see the legacy-parity test.
+# onward is the v0.33 code, less a commented-out attention block that the model
+# never used. (No test pins it to v0.33; the dispatch tests mock this function.)
 # =============================================================================
 
 #' @keywords internal
@@ -942,9 +943,9 @@ est_suitability <- function(PATHS,
 
 
 
-     message("Building 2-layer LSTM model with attention and Huber loss...")
+     message("Building 3-layer LSTM model with Huber loss...")
 
-     # Use Functional API to support multi-head attention
+     # Functional API
      inputs <- keras3::layer_input(shape = c(timesteps, n_features), name = "inp")
 
      # First LSTM layer
@@ -964,22 +965,6 @@ est_suitability <- function(PATHS,
                      kernel_regularizer = keras3::regularizer_l2(0.0005),
                      recurrent_dropout = 0.15, name = "lstm3")
      x <- keras3::layer_dropout(x, rate = 0.3, name = "drop3")
-
-     # ---- Multi-Head Self-Attention (correct keras3 R syntax) ----
-     #attn_out <- layer_multi_head_attention(
-     #     inputs    = list(query = x, value = x, key = x),  # self-attention
-     #     num_heads = 4,
-     #     key_dim   = 16,
-     #     dropout   = 0.1,
-     #     name      = "mha_self"
-     #)
-#
-     # (Optional but recommended) residual + LayerNorm around attention
-     #x <- layer_add(x, attn_out)
-     #x <- layer_layer_normalization(x, name = "mha_norm")
-
-     # Pool over time (you can use avg or max; max sharpens peaks)
-     #x <- layer_global_max_pooling_1d(x, name = "pool")
 
      # Final dense layer with linear activation for logit predictions
      outputs <- keras3::layer_dense(x, units = 1, activation = "linear", name = "logit_head")
