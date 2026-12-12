@@ -9,6 +9,8 @@ process_GTFCC_vaccination_data(PATHS)
 \arguments{
 \item{PATHS}{A list containing file paths for input and output data. The list should include:
 \itemize{
+\item \strong{ROOT}: The MOSAIC root directory; the scraped GTFCC data are read from
+its \code{ees-cholera-mapping} repository.
 \item \strong{MODEL_INPUT}: Path to the directory where processed vaccination data will be saved.
 }}
 }
@@ -84,6 +86,7 @@ This function performs the following steps:
 \dontrun{
 # Example usage
 PATHS <- list(
+  ROOT = "path/to/MOSAIC",
   MODEL_INPUT = "path/to/model/input"
 )
 
