@@ -848,8 +848,8 @@ for (iso in j) {
 # (1724 cases over 1107 nonzero days, max 4/day, no epidemic structure, r2_corr ~0
 # at every beta scale, 1 death); its posterior carries no transmission signal, so
 # it stays at the 2e-5 global default (flagged as a data limitation). Source:
-# Stage-1 single-location fits at
-# /Users/johngiles/MOSAIC/output/full_metapop/stage1_individual/<ISO>/2_calibration/
+# Stage-1 single-location fits at (relative to the MOSAIC root)
+# output/full_metapop/stage1_individual/<ISO>/2_calibration/
 # posterior/posterior_quantiles.csv; statistician spec
 # MOSAIC-pkg/claude/prior_fix_spec/SPEC_prior_fixes.md sec 3.3.
 beta_j0_tot_v0140 <- c(
