@@ -411,7 +411,7 @@ calc_model_posterior_quantiles <- function(results,
     w_ok <- best_subset_weights[is.finite(best_subset_weights) & best_subset_weights >= 0]
     if (length(w_ok) && sum(w_ok) > 0) {
         w_ok <- w_ok / sum(w_ok)
-        n_eff_post <- 1 / sum(w_ok^2)
+        n_eff_post <- calc_model_ess(w_ok, method = "kish")
         if (n_eff_post < 20) {
             warning(sprintf(paste0("calc_model_posterior_quantiles: posterior weights ('%s') ",
                                    "have Kish n_eff = %.2f < 20, so the percentile-scale KL ",
@@ -623,7 +623,7 @@ calc_model_posterior_quantiles <- function(results,
         return(if (unique(prior_samples) == unique(posterior_samples)) 0 else NA_real_)
     }
     if (prior_const) return(NA_real_)
-    if (1 / sum(posterior_weights^2) < 20) return(NA_real_)
+    if (calc_model_ess(posterior_weights, method = "kish") < 20) return(NA_real_)
 
     tryCatch(calc_kl_divergence(posterior_samples, posterior_weights, prior_samples, NULL),
              error = function(e) NA_real_)

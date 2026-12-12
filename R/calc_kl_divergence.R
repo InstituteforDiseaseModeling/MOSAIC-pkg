@@ -121,8 +121,8 @@ calc_kl_divergence <- function(samples1,
           return(0)
      }
 
-     ess <- 1 / sum(weights1^2)
-     # Relative tolerance: n equal weights give 1 / sum(w^2) a few ulp below n.
+     ess <- calc_model_ess(weights1, method = "kish")
+     # Relative tolerance: n equal weights give a Kish ESS a few ulp below n.
      if (ess < n_bins * (1 - 1e-9)) {
           warning(sprintf(paste0("calc_kl_divergence(): Kish ESS of weights1 is %.1f, below n_bins = %d; ",
                                  "the percentile-scale estimate is unreliable, returning NA."),

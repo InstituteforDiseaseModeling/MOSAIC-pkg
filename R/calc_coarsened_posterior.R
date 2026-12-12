@@ -202,6 +202,7 @@
   o <- valid[order(-log_lik[valid], sim[valid])]
   ll <- log_lik[o]
   w <- exp(eta * (ll - ll[1L]))
+  # Kish ESS of every prefix (ess_all, ess_best too) from running sums: calc_model_ess() per prefix is O(n^2).
   cs <- cumsum(w); cs2 <- cumsum(w^2)
   ess_all <- cs[n_valid]^2 / cs2[n_valid]
   target <- ratio * ess_all
