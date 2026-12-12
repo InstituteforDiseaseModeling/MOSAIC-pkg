@@ -56,14 +56,21 @@ test_that("a crashed worker PROCESS does not hang the master and degrades gracef
     i
   }
 
+  # A death the gather misses ends one way only: it waits out the idle timeout
+  # and stops with the stall error. Returning at all shows the death was
+  # caught; returning well inside the timeout shows it was caught when it
+  # happened, not by the timeout. The timeout is long so that a slow, loaded
+  # machine (a macOS nightly took 20 s for what takes 0.2 s here) cannot reach
+  # the bound without a real regression.
+  idle <- 90
   t0 <- Sys.time()
   out <- MOSAIC:::.mosaic_cluster_lapply_robust(
     cl = cl, X = as.list(1:20), fun = f,
-    idle_timeout_sec = 30, progress = FALSE)
+    idle_timeout_sec = idle, progress = FALSE)
   elapsed <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
 
   # MUST NOT hang: completes far inside the idle timeout.
-  expect_lt(elapsed, 20)
+  expect_lt(elapsed, idle * 2 / 3)
   expect_length(out, 20L)
 
   is_dead <- vapply(out, function(r) is.list(r) && isTRUE(r$.mosaic_worker_died),
@@ -82,8 +89,11 @@ test_that("an unresponsive worker surfaces a diagnostic stop() within the idle t
   .wpids <- cluster_worker_pids(cl)
   on.exit(stop_cluster_hard(cl, .wpids), add = TRUE)
 
-  # Task 1 sleeps far longer than the idle timeout: the gather must STOP, not hang.
-  g <- function(i) { if (i == 1L) Sys.sleep(600); i }
+  # Task 1 sleeps far longer than the idle timeout: the gather must STOP, not
+  # hang. The sleep is long enough that a gather that waited for the task would
+  # fail the bound below, and short enough that the worker, which only Linux can
+  # SIGKILL at teardown (?.mosaic_stop_cluster), is gone within a minute.
+  g <- function(i) { if (i == 1L) Sys.sleep(60); i }
 
   t0 <- Sys.time()
   err <- tryCatch(

@@ -33,8 +33,7 @@
 
 # A worker wedged well past the gather's idle timeout, exactly as
 # test-ensemble_cluster_robust.R's unresponsive-worker test creates one. The
-# sleep is bounded rather than the 600s the real test uses, so a failure here
-# cannot leave a ten-minute orphan behind.
+# sleep is bounded, so a failure here cannot leave a long-lived orphan behind.
 wedge_one_worker <- function(cl) {
   g <- function(i) { if (i == 1L) Sys.sleep(45); i }
   invisible(tryCatch(
@@ -115,7 +114,7 @@ test_that("a dead worker does not stop the teardown of the workers after it", {
   on.exit(for (p in pids[alive()]) tools::pskill(p, tools::SIGKILL), add = TRUE)
 
   tools::pskill(pids[1], tools::SIGKILL)
-  Sys.sleep(1)
+  expect_true(wait_for(function() !alive()[1]))
   sendCall <- utils::getFromNamespace("sendCall", "parallel")
   recvData <- utils::getFromNamespace("recvData", "parallel")
   try(sendCall(cl[[1]], function() 1, list()), silent = TRUE)
@@ -123,9 +122,8 @@ test_that("a dead worker does not stop the teardown of the workers after it", {
 
   n_open <- nrow(showConnections())
   MOSAIC:::.mosaic_stop_cluster(cl, pids = integer(0))
-  Sys.sleep(1.5)
-  expect_false(any(alive()))
   expect_identical(nrow(showConnections()), n_open - 3L)   # each worker's connection is closed
+  expect_true(wait_for(function() !any(alive())))
 })
 
 test_that("make_mosaic_cluster stops its workers when their initialisation fails", {
@@ -155,6 +153,5 @@ test_that("make_mosaic_cluster stops its workers when their initialisation fails
   withr::local_options(list(root_directory = file.path(tempdir(), "no_such_mosaic_root")))
   expect_error(suppressMessages(make_mosaic_cluster(n_cores = 2L)), "Cannot find root")
   expect_length(pids, 2L)
-  Sys.sleep(1.5)
-  expect_false(any(alive()))
+  expect_true(wait_for(function() !any(alive())))
 })
