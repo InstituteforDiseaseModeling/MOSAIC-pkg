@@ -16,7 +16,7 @@ sample_parameters(
 )
 }
 \arguments{
-\item{PATHS}{A list containing paths to various directories. If NULL, will use get_paths().}
+\item{PATHS}{Unused, and accepted so existing calls keep working: sampling reads no file, so no MOSAIC root directory is needed.}
 
 \item{priors}{A priors list object. If NULL, will use MOSAIC::priors_default.}
 

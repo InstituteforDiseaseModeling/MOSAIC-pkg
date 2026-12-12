@@ -98,3 +98,17 @@ test_that("sample_parameters is deterministic for a fixed seed", {
   d <- sample_parameters(seed = 8, verbose = FALSE)
   expect_false(isTRUE(all.equal(a$beta_j0_tot, d$beta_j0_tot)))
 })
+
+# sample_parameters() called get_paths() and never used the result, so it
+# stopped wherever no MOSAIC root was set (shelf review 2026-12, E-4).
+test_that("sample_parameters needs no MOSAIC root directory", {
+  withr::local_options(root_directory = NULL)
+  expect_error(get_paths())
+  cfg <- get_location_config(iso = "MOZ")
+  pri <- get_location_priors(iso = "MOZ")
+  a <- sample_parameters(config = cfg, priors = pri, seed = 11, verbose = FALSE)
+  # The PATHS argument is still accepted, and changes nothing.
+  b <- sample_parameters(PATHS = list(), config = cfg, priors = pri, seed = 11, verbose = FALSE)
+  expect_identical(a, b)
+  expect_identical(a$location_name, "MOZ")
+})
