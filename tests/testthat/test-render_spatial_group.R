@@ -145,3 +145,14 @@ test_that("'spatial' is a recognized figure group", {
     "Unknown figure group"
   )
 })
+
+# geom_errorbarh(height = ) is deprecated in ggplot2 4.0 and printed "`height`
+# was translated to `width`" on every spatial render (shelf review 2026-12,
+# DOC-8).
+test_that("plot_departure_tau draws its intervals without a ggplot2 deprecation", {
+  skip_if_not_installed("ggplot2")
+  local_null_device()
+  tau <- c(a = 0.01, b = 0.02, c = 0.015)
+  ci  <- data.frame(location = names(tau), lower = tau * 0.5, upper = tau * 1.5)
+  expect_no_message(plot_departure_tau(tau, c(1e6, 2e6, 5e5), names(tau), ci = ci))
+})
