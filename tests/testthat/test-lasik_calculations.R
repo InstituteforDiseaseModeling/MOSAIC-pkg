@@ -190,16 +190,6 @@ testthat::test_that("pi_ij calculations match", {
 })
 
 
-# The "log likelihood calculations match" test that stood here compared
-# MOSAIC's calc_model_likelihood() against the Python engine's own
-# `model$log_likelihood`. That attribute belonged to laser-cholera's engine-side
-# likelihood module, which was not ported: scoring is R-only now, so the test
-# had no second implementation left to compare against. It asserted nothing
-# about calc_model_likelihood() beyond agreement with Python, and that function
-# is covered by eight dedicated test files (test-calc_model_likelihood*.R), so
-# nothing was re-homed with it.
-
-
 # Check spatial hazard computation
 # LASIK values in model.patches.spatial_hazard
 testthat::test_that("spatial hazard calculations", {

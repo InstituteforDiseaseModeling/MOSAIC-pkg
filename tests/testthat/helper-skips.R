@@ -1,22 +1,14 @@
 # =============================================================================
 # helper-skips.R -- single source of truth for the suite's skip helpers.
 #
-# These were previously duplicated inline across ~5 test files. Centralizing
-# them (testthat auto-sources helper-*.R before tests) removes the drift risk
-# and lets the Python-capability helpers read the ONE-TIME cached probe from
-# setup-python.R (options(mosaic.test.*)) instead of re-probing per test.
+# testthat auto-sources helper-*.R before the tests, so every test file shares
+# one definition of each skip instead of carrying its own copy.
 # =============================================================================
 
 # --- Python-capability skips -------------------------------------------------
 #
-# There is exactly one of these left. skip_if_no_python_likelihood() and the
-# PY_LIKELIHOOD_MODULE constant were removed in v0.69.0: they gated the
-# R-vs-Python calc_model_likelihood parity tests, which went with the Python
-# engine, leaving the helper with zero callers. The eager probe in
-# setup-python.R that fed it went at the same time.
-#
-# TensorFlow is the only Python capability the suite still cares about, because
-# it is the only one the package still uses (the suitability model).
+# TensorFlow is the only Python capability the suite needs, because the
+# suitability model is the only part of the package that uses Python.
 
 # Skip when the Python tensorflow module is unavailable (most machines that are
 # not a suitability box). Keeps the suite portable; a no-op where TF is installed.
@@ -163,7 +155,7 @@ skip_if_no_rho_deaths_prior <- function() {
 # "no restore method available"). These tests skip when the outer suite is
 # parallel -- their inner-parallel behavior is still covered by the serial
 # fast-tier run and the nightly slow tier (which can run serially). This is the
-# CLAUDE.md BLAS/Numba-style nesting landmine: do not nest parallel-over-parallel.
+# CLAUDE.md BLAS-style nesting landmine: do not nest parallel-over-parallel.
 .testthat_running_parallel <- function() {
   # testthat parallel workers are callr subprocesses; callr sets
   # CALLR_IS_RUNNING in every child. It is empty in a serial devtools::test()

@@ -701,9 +701,8 @@ default_args <- list(
      reported_cases = mat_cases,
      reported_deaths = mat_deaths,
      # Observed epidemic peaks (iso_code, peak_date) shipped with the default config
-     # so the Python likelihood port (laser-cholera#47) can compute the peak-timing
-     # and peak-magnitude shape terms without an extra runtime injection. Slim
-     # 2-column form matches what calc_model_likelihood() consumes on both sides.
+     # so calc_model_likelihood() can compute the peak-timing and peak-magnitude
+     # shape terms from the config itself, in the slim 2-column form it consumes.
      # Filtered to locations actually present in this config AND to the
      # configured [date_start, date_stop] window -- peaks outside this window
      # would silently snap to t=1 or t=N in the peak-shape likelihood terms
