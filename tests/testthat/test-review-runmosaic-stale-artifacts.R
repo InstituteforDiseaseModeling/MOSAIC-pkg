@@ -134,3 +134,54 @@ test_that("an empty samples directory is left alone", {
   expect_null(MOSAIC:::.mosaic_quarantine_stale_shards(dirs))
   expect_length(list.files(dirs$calibration, pattern = "^samples_stale_"), 0L)
 })
+
+test_that("an earlier run's samples.parquet is moved aside with its shards", {
+  dirs <- .stale_dirs()
+  writeLines("old", file.path(dirs$calibration, "samples.parquet"))
+  writeLines("old", file.path(dirs$cal_samples, "sim_0000001.parquet"))
+  msgs <- character()
+  qdir <- MOSAIC:::.mosaic_quarantine_stale_shards(
+    dirs, function(msg, ...) msgs <<- c(msgs, sprintf(msg, ...)))
+  expect_false(file.exists(file.path(dirs$calibration, "samples.parquet")))
+  expect_setequal(list.files(qdir), c("samples.parquet", "sim_0000001.parquet"))
+  expect_match(msgs, "moved 1 shard\\(s\\) from 2_calibration/samples and 2_calibration/samples.parquet")
+  # samples.parquet alone is moved as well
+  writeLines("old", file.path(dirs$calibration, "samples.parquet"))
+  qdir2 <- MOSAIC:::.mosaic_quarantine_stale_shards(dirs)
+  expect_identical(list.files(qdir2), "samples.parquet")
+})
+
+test_that("a fresh run into a finished directory clears the earlier run before it samples", {
+  # A fresh run (resume = FALSE, clean_output = FALSE) left the earlier run's
+  # summary.json, samples.parquet and ensembles in place until its own sampling
+  # ended. Killed in that window, the directory read as the earlier, finished
+  # run, and resume = TRUE refused to replace the larger, earlier
+  # samples.parquet with the new run's shards (2026-12 shelf review, SWE-4).
+  skip_on_cran()
+  skip_if_not_installed("arrow")
+  local_test_root()
+  d <- withr::local_tempdir()
+  .stub_run_mosaic(d, mode = "fixed", n_sims = 80L)
+  expect_true(file.exists(file.path(d, "3_results", "summary.json")))
+
+  kill <- function(...) stop(structure(class = c("mosaic_test_kill", "condition"),
+                                       list(message = "test kill", call = NULL)))
+  killed <- tryCatch(
+    testthat::with_mocked_bindings(
+      .stub_run_mosaic(d, mode = "fixed", n_sims = 40L, clean_output = FALSE),
+      .mosaic_save_checkpoint = kill, .package = "MOSAIC"),
+    mosaic_test_kill = function(c) c)
+  expect_s3_class(killed, "mosaic_test_kill")    # killed after sampling, before the combine
+  for (f in c("3_results/summary.json", "3_results/calibration_diagnostics.json",
+              "2_calibration/samples.parquet", "2_calibration/ensemble_candidate.rds"))
+    expect_false(file.exists(file.path(d, f)), info = f)
+  qdir <- list.files(file.path(d, "2_calibration"), pattern = "^samples_stale_", full.names = TRUE)
+  expect_length(qdir, 1L)
+  expect_true(file.exists(file.path(qdir, "samples.parquet")))
+
+  # The new run resumes to its own 40 draws.
+  .stub_run_mosaic(d, mode = "fixed", n_sims = 40L, resume = TRUE)
+  expect_equal(arrow::open_dataset(file.path(d, "2_calibration", "samples.parquet"))$num_rows, 40)
+  sm <- jsonlite::read_json(file.path(d, "3_results", "summary.json"))
+  expect_true(isTRUE(sm$resumed))
+})

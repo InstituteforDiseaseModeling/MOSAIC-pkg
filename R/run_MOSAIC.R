@@ -654,10 +654,12 @@
 #'   the run continues from \code{max(sim_id)+1} and does \emph{not} backfill
 #'   interior gaps (a lost/quarantined shard reduces the pool); in fixed mode any
 #'   missing id within the target is re-run so the exact target is met. With
-#'   \code{resume = FALSE}, shards already in the samples directory are moved to
+#'   \code{resume = FALSE}, shards already in the samples directory and an
+#'   earlier run's \code{2_calibration/samples.parquet} are moved to
 #'   \code{2_calibration/samples_stale_<time>/} (never pooled), and the
-#'   post-calibration artifacts of an earlier run into the same directory are
-#'   removed before they are rebuilt.
+#'   post-calibration artifacts of an earlier run into the same directory
+#'   (\code{summary.json}, the ensembles, ...) are removed, before sampling
+#'   starts.
 #'
 #'   \strong{Post-calibration resume (MOSAIC 1.5.0).} Once sampling has
 #'   finished, the shards are combined into \code{2_calibration/samples.parquet}
@@ -1064,11 +1066,16 @@ run_MOSAIC <- function(config,
     # A fresh (non-resume) run issues sim ids from 1 and the combine step reads
     # every sim_*.parquet in the samples directory, so shards left by an
     # earlier interrupted run would be pooled into this posterior unchecked
-    # (possibly from other priors or another config). Move them aside.
+    # (possibly from other priors or another config). Move them aside, with an
+    # earlier run's samples.parquet.
     .mosaic_quarantine_stale_shards(dirs, log_warn)
     # A fresh run has not finished sampling: an earlier run's marker must not
     # let a later resume skip this run's sampling.
     unlink(.mosaic_sampling_marker_file(dirs), force = TRUE)
+    # Nor may an earlier run's outputs (summary.json, the ensembles, ...) stay
+    # beside this run's inputs while it samples: a run killed then read as the
+    # earlier, finished run.
+    .mosaic_clear_posterior_artifacts(dirs, log_msg)
   }
 
   # Capture full environment snapshot (versions, system, git, data)

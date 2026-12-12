@@ -167,13 +167,17 @@ test_that("a run killed during sampling still resumes from its shards (auto mode
   .expect_same_run(a, b)
 
   # A fresh run (resume = FALSE, without clean_output) into a finished
-  # directory removes the earlier marker before it samples, so a resume after
-  # it is killed cannot skip its sampling: it meets the earlier samples.parquet
-  # and refuses rather than shrinking it.
+  # directory removes the earlier marker and moves the earlier samples.parquet
+  # aside before it samples, so a resume after it is killed continues this
+  # run's sampling: it neither skips it nor meets the earlier draws, and ends
+  # where an uninterrupted run ends.
   expect_s3_class(.kill_run("batch_1", a, mode = "auto", resume = FALSE, clean_output = FALSE),
                   "mosaic_test_kill")
   expect_false(file.exists(file.path(a, "2_calibration", "state", "sampling_complete.rds")))
-  expect_error(.stub_run_mosaic(a, mode = "auto", resume = TRUE), "already holds a consolidated posterior")
+  expect_false(file.exists(file.path(a, "2_calibration", "samples.parquet")))
+  expect_false(file.exists(file.path(a, "3_results", "summary.json")))
+  .stub_run_mosaic(a, mode = "auto", resume = TRUE)
+  .expect_same_run(b, a)
 })
 
 test_that("plots = TRUE writes parameter_sensitivity.csv and its figure in the same run", {
