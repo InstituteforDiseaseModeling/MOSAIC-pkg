@@ -3,28 +3,16 @@
 \name{removed_api}
 \alias{removed_api}
 \alias{lock_python_env}
-\alias{run_LASER}
-\alias{run_laser}
-\alias{make_LASER_config}
-\alias{get_default_LASER_config}
 \title{Removed MOSAIC functions and arguments}
 \usage{
 lock_python_env(...)
-
-run_LASER(...)
-
-run_laser(...)
-
-make_LASER_config(...)
-
-get_default_LASER_config(...)
 }
 \arguments{
 \item{...}{Ignored; present only so the stub accepts any old call shape.}
 }
 \description{
-Names that MOSAIC used to export and no longer does. Each raises an error
-saying what it was and what to call instead.
+Names that MOSAIC used to export or accept and no longer does. Each raises
+an error saying what it was and what to use instead.
 }
 \details{
 Nothing is silently absorbed. The alternative -- accepting an argument or a
@@ -33,19 +21,14 @@ CLAUDE.md lesson #13, where a back-compat shim silently reverted user
 settings to defaults for fifteen versions with no warning. A loud error is
 cheaper than a deprecation cycle and far safer than silence.
 
-\strong{v0.70.0 -- the LASER naming.} \code{LASER} named the Python
-\code{laser-cholera} package that MOSAIC used to shell out to. The engine has
-been pure R since v0.68.0 and the dependency went in v0.69.0, so the name
-pointed at something that no longer exists. \code{run_LASER()} is now
-\code{\link{run_simulation}}, \code{make_LASER_config()} is
-\code{\link{make_simulation_config}}, and \code{get_default_LASER_config()}
--- a byte-for-byte duplicate of \code{\link{get_default_config}} with zero
-callers -- is gone in favour of the latter.
+\strong{Arguments.} \code{run_MOSAIC()} and \code{run_simulation()} stop
+with an explanation when given \code{dask_spec} (simulations run on the
+local R parallel cluster), \code{py_module}, \code{visualize}, \code{pdf}
+or \code{outdir} (the engine is pure R and writes no files of its own), and
+with an "unknown argument" error for any other name passed through
+\code{...}.
 
-\strong{v0.67.0 -- the Dask/Coiled backend.} Removed with the distributed
-backend: the \code{dask_spec} argument to \code{run_MOSAIC()} /
-\code{run_rolling_cv()}, plus \code{check_coiled_workspace()} and
-\code{mosaic_dask_presets()} (both deleted outright in v0.70.0, one minor
-version after the engine cutover, as scheduled).
+\strong{Functions.} \code{lock_python_env()} stops and points to
+\code{\link{attach_mosaic_env}} and \code{\link{check_dependencies}}.
 }
 \keyword{internal}

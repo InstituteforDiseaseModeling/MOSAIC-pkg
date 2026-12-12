@@ -1,7 +1,7 @@
 #' Removed MOSAIC functions and arguments
 #'
-#' Names that MOSAIC used to export and no longer does. Each raises an error
-#' saying what it was and what to call instead.
+#' Names that MOSAIC used to export or accept and no longer does. Each raises
+#' an error saying what it was and what to use instead.
 #'
 #' Nothing is silently absorbed. The alternative -- accepting an argument or a
 #' name and quietly doing something else -- is precisely the failure mode of
@@ -9,20 +9,15 @@
 #' settings to defaults for fifteen versions with no warning. A loud error is
 #' cheaper than a deprecation cycle and far safer than silence.
 #'
-#' \strong{v0.70.0 -- the LASER naming.} \code{LASER} named the Python
-#' \code{laser-cholera} package that MOSAIC used to shell out to. The engine has
-#' been pure R since v0.68.0 and the dependency went in v0.69.0, so the name
-#' pointed at something that no longer exists. \code{run_LASER()} is now
-#' \code{\link{run_simulation}}, \code{make_LASER_config()} is
-#' \code{\link{make_simulation_config}}, and \code{get_default_LASER_config()}
-#' -- a byte-for-byte duplicate of \code{\link{get_default_config}} with zero
-#' callers -- is gone in favour of the latter.
+#' \strong{Arguments.} \code{run_MOSAIC()} and \code{run_simulation()} stop
+#' with an explanation when given \code{dask_spec} (simulations run on the
+#' local R parallel cluster), \code{py_module}, \code{visualize}, \code{pdf}
+#' or \code{outdir} (the engine is pure R and writes no files of its own), and
+#' with an "unknown argument" error for any other name passed through
+#' \code{...}.
 #'
-#' \strong{v0.67.0 -- the Dask/Coiled backend.} Removed with the distributed
-#' backend: the \code{dask_spec} argument to \code{run_MOSAIC()} /
-#' \code{run_rolling_cv()}, plus \code{check_coiled_workspace()} and
-#' \code{mosaic_dask_presets()} (both deleted outright in v0.70.0, one minor
-#' version after the engine cutover, as scheduled).
+#' \strong{Functions.} \code{lock_python_env()} stops and points to
+#' \code{\link{attach_mosaic_env}} and \code{\link{check_dependencies}}.
 #'
 #' @name removed_api
 #' @keywords internal
@@ -82,57 +77,20 @@ NULL
           call. = FALSE)
 }
 
-# Renamed in v0.70.0 -> the message explaining each. Kept as a table rather
-# than five hand-written bodies so the stub, its error text and the test that
-# asserts the table is complete cannot drift apart.
-.MOSAIC_RENAMED_FUNS <- c(
-     run_LASER                = "run_simulation",
-     run_laser                = "run_simulation",
-     make_LASER_config        = "make_simulation_config",
-     get_default_LASER_config = "get_default_config"
-)
-
-.mosaic_renamed_stop <- function(old) {
-     new <- .MOSAIC_RENAMED_FUNS[[old]]
-     stop(sprintf(paste0(
-          "%s() has been renamed to %s(). `LASER` named the Python laser-cholera ",
-          "package MOSAIC used to call out to; the engine has been pure R since ",
-          "v0.68.0 and the dependency was removed in v0.69.0, so the old name ",
-          "pointed at something that no longer exists. The arguments are unchanged."),
-          old, new), call. = FALSE)
-}
-
 #' Removed: \code{lock_python_env()}
 #'
 #' @rdname removed_api
+#' @param ... Ignored; present only so the stub accepts any old call shape.
 #' @export
 lock_python_env <- function(...) {
      stop(paste0(
           "lock_python_env() has been removed (v0.78.0) and is not needed.\n",
-          "It existed to pin every parallel worker to the same interpreter, back ",
-          "when each one imported laser-cholera. Nothing on the simulation or ",
-          "calibration path touches Python any more -- the engine is pure R and ",
-          "psi enters it as a precomputed psi_jt matrix -- so there are no ",
-          "workers to pin. Following its advice now would cost a ~26 s ",
-          "TensorFlow import per worker for nothing.\n",
+          "It pinned every parallel worker to one Python interpreter. Nothing ",
+          "on the simulation or calibration path uses Python -- the engine is ",
+          "pure R and psi enters it as a precomputed psi_jt matrix -- so there ",
+          "are no workers to pin, and importing TensorFlow in each one would ",
+          "cost ~26 s per worker for nothing.\n",
           "If you want Python up front in a session that will refit psi, call ",
           "MOSAIC::attach_mosaic_env(). To verify the environment, call ",
           "MOSAIC::check_dependencies()."), call. = FALSE)
 }
-
-#' @rdname removed_api
-#' @param ... Ignored; present only so the stub accepts any old call shape.
-#' @export
-run_LASER <- function(...) .mosaic_renamed_stop("run_LASER")
-
-#' @rdname removed_api
-#' @export
-run_laser <- function(...) .mosaic_renamed_stop("run_laser")
-
-#' @rdname removed_api
-#' @export
-make_LASER_config <- function(...) .mosaic_renamed_stop("make_LASER_config")
-
-#' @rdname removed_api
-#' @export
-get_default_LASER_config <- function(...) .mosaic_renamed_stop("get_default_LASER_config")
