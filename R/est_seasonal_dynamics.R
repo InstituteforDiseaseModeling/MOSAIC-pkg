@@ -63,12 +63,6 @@ est_seasonal_dynamics <- function(PATHS,
           stop("`envelope_floor` must be a single number in [0, 1).")
      }
 
-     requireNamespace("dplyr")
-     requireNamespace("minpack.lm")
-     requireNamespace("FNN")
-     requireNamespace("sf")
-     requireNamespace("arrow")
-
      # Read weekly cholera case data from combined surveillance data.
      iso_codes <- MOSAIC::iso_codes_mosaic
      cholera_data <- utils::read.csv(file.path(PATHS$DATA_CHOLERA_WEEKLY, "cholera_surveillance_weekly_combined.csv"), stringsAsFactors = FALSE)

@@ -47,11 +47,6 @@
 
 est_WASH_coverage <- function(PATHS) {
 
-     requireNamespace('ggplot2')
-     requireNamespace('reshape2')
-     requireNamespace('dplyr')
-     requireNamespace('countrycode')
-
      path <- file.path(PATHS$DATA_WASH, "WASH_data_Sikder_2023.csv")
      wash_data <- read.csv(path, stringsAsFactors = FALSE)
 

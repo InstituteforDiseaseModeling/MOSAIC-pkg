@@ -28,8 +28,6 @@ plot_recovery_duration <- function(PATHS = NULL,
                                    symp_central = 10,
                                    asymp_central = 2) {
 
-     requireNamespace("ggplot2")
-
      # Define data
      data <- data.frame(
           type = factor(c("Symptomatic", "Asymptomatic"), levels = c("Asymptomatic", "Symptomatic")),

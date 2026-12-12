@@ -29,12 +29,6 @@ plot_mobility <- function(PATHS, suffix = "") {
      .fig <- function(f) .mosaic_suffix_path(file.path(PATHS$DOCS_FIGURES, f), suffix)
 
 
-     requireNamespace('ggplot2')
-     requireNamespace('reshape2')
-     requireNamespace('dplyr')
-     requireNamespace('sf')
-     requireNamespace('cowplot')
-
      message("Loading mobility data...")
 
      data_flights <- utils::read.csv(file.path(PATHS$DATA_OAG, "oag_africa_2017_mean_daily.csv"), stringsAsFactors = FALSE)

@@ -177,9 +177,6 @@ est_zeta_ratio_prior <- function(PATHS,
                                  seed       = 1L,
                                  diagnostic_candidate_fits = FALSE) {
 
-     requireNamespace("ggplot2")
-     requireNamespace("cowplot")
-
      # Validate n_sim / seed
      if (!is.numeric(n_sim) || length(n_sim) != 1 || n_sim < 100) {
           stop("`n_sim` must be a single positive integer >= 100.", call. = FALSE)

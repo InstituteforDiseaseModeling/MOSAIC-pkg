@@ -24,9 +24,6 @@
 
 est_symptomatic_prop <- function(PATHS) {
 
-     requireNamespace("ggplot2")
-     requireNamespace("cowplot")
-
      # Read the symptomatic proportion data
      df <- utils::read.csv(file.path(PATHS$DATA_SYMPTOMATIC, "summary_symptomatic_cases.csv"))
 

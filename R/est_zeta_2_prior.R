@@ -116,9 +116,6 @@
 
 est_zeta_2_prior <- function(PATHS) {
 
-     requireNamespace("ggplot2")
-     requireNamespace("cowplot")
-
      #--------------------------------------------------------------------------
      # 1. Literature meta-analysis table
      #

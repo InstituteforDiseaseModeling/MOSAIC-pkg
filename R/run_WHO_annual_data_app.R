@@ -38,10 +38,6 @@ run_WHO_annual_data_app <- function(PATHS) {
           )
      }
 
-     requireNamespace('ggplot2')
-     requireNamespace('RColorBrewer')
-     requireNamespace('grDevices')
-
      # Load cholera data from the processed directory
      cholera_data <- utils::read.csv(file.path(PATHS$DATA_WHO_ANNUAL, "who_afro_annual.csv"), stringsAsFactors = FALSE)
 

@@ -33,10 +33,6 @@
 
 get_WASH_data <- function(PATHS) {
 
-     requireNamespace('reshape2')
-     requireNamespace('dplyr')
-     requireNamespace('countrycode')
-
      if (!dir.exists(PATHS$DATA_WASH)) dir.create(PATHS$DATA_WASH, recursive = TRUE)
 
      ################################################################################

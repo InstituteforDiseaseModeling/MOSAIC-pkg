@@ -178,15 +178,6 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
                                     backfill_case_gaps = FALSE, backfill_max_weeks = 2L,
                                     backfill_method = "linear") {
 
-     requireNamespace('arrow')
-     requireNamespace('ISOweek')
-     requireNamespace('dplyr')
-     requireNamespace('tidyr')
-     requireNamespace('zoo')
-     requireNamespace('lubridate')
-     requireNamespace('rlang')
-     requireNamespace('slider')
-
      # The MOSAIC country set, read by name below. Lazy-loaded data is not in
      # the namespace, so a bare iso_codes_mosaic resolves only with MOSAIC attached.
      iso_codes_mosaic <- MOSAIC::iso_codes_mosaic

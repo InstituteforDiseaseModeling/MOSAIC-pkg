@@ -119,13 +119,6 @@ est_mobility <- function(PATHS,
           )
      }
 
-     requireNamespace('ggplot2')
-     requireNamespace('reshape2')
-     requireNamespace('sf')
-     requireNamespace('dplyr')
-     requireNamespace('tidyr')
-     requireNamespace('glue')
-
 
      #--------------------------------------------------------------------------
      # Load flight data and build mobility matrix (M)
