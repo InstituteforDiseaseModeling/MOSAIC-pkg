@@ -62,8 +62,11 @@
 #' @importFrom rlang .data
 #' @examples
 #' \dontrun{
-#' subset_opt <- optimize_ensemble_subset(ensemble, likelihoods)
-#' plot_model_subset_optimization(subset_opt, output_dir = "diagnostics")
+#' # run_MOSAIC() saves the optimizer result to 2_calibration/subset_opt.rds
+#' # only when control$predictions$optimize_subset = TRUE
+#' dir_output <- "~/MOSAIC/output/ETH_optimize_subset"   # a run made that way
+#' subset_opt <- readRDS(file.path(dir_output, "2_calibration", "subset_opt.rds"))
+#' plot_model_subset_optimization(subset_opt, output_dir = file.path(tempdir(), "diagnostics"))
 #' }
 plot_model_subset_optimization <- function(subset_opt,
                                            output_dir,

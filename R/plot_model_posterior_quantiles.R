@@ -28,13 +28,17 @@
 #'
 #' @examples
 #' \dontrun{
-#' # Single posterior file
-#' plot_model_posterior_quantiles("posterior_quantiles.csv")
+#' # Single posterior file, from a run_MOSAIC() output directory
+#' dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
+#' q_file <- file.path(dir_output, "2_calibration", "posterior", "posterior_quantiles.csv")
+#' plot_model_posterior_quantiles(q_file, output_dir = file.path(tempdir(), "figures"))
 #'
-#' # Compare multiple sources
+#' # Compare multiple sources, e.g. two calibrations of the same location
+#' q_file_2 <- file.path("~/MOSAIC/output/ETH_auto", "2_calibration", "posterior",
+#'                       "posterior_quantiles.csv")
 #' plot_model_posterior_quantiles(
-#'   csv_files = c("bfrs_quantiles.csv", "other_quantiles.csv"),
-#'   output_dir = "./comparison_plots"
+#'   csv_files = c(q_file, q_file_2),
+#'   output_dir = file.path(tempdir(), "comparison_plots")
 #' )
 #' }
 #'
