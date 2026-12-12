@@ -9,7 +9,7 @@
 # So without this test the benchmark suite rots silently. The concrete trigger
 # is already on the roadmap: `micro/draw-wrapper` benchmarks MOSAIC:::.sim_binom
 # and needs a label from .SIM_DRAW_SITES, both of which the planned draw-wrapper
-# optimisation (pipeline-performance-plan.md) removes. The day that lands, the
+# optimisation (dev/pipeline-performance-plan.md) removes. The day that lands, the
 # suite breaks and nothing else would say so.
 #
 # Deliberately cheap: it sources the registry and exercises the two workloads

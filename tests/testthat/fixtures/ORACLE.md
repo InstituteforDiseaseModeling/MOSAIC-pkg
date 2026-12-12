@@ -2,7 +2,7 @@
 
 The `replay_*.rds` fixtures in this directory are frozen recordings of the
 **Python `laser-cholera` transmission engine**, used to validate the pure-R
-port (Tier B parity — see `migrate-laser-r.md` §7).
+port (Tier B parity — see `dev/migrate-laser-r.md` §7).
 
 Each fixture holds every PRNG call the oracle made, in order — tick, phase,
 draw site, kind, trial count, probability/rate, and result — plus the result

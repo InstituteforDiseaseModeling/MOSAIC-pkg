@@ -55,7 +55,7 @@
 }
 
 # Cross-engine results are statistically equivalent but NOT draw-for-draw
-# identical (migrate-laser-r.md section 7), so an exact digest is only
+# identical (dev/migrate-laser-r.md section 7), so an exact digest is only
 # meaningful WITHIN an engine generation. Emit both: the digest for
 # within-engine bit-parity, the sums for a cross-engine distributional band.
 .bench_fingerprint <- function(res) {
