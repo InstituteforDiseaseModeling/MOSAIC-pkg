@@ -47,8 +47,11 @@ read_json_to_list <- function(file_path) {
      # so the old route materialised a 5.76 MB intermediate string on top of
      # the line vector for no benefit: 0.167 s against 0.123 s, same result
      # (verified identical on the default config).
+     # Binary mode: jsonlite reads a connection with readBin() and decodes the
+     # UTF-8 itself, so a text-mode ("rt") gzfile failed with "can only read
+     # from a binary connection".
      if (grepl("\\.gz$", file_path, ignore.case = TRUE)) {
-          con <- gzfile(file_path, "rt")
+          con <- gzfile(file_path, "rb")
           on.exit(close(con), add = TRUE)
           return(jsonlite::fromJSON(con))
      }
