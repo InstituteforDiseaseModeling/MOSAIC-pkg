@@ -1063,7 +1063,8 @@
 .mosaic_write_json <- function(obj, path, io, na = c("string", "null")) {
   na <- match.arg(na)
   # Define write function. digits = I(17) makes jsonlite write NA as the
-  # string "NA" by default; na = "null" writes JSON null (control.json).
+  # string "NA" by default; na = "null" writes JSON null (control.json,
+  # environment.json).
   write_func <- function(data, file) {
     jsonlite::write_json(data, file, pretty = TRUE, auto_unbox = TRUE,
                          digits = .MOSAIC_JSON_DIGITS, na = na)

@@ -742,7 +742,8 @@
 #' \itemize{
 #'   \item \code{1_inputs/}: the inputs as the run used them:
 #'     \code{config.json}, \code{priors.json}, \code{control.json},
-#'     \code{environment.json} (package, R and system versions) and, when the
+#'     \code{environment.json} (package, R and system versions, and git
+#'     provenance; a value that could not be read is JSON null) and, when the
 #'     travel-probability fit is in the model inputs, \code{mobility_tau_ci.csv}
 #'   \item \code{2_calibration/samples.parquet}: every draw, with its
 #'     parameters, likelihood, weights and ensemble flags (the per-batch shards
@@ -1136,7 +1137,7 @@ run_MOSAIC <- function(config,
   # Stamp the likelihood-value provenance and the engine semantics so a later
   # resume can refuse to pool shards scored or simulated by incompatible code.
   env_snapshot <- .mosaic_stamp_resume_provenance(env_snapshot)
-  .mosaic_write_json(env_snapshot, file.path(dirs$inputs, "environment.json"), control$io)
+  .mosaic_write_json(env_snapshot, file.path(dirs$inputs, "environment.json"), control$io, na = "null")
   log_msg("  Saved %s", "1_inputs/environment.json")
 
   control_record <- list(
