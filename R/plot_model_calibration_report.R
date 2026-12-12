@@ -279,6 +279,7 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
      r <- j$run %||% list(); s <- j$sampling %||% list(); st <- j$status %||% list()
      f <- j$fit %||% list(); ms <- j$mce_summary %||% list(); ks <- j$kl_summary %||% list()
      locs <- .mosaic_calrep_chrv(r$locations %||% r$location)
+     ss <- as.list(r$score_start %||% list())   # absent up to 1.9.1: NA, so only the burn-in is shaded
      run <- list(mosaic_version = ch(r$mosaic_version), locations = locs,
                  n_locations = n(r$n_locations) %|NA|% length(locs),
                  mode = ch(r$mode), posterior_weighting = ch(r$posterior_weighting),
@@ -286,7 +287,8 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
                  burn_in_days = n(r$burn_in_days), n_iterations = n(r$n_iterations),
                  n_iter_ensemble = n(r$n_iter_ensemble), n_simulations = n(r$n_simulations),
                  min_ensemble_members = n(r$min_ensemble_members), max_ensemble_members = n(r$max_ensemble_members),
-                 date_start = .mosaic_calrep_date1(r$date_start), date_stop = .mosaic_calrep_date1(r$date_stop))
+                 date_start = .mosaic_calrep_date1(r$date_start), date_stop = .mosaic_calrep_date1(r$date_stop),
+                 score_start = list(cases = .mosaic_calrep_date1(ss$cases), deaths = .mosaic_calrep_date1(ss$deaths)))
      checks <- .mosaic_calrep_df(st$checks, c("check", "key", "label", "value", "threshold_green", "threshold_yellow",
                                               "colour", "reason", "operator", "operator_yellow", "value_display",
                                               "threshold_green_display", "threshold_yellow_display",
@@ -1300,8 +1302,15 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
      uns <- .mosaic_calrep_week_runs(x$date[modelled], !(x$scored[modelled] %in% TRUE))
      p <- ggplot2::ggplot(x, ggplot2::aes(.data$date))
      burn <- r$burn_in_days
-     if (is.finite(burn) && burn > 0 && !is.na(r$date_start))
-          p <- p + ggplot2::annotate("rect", xmin = r$date_start, xmax = r$date_start + burn, ymin = -Inf, ymax = Inf,
+     has_burn <- is.finite(burn) && burn > 0
+     # The dark band runs to the channel's first scored day: the end of the
+     # burn-in, or a later start the run set for this channel (run.score_start).
+     shade_end <- if (has_burn && !is.na(r$date_start)) r$date_start + burn else as.Date(NA)
+     ss <- r$score_start[[m]] %||% as.Date(NA)
+     late <- !is.na(ss) && !is.na(r$date_start) && ss > (if (is.na(shade_end)) r$date_start else shade_end)
+     if (late) shade_end <- ss
+     if (!is.na(shade_end))
+          p <- p + ggplot2::annotate("rect", xmin = r$date_start, xmax = shade_end, ymin = -Inf, ymax = Inf,
                                      fill = "grey88")
      if (nrow(uns))
           p <- p + ggplot2::geom_rect(data = uns, ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax),
@@ -1323,7 +1332,10 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
                              if (identical(src, "scored_weeks")) tx$subtitle_scored_only else tx$subtitle_main,
                              if (has_bands) tx$subtitle_bands else "",
                              if (n_uns) .mosaic_fill(tx$subtitle_unscored, n = n_uns) else "",
-                             if (is.finite(burn) && burn > 0)
+                             if (late)
+                                  .mosaic_fill(if (has_burn) tx$subtitle_burn_in_score_start else tx$subtitle_score_start,
+                                               days = .mosaic_calrep_fmt(burn), date = format(ss))
+                             else if (has_burn)
                                   .mosaic_fill(tx$subtitle_burn_in, days = .mosaic_calrep_fmt(burn))
                              else tx$subtitle_end,
                              if (identical(src, "daily_sums")) tx$subtitle_daily_sums else ""), width = 190),

@@ -195,6 +195,8 @@ report:
     subtitle_bands: "; bands = 50% / 95% predictive intervals"
     subtitle_unscored: ". Light grey = not scored ({n} weeks)"
     subtitle_burn_in: "; dark grey = {days}-day burn-in."
+    subtitle_burn_in_score_start: "; dark grey = {days}-day burn-in, then not scored before {date}."
+    subtitle_score_start: "; dark grey = not scored before {date}."
     subtitle_end: "."
     subtitle_daily_sums: " Line and any bands are sums of daily values (this run did not persist its ensemble arrays), so on sparse series they can differ markedly from what the run itself would have written: a sum of daily medians stays near zero, and sums of daily bounds are not weekly intervals."
   parameters_page:
@@ -1091,13 +1093,14 @@ metrics:
     how_to_read: >-
       Shows when the model is early, late, too high or too low. Light grey weeks
       were not scored (an observation is missing on at least one day); the
-      darker band at the start is the burn-in, where the model is not drawn. The
-      cases bands are the weekly negative binomial at the fitted dispersion k,
-      so they are wider than the per-day likelihood implies; since k is fitted
-      on weekly totals they are the right weekly predictive. With one member and
-      S stochastic runs the 95% band is just the range of the S draws. In a
-      multi-location run the line and bands are of the all-locations total:
-      each trajectory is summed over the locations before the week is
+      darker band at the start is the burn-in, extended to the channel's first
+      scored day when the run started scoring it later; the model is not drawn
+      there. The cases bands are the weekly negative binomial at the fitted
+      dispersion k, so they are wider than the per-day likelihood implies; since
+      k is fitted on weekly totals they are the right weekly predictive. With
+      one member and S stochastic runs the 95% band is just the range of the S
+      draws. In a multi-location run the line and bands are of the all-locations
+      total: each trajectory is summed over the locations before the week is
       summarised, never the per-location lines added up. Weeks start on Monday
       plus each location's reporting-week offset (0, Monday, in production).
     threshold: none

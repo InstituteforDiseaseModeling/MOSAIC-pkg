@@ -182,6 +182,57 @@ test_that("the weekly-series wording matches what the report draws", {
      expect_match(sub, "not weekly intervals", fixed = TRUE)
 })
 
+test_that("page 3 shades each channel up to its first scored day (run.score_start)", {
+     gl <- gl_pkg()
+     j <- cd_list("MOZ")
+     d0 <- as.Date(j$run$date_start)
+     burn <- j$run$burn_in_days
+     # the dark band: rectangle layers filled grey88 (unscored weeks are grey95)
+     dark <- function(p) {
+          k <- which(vapply(p$layers, function(l) inherits(l$geom, "GeomRect"), logical(1)))
+          Filter(function(x) identical(x$fill[1], "grey88"), lapply(k, function(i) ggplot2::layer_data(p, i)))
+     }
+     shaded_to <- function(p) {
+          k <- which(vapply(p$layers, function(l) inherits(l$geom, "GeomRect"), logical(1)))[1]
+          x <- ggplot2::layer_data(p, k)
+          expect_identical(x$fill[1], "grey88")
+          as.Date(x$xmax[1])
+     }
+     sub <- function(p) gsub("\n", " ", p$labels$subtitle)
+     # a file without run.score_start (1.9.1 and earlier): the burn-in alone, as before
+     expect_null(j$run$score_start)
+     d <- MOSAIC:::.mosaic_calrep_read(j)
+     for (m in c("cases", "deaths")) {
+          p <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, m)
+          expect_identical(shaded_to(p), d0 + burn, info = m)
+          expect_match(sub(p), "; dark grey = 30-day burn-in.", fixed = TRUE, info = m)
+          expect_no_match(sub(p), "not scored before", fixed = TRUE)
+     }
+     # deaths scored from 8 weeks after the burn-in (control$likelihood$deaths_score_start):
+     # the deaths band runs to that day and says so; cases are unchanged
+     late <- d0 + burn + 56
+     j$run$score_start <- list(cases = format(d0 + burn), deaths = format(late))
+     d <- MOSAIC:::.mosaic_calrep_read(j)
+     pc <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, "cases")
+     pd <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, "deaths")
+     expect_identical(shaded_to(pc), d0 + burn)
+     expect_match(sub(pc), "; dark grey = 30-day burn-in.", fixed = TRUE)
+     expect_identical(shaded_to(pd), late)
+     expect_match(sub(pd), sprintf("; dark grey = 30-day burn-in, then not scored before %s.", format(late)),
+                  fixed = TRUE)
+     # no burn-in: the band is the late start alone
+     j$run$burn_in_days <- 0L
+     j$run$score_start <- list(cases = format(d0), deaths = format(late))
+     d <- MOSAIC:::.mosaic_calrep_read(j)
+     pc <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, "cases")
+     pd <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, "deaths")
+     expect_length(dark(pc), 0L)
+     expect_length(dark(pd), 1L)
+     expect_identical(shaded_to(pd), late)
+     expect_match(sub(pd), sprintf("; dark grey = not scored before %s.", format(late)), fixed = TRUE)
+     expect_no_match(sub(pc), "dark grey", fixed = TRUE)
+})
+
 test_that("every metric the report shows has a glossary entry; the appendix shows those and the retired note", {
      gl <- gl_pkg()
      for (id in c("MOZ", "multi", "edge", "edge_pre151")) {

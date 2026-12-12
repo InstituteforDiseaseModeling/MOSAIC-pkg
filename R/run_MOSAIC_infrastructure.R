@@ -1513,6 +1513,13 @@
   thin <- function(df, n = 60L) if (nrow(df) > n) df[unique(round(seq(1, nrow(df), length.out = n))), , drop = FALSE] else df
   conv <- conv_health$convergence
   locs <- as.character(config$location_name)
+  # Each channel's first scored day: the end of the burn-in, or later when the
+  # run set score_start_cases / deaths_score_start. Page 3 of the report shades
+  # the series up to it (the weekly rows before it have no model values).
+  sw <- .mosaic_resolve_score_window(config, control)
+  d0 <- tryCatch(as.Date(config$date_start %||% NA_character_)[1], error = function(e) as.Date(NA))
+  score_start <- lapply(c(cases = sw$idx_cases, deaths = sw$idx_deaths), function(i)
+    if (is.na(d0)) NA_character_ else format(d0 + (i - 1L), "%Y-%m-%d"))
 
   run <- list(
     mosaic_version = as.character(utils::packageVersion("MOSAIC")),
@@ -1530,6 +1537,7 @@
     n_iter_ensemble = as.integer(control$predictions$n_iter_ensemble %||% NA_integer_),
     date_start = as.character(config$date_start),
     date_stop = as.character(config$date_stop),
+    score_start = score_start,
     # 1.5.1: the budget and member bounds the report's info rows compare against
     n_simulations_requested = num(control$calibration$n_simulations),
     max_simulations_total = num(control$calibration$max_simulations_total),
