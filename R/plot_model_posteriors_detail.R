@@ -27,12 +27,13 @@
 #'
 #' @examples
 #' \dontrun{
+#' dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
 #' plot_model_posteriors_detail(
-#'   quantiles_file = "./results/posterior_quantiles.csv",
-#'   results_file = "./results/samples.parquet",
-#'   priors_file = "./priors.json",
-#'   posteriors_file = "./results/posteriors.json",
-#'   output_dir = "./results/plots"
+#'   quantiles_file = file.path(dir_output, "2_calibration", "posterior", "posterior_quantiles.csv"),
+#'   results_file = file.path(dir_output, "2_calibration", "samples.parquet"),
+#'   priors_file = file.path(dir_output, "1_inputs", "priors.json"),
+#'   posteriors_file = file.path(dir_output, "2_calibration", "posterior", "posteriors.json"),
+#'   output_dir = file.path(tempdir(), "posterior_detail")
 #' )
 #' }
 #'
