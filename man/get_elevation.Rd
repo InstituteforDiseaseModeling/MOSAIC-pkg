@@ -32,7 +32,7 @@ iso_codes <- c("ZAF", "KEN", "NGA")
 PATHS <- get_paths()
 
 # Calculate mean elevation for the countries
-mean_elevations <- get_elevation(iso_codes, PATHS, method = "mean")
+mean_elevations <- get_elevation(PATHS, iso_codes, method = "mean")
 print(mean_elevations)
 }
 }
