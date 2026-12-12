@@ -682,8 +682,9 @@ est_initial_E_I_location <- function(cases, dates, population, t0, lookback_days
      gamma_2_i <- sample_from_prior(n = 1, prior = pg[["gamma_2"]], verbose = FALSE)
      rho_i     <- .est_initial_E_I_sample(chain_priors$rho)
      chi_i     <- .est_initial_E_I_sample(chain_priors$chi)
-     # The engine applies the case lag in whole days (make_simulation_config
-     # rounds delta_reporting_cases), so the back-calculation does too.
+     # The engine applies the case lag in whole days (sample_parameters() rounds
+     # delta_reporting_cases and make_simulation_config() rejects a non-integer),
+     # so the back-calculation does too.
      tau_r_i   <- round(.est_initial_E_I_sample(chain_priors$tau_r))
 
      # Bounds & fallbacks for failed draws (NA or out of support)

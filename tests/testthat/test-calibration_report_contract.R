@@ -237,7 +237,7 @@ test_that("a 1.5.0 run directory is re-rendered: the upgraded file equals what 1
   expect_identical(up$upgrade$weekly_source, "trajectories")
   expect_true(up$upgrade$control_read)
   up$upgrade <- NULL
-  # run.score_start (written after 1.9.1, optional) is not reconstructed: without
+  # run.score_start (written since 1.10.0, optional) is not reconstructed: without
   # it the report shades the burn-in alone, as it did for every older file
   expect_null(up$run$score_start)
   written$run$score_start <- NULL
