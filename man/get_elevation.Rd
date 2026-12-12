@@ -18,7 +18,9 @@ get_elevation(PATHS, iso_codes, method = "median")
 \item{method}{A character string specifying the method to use for calculating elevation statistics. Can be \code{"mean"} or \code{"median"} (default is \code{"median"}).}
 }
 \value{
-A data frame with ISO3 codes, country names, and the calculated mean or median elevation for each country.
+Invisibly, a data frame with columns \code{country}, \code{iso_code} and
+\code{elevation} (the mean or median elevation of each country), also written to
+\code{PATHS$DATA_ELEVATION/country_elevation_<method>.csv}.
 }
 \description{
 This function calculates the mean or median elevation for a given set of ISO3 country codes by loading the downloaded DEM files and extracting raster values within the country's boundary.

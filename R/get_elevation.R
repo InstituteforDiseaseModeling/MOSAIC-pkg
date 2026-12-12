@@ -10,7 +10,9 @@
 #' }
 #' @param method A character string specifying the method to use for calculating elevation statistics. Can be `"mean"` or `"median"` (default is `"median"`).
 #'
-#' @return A data frame with ISO3 codes, country names, and the calculated mean or median elevation for each country.
+#' @return Invisibly, a data frame with columns \code{country}, \code{iso_code} and
+#'   \code{elevation} (the mean or median elevation of each country), also written to
+#'   \code{PATHS$DATA_ELEVATION/country_elevation_<method>.csv}.
 #'
 #' @importFrom exactextractr exact_extract
 #' @importFrom raster raster
@@ -107,4 +109,5 @@ get_elevation <- function(PATHS, iso_codes, method = "median") {
      utils::write.csv(results_df, file = file_path, row.names = FALSE)
      message(glue::glue("Elevation data saved to: {file_path}"))
 
+     invisible(results_df)
 }
