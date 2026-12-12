@@ -22,6 +22,10 @@ The function creates a regular grid of points within the polygon defined by the 
 }
 \examples{
 \dontrun{
+PATHS <- get_paths()
+country_shapefile <- sf::st_read(file.path(PATHS$DATA_SHAPEFILES, "MOZ_ADM0.shp"),
+                                 quiet = TRUE)
+
 # Example usage with distance in kilometers
 grid_points_sf <- generate_country_grid_dist(country_shapefile, distance_km = 50)
 }
