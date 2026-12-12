@@ -276,3 +276,33 @@ test_that("get_location_config matches location names exactly before upper-casin
      expect_error(get_location_config(iso = "Lusaka-2", config = cfg),
                   "not found in config: LUSAKA-2")
 })
+
+test_that("get_location_config subsets beta_jt_multiplier in every shape the engine accepts", {
+     # beta_jt_multiplier (v1.8.0) does not end in "_jt", so it was never subset:
+     # a 2-location subset kept the full 3-row matrix and run_simulation() then
+     # rejected its dimensions.
+     cfg <- MOSAIC::config_simulation_epidemic
+     U <- length(cfg$location_name); nT <- ncol(cfg$psi_jt)
+     cfg$epidemic_threshold <- rep(cfg$epidemic_threshold, U)   # per location, as in config_default
+     keep <- cfg$location_name[c(1L, 3L)]
+     m <- matrix(seq(0.5, 1.5, length.out = U * nT), U, nT)
+     shapes <- list(rows = m, cols = t(m), frame = as.data.frame(m),
+                    vector = c(0.5, 1, 1.5), scalar = 0.8)
+     want <- list(rows = m[c(1L, 3L), , drop = FALSE], cols = t(m)[, c(1L, 3L), drop = FALSE],
+                  frame = as.data.frame(m)[c(1L, 3L), , drop = FALSE],
+                  vector = c(0.5, 1.5), scalar = 0.8)
+     sub_plain <- get_location_config(iso = keep, config = cfg)
+     beta_plain <- MOSAIC::run_simulation(sub_plain, rng = "expected", quiet = TRUE)$results$beta_jt_human
+     for (s in names(shapes)) {
+          cfg_s <- cfg
+          cfg_s$beta_jt_multiplier <- shapes[[s]]
+          sub <- get_location_config(iso = keep, config = cfg_s)
+          expect_identical(sub$beta_jt_multiplier, want[[s]], info = s)
+          res <- expect_no_error(MOSAIC::run_simulation(sub, rng = "expected", quiet = TRUE))$results
+          expect_identical(nrow(res$beta_jt_human), 2L, info = s)
+          if (s == "rows") {
+               # each kept location carries its own row of the multiplier
+               expect_equal(res$beta_jt_human, beta_plain * want$rows, tolerance = 1e-12, info = s)
+          }
+     }
+})

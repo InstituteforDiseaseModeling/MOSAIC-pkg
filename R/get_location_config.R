@@ -166,6 +166,24 @@ get_location_config <- function(iso, config = NULL) {
           out[[l]] <- out[[l]][sel, , drop = FALSE]
      }
 
+     # beta_jt_multiplier (v1.8.0) does not end in "_jt", and the engine takes it
+     # in every shape it takes psi_jt (.sim_time_matrix()): a scalar, left for
+     # the engine to broadcast; a per-location vector; or a matrix (or data
+     # frame) as [locations, days], the orientation preferred when square, or
+     # [days, locations].
+     bm <- out$beta_jt_multiplier
+     if (!is.null(bm)) {
+          if (is.matrix(bm) || is.data.frame(bm)) {
+               if (nrow(bm) == n_original_locations) {
+                    out$beta_jt_multiplier <- bm[sel, , drop = FALSE]
+               } else if (ncol(bm) == n_original_locations) {
+                    out$beta_jt_multiplier <- bm[, sel, drop = FALSE]
+               }
+          } else if (!is.array(bm) && length(bm) == n_original_locations) {
+               out$beta_jt_multiplier <- bm[sel]
+          }
+     }
+
      # Filter epidemic_peaks to the selected ISO codes. laser-cholera v0.13+
      # asserts every iso_code in epidemic_peaks appears in location_name.
      if (!is.null(out$epidemic_peaks) && nrow(out$epidemic_peaks) > 0L) {
