@@ -26,7 +26,6 @@
 #' }
 #'
 #' @examples
-#' \dontrun{
 #' # Single country
 #' get_who_region("NGA")  # Returns "West Africa"
 #' 
@@ -36,7 +35,6 @@
 #' 
 #' # Handle missing/unknown codes
 #' get_who_region(c("NGA", "XXX"))  # Returns c("West Africa", "Unknown")
-#' }
 #'
 #' @export
 get_who_region <- function(iso_codes) {

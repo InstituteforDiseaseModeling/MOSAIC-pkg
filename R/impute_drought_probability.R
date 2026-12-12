@@ -135,6 +135,11 @@ impute_drought_probability <- function(d,
                                         diag_dir         = NULL,
                                         verbose          = TRUE) {
 
+     # mgcv is in Suggests (a recommended package, so nearly always present).
+     if (!requireNamespace("mgcv", quietly = TRUE))
+          stop("impute_drought_probability: package 'mgcv' is required (install.packages('mgcv')).",
+               call. = FALSE)
+
      required <- .impute_drought_probability_required()
      missing_cols <- setdiff(required, names(d))
      if (length(missing_cols) > 0) {

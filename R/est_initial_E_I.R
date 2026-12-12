@@ -398,8 +398,8 @@ est_initial_E_I <- function(PATHS, priors, config, n_samples = 1000,
 #' protections and parameter validation. Warns if E or I exceed 2% of population.
 #'
 #' @examples
-#' \dontrun{
 #' # Example with synthetic data
+#' set.seed(1)
 #' cases <- rpois(60, lambda = 5)
 #' dates <- seq(as.Date("2023-01-01"), by = "day", length.out = 60)
 #' result <- est_initial_E_I_location(
@@ -415,7 +415,6 @@ est_initial_E_I <- function(PATHS, priors, config, n_samples = 1000,
 #'   gamma_1 = 0.2,
 #'   gamma_2 = 0.67
 #' )
-#' }
 #'
 #' @export
 est_initial_E_I_location <- function(cases, dates, population, t0, lookback_days = 60,

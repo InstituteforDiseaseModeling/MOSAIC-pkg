@@ -222,11 +222,6 @@ test_that("sample_from_prior handles truncated normal distribution", {
     parameters = list(mean = 0, sd = 1, a = -2, b = 2)
   )
 
-  # Skip test if truncnorm package not available
-  if (!requireNamespace("truncnorm", quietly = TRUE)) {
-    skip("truncnorm package not available")
-  }
-
   # Single sample
   result <- sample_from_prior(n = 1, prior = prior)
   expect_length(result, 1)
@@ -256,11 +251,6 @@ test_that("sample_from_prior handles truncated normal distribution", {
 })
 
 test_that("sample_from_prior validates truncated normal parameters", {
-  # Skip test if truncnorm package not available
-  if (!requireNamespace("truncnorm", quietly = TRUE)) {
-    skip("truncnorm package not available")
-  }
-
   # Missing required parameters
   prior_missing <- list(
     distribution = "truncnorm",
@@ -335,11 +325,6 @@ test_that("sample_from_prior handles truncnorm package not available", {
 })
 
 test_that("sample_from_prior handles extreme truncated normal bounds", {
-  # Skip test if truncnorm package not available
-  if (!requireNamespace("truncnorm", quietly = TRUE)) {
-    skip("truncnorm package not available")
-  }
-
   # Very tight bounds around the mean
   prior_tight <- list(
     distribution = "truncnorm",

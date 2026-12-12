@@ -73,7 +73,6 @@ write_model_json <- function(object, path, type = c("priors", "posteriors"), val
 #' @return List object containing the parsed JSON
 #'
 #' @examples
-#' \dontrun{
 #' priors_file <- file.path(tempdir(), "priors.json")
 #' write_model_json(priors_default, priors_file, type = "priors")
 #'
@@ -82,7 +81,7 @@ write_model_json <- function(object, path, type = c("priors", "posteriors"), val
 #'
 #' # Read with simplification (not recommended for priors/posteriors)
 #' data <- read_model_json(priors_file, simplify = TRUE)
-#' }
+#' unlink(priors_file)
 #'
 #' @export
 read_model_json <- function(path, simplify = FALSE, validate = TRUE) {
@@ -120,15 +119,14 @@ read_model_json <- function(path, simplify = FALSE, validate = TRUE) {
 #' @return TRUE if valid (invisibly), otherwise stops with error
 #'
 #' @examples
-#' \dontrun{
 #' # Validate a priors file
 #' priors_file <- file.path(tempdir(), "priors.json")
 #' write_model_json(priors_default, priors_file, type = "priors")
 #' validate_priors_json(priors_file)
+#' unlink(priors_file)
 #'
 #' # Validate a priors object
 #' validate_priors_json(priors_default)
-#' }
 #'
 #' @export
 validate_priors_json <- function(priors_object, verbose = TRUE) {
@@ -284,7 +282,6 @@ validate_priors_json <- function(priors_object, verbose = TRUE) {
 #' @return Invisibly returns the output path
 #'
 #' @examples
-#' \dontrun{
 #' priors_file <- file.path(tempdir(), "priors.json")
 #' write_model_json(priors_default, priors_file, type = "priors")
 #'
@@ -292,8 +289,9 @@ validate_priors_json <- function(priors_object, verbose = TRUE) {
 #' clean_priors_json(priors_file)
 #'
 #' # Clean to a new file without backup
-#' clean_priors_json(priors_file, file.path(tempdir(), "clean_priors.json"), backup = FALSE)
-#' }
+#' clean_file <- file.path(tempdir(), "clean_priors.json")
+#' clean_priors_json(priors_file, clean_file, backup = FALSE)
+#' unlink(c(priors_file, paste0(priors_file, ".bak"), clean_file))
 #'
 #' @export
 clean_priors_json <- function(input_path, output_path = input_path, backup = TRUE) {

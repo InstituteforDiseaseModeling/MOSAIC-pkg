@@ -7,7 +7,7 @@
 #
 #   1. It is the engine invocation site for the ensemble path. The A-4 cutover
 #      to the R transmission model swapped the engine here and nowhere else in
-#      this file (see migrate-laser-r.md, phase A-4).
+#      this file (see dev/migrate-laser-r.md, phase A-4).
 #   2. PSOCK workers resolve it from the loaded MOSAIC namespace, so the task
 #      closure carries no function payload and needs no clusterExport().
 #   3. It is the seam the ensemble tests mock. Until v0.67.0 those tests fed

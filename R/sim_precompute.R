@@ -3,7 +3,7 @@
 #' These four matrices are pure functions of the config with no randomness
 #' involved, which makes them the sharpest part of the parity story: they can be
 #' checked against the Python oracle exactly, with no PRNG to align first
-#' (Tier A, \code{migrate-laser-r.md} section 7). Between them they validate the
+#' (Tier A, \code{dev/migrate-laser-r.md} section 7). Between them they validate the
 #' gravity model, the two-harmonic seasonality, the psi-normalisation and the
 #' beta-CDF decay map.
 #'

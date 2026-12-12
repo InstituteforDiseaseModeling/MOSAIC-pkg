@@ -198,6 +198,17 @@ process_CFR_data <- function(PATHS, min_obs) {
      }
      fit <- stats::optim(log(c(a0, b0)), obj, method = "Nelder-Mead",
                          control = list(reltol = 1e-12, maxit = 5000))
+     # At reltol = 1e-12 the simplex can shrink to the resolution of qbeta()
+     # before the tolerance is met, and Nelder-Mead then stops without reporting
+     # convergence: code 10 (degeneracy) for 11 of 135 large deaths/cases pairs
+     # on macOS, each already at the optimum, and for 24000 deaths in 1.2e6 cases
+     # on Ubuntu CI. A BFGS polish from that point settles it: it converges at
+     # once at an optimum (those 11 shapes move by under 1e-14) and moves the
+     # point when it is not one. Fits Nelder-Mead reports converged are untouched.
+     if (fit$convergence != 0L && is.finite(fit$value)) {
+          fit <- stats::optim(fit$par, obj, method = "BFGS",
+                              control = list(reltol = 1e-12, maxit = 1000))
+     }
      if (fit$convergence != 0L || !is.finite(fit$value)) {
           warning("Beta fit to the CFR interval did not converge (", deaths, " deaths in ",
                   cases, " cases); using the Jeffreys posterior.", call. = FALSE)

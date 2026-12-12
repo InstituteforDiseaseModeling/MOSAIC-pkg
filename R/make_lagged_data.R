@@ -19,11 +19,9 @@
 #' @importFrom purrr map
 #'
 #' @examples
-#' \dontrun{
-#' # Example usage of create_lagged_data:
+#' # Example usage of make_lagged_data:
 #' data <- data.frame(var1 = 1:10, var2 = 11:20)
 #' make_lagged_data(data, lags = 1:2)
-#' }
 #'
 #' @export
 

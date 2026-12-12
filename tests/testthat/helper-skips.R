@@ -143,15 +143,14 @@ skip_if_few_cores <- function(min_workers = 4L) {
                             min_workers + 2L, nc))
 }
 
-# --- Prior-availability skip (rho_deaths default may predate data-raw rebuild) -
+# --- Root skip for the rho_deaths sample_parameters() tests --------------------
 
+# The rho_deaths tests call sample_parameters() without PATHS, which needs a
+# root (it calls get_paths()). priors_default carries the rho_deaths prior, so
+# the former "not yet populated" skip could never fire and was removed.
 skip_if_no_rho_deaths_prior <- function() {
   testthat::skip_if(is.null(getOption("root_directory")),
                     "MOSAIC root directory not set")
-  pri <- tryCatch(MOSAIC::priors_default, error = function(e) NULL)
-  if (is.null(pri) || is.null(pri$parameters_global$rho_deaths)) {
-    testthat::skip("priors_default$parameters_global$rho_deaths not yet populated (data-raw rebuild pending)")
-  }
 }
 
 # --- Nested-parallel guard ---------------------------------------------------

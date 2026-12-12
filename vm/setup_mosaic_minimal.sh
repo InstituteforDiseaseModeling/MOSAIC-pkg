@@ -18,7 +18,7 @@ echo "Detected OS: Ubuntu $OS_VERSION"
 echo ""
 
 # Clean up previous failed installations
-echo "[0/3] Cleaning up previous installation attempts..."
+echo "[0/4] Cleaning up previous installation attempts..."
 rm -rf ~/.local/share/r-miniconda 2>/dev/null || true
 rm -rf ~/.virtualenvs 2>/dev/null || true
 rm -rf ~/.conda 2>/dev/null || true
@@ -26,7 +26,7 @@ echo "Cleanup complete"
 echo ""
 
 # System libraries
-echo "[1/3] Installing system dependencies..."
+echo "[1/4] Installing system dependencies..."
 sudo apt-get update
 sudo apt-get install -y \
   git \
@@ -73,13 +73,15 @@ else
 fi
 
 # MOSAIC R package
-echo "[2/3] Installing MOSAIC R package..."
+echo "[2/4] Installing MOSAIC R package..."
 # Install to user library to avoid permission issues
 # This is more portable and doesn't require sudo
 mkdir -p ~/R/library
 Rscript -e "
   .libPaths(c('~/R/library', .libPaths()))
   options(repos = c(CRAN = 'https://cloud.r-project.org'))
+  if (!requireNamespace('remotes', quietly = TRUE))
+    install.packages('remotes', lib = .libPaths()[1])
   remotes::install_github('InstituteforDiseaseModeling/MOSAIC-pkg',
                          dependencies = TRUE,
                          upgrade = 'never',

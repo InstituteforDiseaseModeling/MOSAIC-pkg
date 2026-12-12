@@ -47,6 +47,9 @@
 #' @keywords internal
 #' @noRd
 .psi_fit_predict_lstm <- function(data_bundle, seed = 11L, hyperparams = list()) {
+     if (!requireNamespace("keras3", quietly = TRUE))
+          stop(".psi_fit_predict_lstm: package 'keras3' is required (install.packages('keras3')).",
+               call. = FALSE)
      set.seed(seed)
      tf <- reticulate::import("tensorflow", convert = FALSE)
      # Focus TF's intra/inter-op thread pools (env-driven) BEFORE any op is built

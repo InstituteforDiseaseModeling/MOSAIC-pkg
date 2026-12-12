@@ -16,9 +16,7 @@ A plot showing the effective AIC range as a function of percentile
 Visualizes the relationship between top percentile and effective AIC range
 }
 \examples{
-\dontrun{
 plot_effective_range()
 plot_effective_range(percentiles = seq(1, 20, by = 1))
-}
 
 }

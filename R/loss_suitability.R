@@ -184,6 +184,9 @@
 #' @noRd
 .psi_keras_fit_and_eval <- function(model, lc, hp, data_bundle,
                                     hierarchical = FALSE) {
+     if (!requireNamespace("keras3", quietly = TRUE))
+          stop(".psi_keras_fit_and_eval: package 'keras3' is required (install.packages('keras3')).",
+               call. = FALSE)
      use_fixed <- !is.null(hp$n_epochs_fixed)
 
      # hierarchical models expect (features, country_id, region_id).

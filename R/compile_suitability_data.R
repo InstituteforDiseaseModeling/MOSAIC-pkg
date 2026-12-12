@@ -1408,7 +1408,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      # Source the required-column list from the imputation function itself
      # so the gate cannot drift out of sync with the GAM contract as the
      # formula evolves.
-     gam_required <- MOSAIC:::.impute_flood_probability_required()
+     gam_required <- .impute_flood_probability_required()
      gam_missing  <- setdiff(gam_required, names(d))
      if (isTRUE(include_flood_prob) && length(gam_missing) == 0) {
 
@@ -1485,7 +1485,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      # emdat_cyclone_prob + emdat_cyclone_prob_12w_max (mirroring the flood
      # 12w_max). Gated on include_flood_prob (the hazard-imputation master
      # switch) and on the cyclone GAM's required columns being present.
-     cyc_required <- MOSAIC:::.impute_cyclone_probability_required()
+     cyc_required <- .impute_cyclone_probability_required()
      cyc_missing  <- setdiff(cyc_required, names(d))
      if (isTRUE(include_flood_prob) && length(cyc_missing) == 0) {
           message("Imputing cyclone probability with wind/coastal binomial GAM...")
@@ -1525,7 +1525,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      # antecedent temp/precip deficit (concurrent spei_approx EXCLUDED to avoid
      # circular leakage). Emits drought_prob + drought_prob_26w_mean (slow
      # long-memory integrator).
-     drt_required <- MOSAIC:::.impute_drought_probability_required()
+     drt_required <- .impute_drought_probability_required()
      drt_missing  <- setdiff(drt_required, names(d))
      if (isTRUE(include_flood_prob) && length(drt_missing) == 0) {
           message("Imputing drought probability with teleconnection binomial GAM...")
@@ -1537,7 +1537,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
                output_col     = "drought_prob",
                integrator_col = "drought_prob_26w_mean",
                gam_train_stop = gam_train_stop,
-               climate_obs_stop = MOSAIC:::.drought_climate_obs_stop(PATHS),
+               climate_obs_stop = .drought_climate_obs_stop(PATHS),
                diagnostics    = TRUE,
                diag_dir       = diag_dir_drt,
                verbose        = TRUE

@@ -375,7 +375,10 @@ test_that("round-trip: inflate_priors produces sampleable priors for all familie
     parameters_location = list()
   )
 
-  inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE)
+  # test_unif (min 30, max 365) cannot have its variance doubled and keep
+  # min >= 0, so it is left unchanged with a warning.
+  expect_warning(inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE),
+                 "uniform 'test_unif' yields new_min=.*Skipping")
 
   for (name in names(inflated$parameters_global)) {
     entry <- inflated$parameters_global[[name]]

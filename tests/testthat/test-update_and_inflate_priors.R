@@ -322,8 +322,12 @@ test_that("update_priors: cleaned posteriors have only canonical fields", {
 # 9. Inflation preserves distribution family for all types
 # ---------------------------------------------------------------------------
 test_that("inflate_priors: preserves distribution family for all types", {
+  # p_uniform (min 30, max 365) cannot have its variance doubled and keep
+  # min >= 0 (new min -39.4), so inflate_priors() leaves it unchanged and
+  # warns, here and in the tests below.
   priors <- make_all_family_priors()
-  inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE)
+  expect_warning(inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE),
+                 "uniform 'p_uniform' yields new_min=.*Skipping")
 
   for (name in names(inflated$parameters_global)) {
     orig_dist <- priors$parameters_global[[name]]$distribution
@@ -339,7 +343,8 @@ test_that("inflate_priors: preserves distribution family for all types", {
 # ---------------------------------------------------------------------------
 test_that("inflate_priors: variance increases for all non-uniform families", {
   priors <- make_all_family_priors()
-  inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE)
+  expect_warning(inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE),
+                 "uniform 'p_uniform' yields new_min=.*Skipping")
 
   set.seed(123)
   n <- 10000
@@ -369,7 +374,8 @@ test_that("inflate_priors: variance increases for all non-uniform families", {
 # ---------------------------------------------------------------------------
 test_that("inflate_priors: mean approximately preserved for all families", {
   priors <- make_all_family_priors()
-  inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE)
+  expect_warning(inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE),
+                 "uniform 'p_uniform' yields new_min=.*Skipping")
 
   set.seed(456)
   n <- 10000
@@ -405,7 +411,8 @@ test_that("inflate_priors: mean approximately preserved for all families", {
 # ---------------------------------------------------------------------------
 test_that("inflate_priors: all inflated params produce finite samples", {
   priors <- make_all_family_priors()
-  inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE)
+  expect_warning(inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE),
+                 "uniform 'p_uniform' yields new_min=.*Skipping")
 
   for (name in names(inflated$parameters_global)) {
     entry <- inflated$parameters_global[[name]]
@@ -454,7 +461,8 @@ test_that("inflate_priors: gompertz inflation produces valid positive samples", 
 # ---------------------------------------------------------------------------
 test_that("inflate_priors: location params inflate and remain sampleable", {
   priors <- make_all_family_priors()
-  inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE)
+  expect_warning(inflated <- inflate_priors(priors, inflation_factor = 2.0, verbose = FALSE),
+                 "uniform 'p_uniform' yields new_min=.*Skipping")
 
   for (pname in names(inflated$parameters_location)) {
     for (iso in names(inflated$parameters_location[[pname]]$location)) {

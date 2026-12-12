@@ -32,8 +32,11 @@ skipped and the CSV is not (re)written.}
 
 \item{max_params}{Maximum number of parameters to display. Default 30.}
 
-\item{n_samples}{Maximum number of posterior draws to use. Samples are drawn with
-replacement using importance weights. Default 2000.}
+\item{n_samples}{Maximum number of posterior draws to use, passed to
+\code{\link{calc_model_parameter_sensitivity}}: distinct draws chosen
+without replacement, with probability proportional to the ensemble members'
+weights, and at most their Kish ESS (fewer than 200 draws use the
+U-statistic). Not used when \code{sensitivity} is supplied. Default 2000.}
 
 \item{kernel}{Kernel type for input parameters passed to
 \code{\link[sensitivity]{sensiHSIC}}. One of \code{"rbf"} (default),

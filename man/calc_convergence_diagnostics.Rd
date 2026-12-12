@@ -205,7 +205,6 @@ ESS proportion instead:
 }
 
 \examples{
-\dontrun{
 # After running BFRS calibration and calculating metrics
 # Per-parameter ESS, e.g. from calc_model_ess_parameter()
 param_ess_df <- data.frame(parameter = c("phi_1", "gamma_1", "iota"),
@@ -232,12 +231,13 @@ diagnostics <- calc_convergence_diagnostics(
 # Save to JSON. digits = NA preserves full numerical precision;
 # the default digits = 4 silently rounds small diagnostic values
 # (p-values, ESS ratios, etc.) to zero.
-jsonlite::write_json(diagnostics, "convergence_diagnostics.json",
+json_file <- file.path(tempdir(), "convergence_diagnostics.json")
+jsonlite::write_json(diagnostics, json_file,
                      pretty = TRUE, auto_unbox = TRUE, digits = NA)
 
 # Check overall status
 print(diagnostics$summary$convergence_status)
-}
+unlink(json_file)
 
 }
 \seealso{

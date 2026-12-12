@@ -37,7 +37,6 @@ This function is based on the sine-cosine form of the Fourier series. For more d
 This function is commonly used for modeling seasonal dynamics in environmental or epidemiological data, where periodic patterns are observed.
 }
 \examples{
-\dontrun{
 # Example usage with weekly data (p = 52 weeks in a year)
 time_points <- 1:52
 beta0 <- 0
@@ -49,6 +48,5 @@ p <- 52
 
 predictions <- fourier_series_double(time_points, beta0, a_1, b_1, a_2, b_2, p)
 print(predictions)
-}
 
 }
