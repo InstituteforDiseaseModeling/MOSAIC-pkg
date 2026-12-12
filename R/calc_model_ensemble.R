@@ -202,6 +202,13 @@
 # socket reports readable (EOF / reset) is caught per-task and recorded as a
 # failed result so the run degrades gracefully on the survivors.
 #
+# Callers reuse one cluster across calls (run_MOSAIC()'s adaptive batches), so
+# a worker that died in an earlier call is still in `cl`. Each call therefore
+# finds such workers before sending anything, and a task whose send fails is
+# requeued for another worker: writing to a dead worker's socket raises
+# "ignoring SIGPIPE signal" / "error writing to connection", which would
+# otherwise end the call, and the run with it.
+#
 # `socketSelect` is base R. The PSOCK send/recv primitives are accessed via
 # `getFromNamespace()` (R CMD check clean; they are stable internal entry
 # points used by parallel's own clusterApplyLB).
@@ -230,12 +237,32 @@
   # worker is never sent another task.
   dead <- logical(n_workers)
 
+  # Workers that died before this call: nothing is in flight yet, so a live
+  # worker's socket has nothing to read, while a dead worker's reads as end of
+  # file. Anything else readable is a result an earlier call stopped before
+  # reading; it is discarded.
+  pending <- tryCatch(
+    socketSelect(lapply(cl, function(node) node$con), write = FALSE, timeout = 0),
+    error = function(e) logical(n_workers))
+  for (w in which(pending)) {
+    if (inherits(tryCatch(recvData(cl[[w]]), error = function(e) e), "error")) dead[w] <- TRUE
+  }
+
   dispatch_to_idle <- function() {
     # Send queued tasks to any worker that is alive AND idle.
     idle <- which(is.na(node_task) & !dead)
     for (w in idle) {
       if (next_task > n) break
-      sendCall(cl[[w]], fun, list(X[[next_task]]), tag = next_task)
+      # A failed send means the worker has died: retire it and leave the task
+      # queued for the next idle worker.
+      sent <- tryCatch({
+        sendCall(cl[[w]], fun, list(X[[next_task]]), tag = next_task)
+        TRUE
+      }, error = function(e) FALSE)
+      if (!sent) {
+        dead[w] <<- TRUE
+        next
+      }
       node_task[w] <<- next_task
       next_task <<- next_task + 1L
     }

@@ -42,6 +42,11 @@ later cluster creation in the same session fail.
 
 \code{.mosaic_stop_cluster()} therefore calls \code{stopCluster()} and then
 SIGKILLs any recorded worker PID that is still a live PSOCK worker.
+
+It stops the workers one at a time: \code{stopCluster()} gives up at the
+first worker it cannot write to, so a dead worker the master had already
+written to left every worker after it running. A dead worker's connection is
+closed without writing to it.
 }
 \section{Why the PIDs are collected up front}{
 

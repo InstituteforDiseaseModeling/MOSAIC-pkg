@@ -16,6 +16,11 @@
 #' \code{.mosaic_stop_cluster()} therefore calls \code{stopCluster()} and then
 #' SIGKILLs any recorded worker PID that is still a live PSOCK worker.
 #'
+#' It stops the workers one at a time: \code{stopCluster()} gives up at the
+#' first worker it cannot write to, so a dead worker the master had already
+#' written to left every worker after it running. A dead worker's connection is
+#' closed without writing to it.
+#'
 #' @section Why the PIDs are collected up front:
 #' The PIDs cannot be asked for at teardown time in the case that matters --
 #' \code{clusterEvalQ(cl, Sys.getpid())} would queue behind the very task that
@@ -46,7 +51,19 @@
           if (is.null(pids)) pids <- .mosaic_cluster_worker_pids(cl)
      }
 
-     try(parallel::stopCluster(cl), silent = TRUE)
+     # One worker at a time: stopCluster() gives up at the first worker it
+     # cannot write to, which left every worker after a dead one running. A
+     # dead worker's socket reads as end of file (an idle worker has nothing to
+     # send) and writing to it can raise "ignoring SIGPIPE signal", so it is
+     # only closed. Closing a live worker's connection also ends it.
+     ready <- tryCatch(
+          socketSelect(lapply(cl, function(node) node$con), write = FALSE, timeout = 0),
+          error = function(e) logical(length(cl)))
+     for (k in seq_along(cl)) {
+          stopped <- !isTRUE(ready[k]) &&
+               !inherits(try(parallel::stopCluster(cl[k]), silent = TRUE), "try-error")
+          if (!stopped) try(close(cl[[k]]$con), silent = TRUE)
+     }
 
      if (!length(pids) || !identical(.Platform$OS.type, "unix")) {
           return(invisible(NULL))

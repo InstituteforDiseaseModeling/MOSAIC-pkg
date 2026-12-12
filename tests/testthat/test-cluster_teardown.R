@@ -99,3 +99,31 @@ test_that("stop_cluster_hard() is a no-op on pids that are not PSOCK workers", {
   expect_true(TRUE)   # reaching here at all is the assertion
   expect_equal(psock_alive(pids), 0L)
 })
+
+test_that("a dead worker does not stop the teardown of the workers after it", {
+  # stopCluster() writes a shutdown message to each worker in turn and gives up
+  # at the first write that fails. Once the master has written to a dead worker
+  # (as the gather did when it sent a task to one) and read its end of file, the
+  # next write raises "ignoring SIGPIPE signal", so every worker after the dead
+  # one kept running. pids = integer(0) leaves out the Linux SIGKILL, so the
+  # shutdown messages alone are tested, on every platform.
+  skip_if_testthat_parallel()
+  skip_on_os("windows")
+  cl <- parallel::makeCluster(3L, type = "PSOCK")
+  pids <- cluster_worker_pids(cl)
+  alive <- function() vapply(pids, function(p) isTRUE(tools::pskill(p, 0L)), logical(1))
+  on.exit(for (p in pids[alive()]) tools::pskill(p, tools::SIGKILL), add = TRUE)
+
+  tools::pskill(pids[1], tools::SIGKILL)
+  Sys.sleep(1)
+  sendCall <- utils::getFromNamespace("sendCall", "parallel")
+  recvData <- utils::getFromNamespace("recvData", "parallel")
+  try(sendCall(cl[[1]], function() 1, list()), silent = TRUE)
+  expect_error(recvData(cl[[1]]))
+
+  n_open <- nrow(showConnections())
+  MOSAIC:::.mosaic_stop_cluster(cl, pids = integer(0))
+  Sys.sleep(1.5)
+  expect_false(any(alive()))
+  expect_identical(nrow(showConnections()), n_open - 3L)   # each worker's connection is closed
+})

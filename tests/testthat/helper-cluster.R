@@ -19,8 +19,10 @@
 # workers the same way. These are thin wrappers so the tests exercise the
 # production code rather than a parallel copy of it.
 #
-# A SIGKILLed worker does NOT need this -- `stopCluster()` handles a dead node
-# fine (verified) -- but the teardown is applied uniformly in the two robustness
+# A SIGKILLed worker does NOT need the kill -- `.mosaic_stop_cluster()` closes a
+# dead node's connection without writing to it (plain `stopCluster()` gives up
+# at a dead node the master has already written to, leaving every worker after
+# it running) -- but the teardown is applied uniformly in the two robustness
 # files rather than only where it is strictly required, because "which of these
 # clusters can wedge" is exactly the thing a future edit gets wrong.
 
