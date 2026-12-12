@@ -12,14 +12,15 @@ reach it and move results. **No secrets here** — just the access pattern. Keys
 | Field | Value |
 |-------|-------|
 | SSH alias | `hedgehog` (defined in `~/.ssh/config`) |
-| User | `jgiles` |
-| FQDN | `hedgehog.westus2.cloudapp.azure.com` |
-| Public IP | `20.3.249.183` (dynamic — can change on restart; prefer the FQDN) |
+| User | `<vm-user>` |
+| FQDN | `<vm-fqdn>` |
+| Public IP | `<vm-ip>` (dynamic — can change on restart; prefer the FQDN) |
 | Key | `~/.ssh/id_ed25519` |
 
+The user name, DNS name and IP come from the team and are kept out of this public repo; the
+commands here and `vm/pull_results.sh` use the alias:
 ```bash
-ssh hedgehog                 # via the config alias (recommended)
-ssh jgiles@hedgehog.westus2.cloudapp.azure.com
+ssh hedgehog
 ```
 
 Prefer the **FQDN over the IP**: the VM is often deallocated/`TEMP`, and a dynamic public IP can
@@ -28,8 +29,8 @@ change on restart while the DNS name follows it.
 `~/.ssh/config` block:
 ```sshconfig
 Host hedgehog
-  HostName hedgehog.westus2.cloudapp.azure.com
-  User jgiles
+  HostName <vm-fqdn>
+  User <vm-user>
   IdentityFile ~/.ssh/id_ed25519
   AddKeysToAgent yes
   ServerAliveInterval 60
@@ -37,14 +38,15 @@ Host hedgehog
 ```
 
 ## Running R on hedgehog (the wrapper)
-hedgehog is Ubuntu 20.04; its system `libstdc++` lacks `GLIBCXX_3.4.29`, which the venv's compiled
-wheels (pyarrow / numba / laser_core) need. **Always run R through the wrapper**, which `LD_PRELOAD`s
-a modern libstdc++:
+hedgehog is Ubuntu 20.04; its system `libstdc++` lacks `GLIBCXX_3.4.29`, which compiled modules in
+the Python env (built against conda-forge's newer libstdc++) need. **Always run R through the
+wrapper**, which `LD_PRELOAD`s a modern libstdc++:
 ```bash
 ~/bin/r-mosaic-Rscript script.R     # batch
 ~/bin/r-mosaic-R                     # interactive
 ```
-Plain `Rscript`/`R` will make `check_dependencies()` report "BROKEN" and laser-cholera won't import.
+Under plain `Rscript`/`R` those modules can fail to import, and `check_dependencies()` reports
+"BROKEN". Simulation and calibration import no Python, so only the suitability model is exposed.
 
 Regenerate the wrappers with the tracked `vm/make_wrappers.sh` (`bash vm/make_wrappers.sh`), which
 serves both VMs — every `LD_PRELOAD` is `[ -f ]`-guarded, so the dugong-only libexpat/libssl
@@ -59,7 +61,7 @@ scripts now guard against this. If you ever see that error, check `head -1 ~/bin
 is `#!/usr/bin/env bash` at column 0, or prefix `bash` as a stop-gap.)
 
 ## Results layout
-- Home: `/home/jgiles/`
+- Home: `~` (`/home/<vm-user>/`)
 - Calibration results: `~/MOSAIC/output/individual/*.tar.gz`
 - `vm/launch_mosaic.R` and `vm/launch_mosaic_individual.R` print the exact `scp` pull commands.
 
@@ -96,7 +98,7 @@ A multi-hour calibration MUST survive an SSH disconnect. Two options:
   host key + wiped `authorized_keys`). Log in with your password, then re-register the key **from
   your Mac** (not from the VM):
   ```bash
-  ssh-copy-id -i ~/.ssh/id_ed25519.pub jgiles@hedgehog.westus2.cloudapp.azure.com
+  ssh-copy-id -i ~/.ssh/id_ed25519.pub hedgehog
   ```
 - **VM deallocated / not reachable** → start it (needs a current `az login`):
   ```bash

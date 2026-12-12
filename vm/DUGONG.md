@@ -18,25 +18,26 @@ requires the `r-mosaic-*` LD_PRELOAD wrapper (see "Running R on dugong" below): 
 | Field | Value |
 |-------|-------|
 | SSH alias | `dugong` (defined in `~/.ssh/config`) |
-| User | `jgiles` |
-| Public IP | `52.183.44.192` (no FQDN/PTR resolves; unchanged over 3 deallocate/start cycles, 2026-11-23) |
+| User | `<vm-user>` |
+| Public IP | `<vm-ip>` (no FQDN/PTR resolves; unchanged over 3 deallocate/start cycles, 2026-11-23) |
 | Key | `~/.ssh/id_ed25519` |
 
+The user name and IP come from the team and are kept out of this public repo; the commands here and
+`vm/dugong_power.sh` use the alias:
 ```bash
-ssh dugong                       # via the config alias (recommended)
-ssh jgiles@52.183.44.192
+ssh dugong
 ```
 
 No DNS name resolves for dugong (the `*.cloudapp.azure.com` guess is NXDOMAIN and there is no PTR),
 so the SSH config is keyed on the **IP**. It has survived deallocation so far; if it ever changes,
-`vm/dugong_power.sh up` will start dugong but SSH will not answer — update `HostName` below. If a
-DNS name is later assigned, prefer it over the raw IP.
+`vm/dugong_power.sh up` will start dugong but SSH will not answer — update `HostName` in your
+`~/.ssh/config`. If a DNS name is later assigned, prefer it over the raw IP.
 
 `~/.ssh/config` block:
 ```sshconfig
 Host dugong
-  HostName 52.183.44.192
-  User jgiles
+  HostName <vm-ip>
+  User <vm-user>
   IdentityFile ~/.ssh/id_ed25519
   AddKeysToAgent yes
   ServerAliveInterval 60
@@ -74,8 +75,9 @@ fixes it. So **always run MOSAIC via the wrapper**:
 ```
 The wrapper `LD_PRELOAD`s the venv `libexpat.so.1` (and `libstdc++.so.6`, harmless here), sets
 `R_LIBS_USER=~/R/library` and `RETICULATE_PYTHON`. `check_dependencies()` and TensorFlow-only work
-pass without it, which masks the problem — use the wrapper anyway. (Since v0.68.0 simulation is pure R
-and imports no Python, so the pyexpat conflict should now only reach the TensorFlow psi path. Unverified.) Recreate it with the tracked `vm/make_wrappers.sh` (`bash vm/make_wrappers.sh` on the VM) if lost.
+pass without it, which masks the problem — use the wrapper anyway. Simulation and calibration import
+no Python, so the conflict can only reach the TensorFlow psi path. Recreate the wrapper with the
+tracked `vm/make_wrappers.sh` (`bash vm/make_wrappers.sh` on the VM) if lost.
 
 The wrapper ALSO passes `--max-connections=512`. R fixes its connection table at startup (128 slots,
 3 for stdin/stdout/stderr) and each PSOCK worker holds one, so a default R build caps a cluster at
@@ -100,7 +102,7 @@ NOTE: `install_dependencies()` needs conda configured for **conda-forge only** (
 gotchas) or it dies on the Anaconda commercial-channel ToS.
 
 ## Results layout
-- Home: `/home/jgiles/`
+- Home: `~` (`/home/<vm-user>/`)
 - Calibration results: `~/MOSAIC/output/<DIR>/` (`1_inputs/`, `2_calibration/`, `3_results/`).
 - `vm/pull_results.sh` only **fetches** a pre-existing `*.tar.gz` — it does NOT compress. For a plain
   `run_MOSAIC`, tar first then pull (see hedgehog notes); set `HEDGEHOG_REMOTE_DIR` if not using the
@@ -123,9 +125,9 @@ A multi-hour calibration MUST survive an SSH disconnect:
 - **`tmux` (interactive humans):** `tmux new -s mosaic` (detach Ctrl-b d; reattach `tmux attach -t mosaic`).
 
 ## Backend
-Use **local PSOCK** (omit `dask_spec`); `control$parallel$n_cores` is the sim parallelism — dugong has
-176 cores / 1.5 TiB, so you can run very wide. The Coiled hybrid path is currently scientifically
-invalid (issue #113); use local PSOCK.
+`run_MOSAIC()` runs its simulations on a local PSOCK cluster, and `control$parallel$n_cores` sets its
+size. dugong has 176 cores / 1.5 TiB, so you can run very wide (the wrapper's
+`--max-connections=512`, above, is what lets a cluster go past ~125 workers).
 
 ## Troubleshooting
 - **`ssh dugong` times out** → dugong is deallocated (normal when idle): `vm/dugong_power.sh up`.

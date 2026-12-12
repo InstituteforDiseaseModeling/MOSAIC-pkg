@@ -19,8 +19,12 @@ same MOSAIC-data directory.
 |---|---|
 | `pred_psi_suitability_day.csv` (the source of `psi_jt`) | `6b776f2c6e18bc1b5bcc0510def5f300` |
 | `pred_psi_suitability_week.csv` | `2cc936309282a3a7f23c68dcb2c9c0eb` |
-| `psi_suitability_config.json` (the run manifest without its per-fold predictions) | `4295651d43ee941565a04e8bba14fb01` |
+| `psi_suitability_config.json` (the run manifest without its per-fold predictions) | `3f87b7cf5f60b8fddfc0afdc242c4d76` |
 | `data_psi_suitability.csv` (gitignored, local only) | `a3a5c0554d55f81e3c67a8922a0a4d11` |
+
+The manifest's `provenance.source_csv` gives the panel's path on dugong relative to the home
+directory (`~/psi_v190/panel_E/...`). With the absolute path it was written with, its md5 is
+`4295651d43ee941565a04e8bba14fb01`, the value in the bundle's `PROVENANCE.md`; no other byte differs.
 
 The `psi_jt` fingerprint of `config_default` v8.0 (md5 of its values as little-endian doubles,
 the bundle's `psi_fingerprint.R`) is `cc8a579aac7d3afd332423f656c16e1c`. The other psi files in
