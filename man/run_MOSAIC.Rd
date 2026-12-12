@@ -61,8 +61,8 @@ missing id within the target is re-run so the exact target is met. With
 earlier run's \code{2_calibration/samples.parquet} are moved to
 \code{2_calibration/samples_stale_<time>/} (never pooled), and the
 post-calibration artifacts of an earlier run into the same directory
-(\code{summary.json}, the ensembles, ...) are removed, before sampling
-starts.
+(\code{summary.json}, the ensembles, ...) and its resume checkpoint are
+removed, before sampling starts.
 
 \strong{Post-calibration resume (MOSAIC 1.5.0).} Once sampling has
 finished, the shards are combined into \code{2_calibration/samples.parquet}

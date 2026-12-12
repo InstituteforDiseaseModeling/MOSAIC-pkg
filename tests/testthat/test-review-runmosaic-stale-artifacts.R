@@ -185,3 +185,60 @@ test_that("a fresh run into a finished directory clears the earlier run before i
   sm <- jsonlite::read_json(file.path(d, "3_results", "summary.json"))
   expect_true(isTRUE(sm$resumed))
 })
+
+test_that("a fresh run removes an interrupted run's resume checkpoint before it samples", {
+  # A fresh run (resume = FALSE, clean_output = FALSE) into a directory left by
+  # an interrupted auto-mode run kept that run's resume_checkpoint.rds and
+  # run_state.json until it saved its own, after its first batch. Killed before
+  # then, a resume restored the earlier run's batch count and convergence
+  # history over the new run's draws: one check counted twice and every later
+  # batch numbered one too high (2026-12 shelf review, follow-up 2).
+  skip_on_cran()
+  skip_if_not_installed("arrow")
+  local_test_root()
+  calib <- list(max_simulations_total = 180L)   # three batches of 60
+  kill <- function(...) stop(structure(class = c("mosaic_test_kill", "condition"),
+                                       list(message = "test kill", call = NULL)))
+  d <- withr::local_tempdir()
+  state_dir <- file.path(d, "2_calibration", "state")
+
+  # An earlier run, killed once its second batch was checked and saved.
+  save_checkpoint <- MOSAIC:::.mosaic_save_checkpoint
+  n_saved <- 0L
+  killed <- tryCatch(
+    testthat::with_mocked_bindings(
+      .stub_run_mosaic(d, mode = "auto", calib_extra = calib),
+      .mosaic_save_checkpoint = function(state, checkpoint_file) {
+        save_checkpoint(state, checkpoint_file)
+        n_saved <<- n_saved + 1L
+        if (n_saved == 2L) kill()
+        invisible(checkpoint_file)
+      }, .package = "MOSAIC"),
+    mosaic_test_kill = function(c) c)
+  expect_s3_class(killed, "mosaic_test_kill")
+  expect_true(file.exists(file.path(state_dir, "resume_checkpoint.rds")))
+
+  # A fresh run into the same directory, killed in its first batch, before it
+  # saves any state of its own.
+  killed <- tryCatch(
+    testthat::with_mocked_bindings(
+      .stub_run_mosaic(d, mode = "auto", calib_extra = calib, clean_output = FALSE),
+      .mosaic_save_state = kill, .package = "MOSAIC"),
+    mosaic_test_kill = function(c) c)
+  expect_s3_class(killed, "mosaic_test_kill")
+  expect_false(file.exists(file.path(state_dir, "resume_checkpoint.rds")))
+  expect_false(file.exists(file.path(state_dir, "run_state.json")))
+
+  # Resumed, it checks each of its own batches once, numbered from 1. It is
+  # stopped again where sampling ends, when run_state.json holds the whole
+  # sampling history.
+  killed <- tryCatch(
+    testthat::with_mocked_bindings(
+      .stub_run_mosaic(d, mode = "auto", calib_extra = calib, resume = TRUE),
+      .mosaic_write_sampling_marker = kill, .package = "MOSAIC"),
+    mosaic_test_kill = function(c) c)
+  expect_s3_class(killed, "mosaic_test_kill")
+  hist <- jsonlite::read_json(file.path(state_dir, "run_state.json"))$convergence_history
+  expect_identical(vapply(hist, function(e) as.integer(e$batch), 1L), 1:3)
+  expect_identical(vapply(hist, function(e) as.numeric(e$n), 1), c(60, 120, 180))
+})

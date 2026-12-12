@@ -658,8 +658,8 @@
 #'   earlier run's \code{2_calibration/samples.parquet} are moved to
 #'   \code{2_calibration/samples_stale_<time>/} (never pooled), and the
 #'   post-calibration artifacts of an earlier run into the same directory
-#'   (\code{summary.json}, the ensembles, ...) are removed, before sampling
-#'   starts.
+#'   (\code{summary.json}, the ensembles, ...) and its resume checkpoint are
+#'   removed, before sampling starts.
 #'
 #'   \strong{Post-calibration resume (MOSAIC 1.5.0).} Once sampling has
 #'   finished, the shards are combined into \code{2_calibration/samples.parquet}
@@ -1072,6 +1072,11 @@ run_MOSAIC <- function(config,
     # A fresh run has not finished sampling: an earlier run's marker must not
     # let a later resume skip this run's sampling.
     unlink(.mosaic_sampling_marker_file(dirs), force = TRUE)
+    # Nor may an interrupted earlier run's resume checkpoint and run_state.json
+    # stand until this run saves its own after its first batch: a resume after
+    # a kill in that batch restored the earlier run's batch count and
+    # convergence history over this run's draws.
+    unlink(file.path(dirs$cal_state, c("resume_checkpoint.rds", "run_state.json")), force = TRUE)
     # Nor may an earlier run's outputs (summary.json, the ensembles, ...) stay
     # beside this run's inputs while it samples: a run killed then read as the
     # earlier, finished run.
