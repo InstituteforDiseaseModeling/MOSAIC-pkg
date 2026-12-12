@@ -154,8 +154,9 @@ skip_if_no_rho_deaths_prior <- function() {
 # testthat's own result IPC and crashes the worker ("unknown type ..." /
 # "no restore method available"). These tests skip when the outer suite is
 # parallel -- their inner-parallel behavior is still covered by the serial
-# fast-tier run and the nightly slow tier (which can run serially). This is the
-# CLAUDE.md BLAS-style nesting landmine: do not nest parallel-over-parallel.
+# fast-tier run in CI and by the slow tier (serial, on manual dispatch).
+# This is the CLAUDE.md BLAS-style nesting landmine: do not nest
+# parallel-over-parallel.
 .testthat_running_parallel <- function() {
   # testthat parallel workers are callr subprocesses; callr sets
   # CALLR_IS_RUNNING in every child. It is empty in a serial devtools::test()
@@ -175,8 +176,8 @@ skip_if_testthat_parallel <- function() {
 
 # Skip genuinely-slow, non-engine tests unless MOSAIC_RUN_SLOW_TESTS is set.
 # Mirrors the existing MOSAIC_RUN_INTEGRATION / MOSAIC_RUN_KERAS_TESTS gating:
-# the default PR / R CMD check run is the fast tier; the scheduled job sets the
-# env var to exercise the slow tier.
+# the default PR / R CMD check run is the fast tier; a manual dispatch of the
+# R-CMD-check workflow sets the env var to exercise the slow tier.
 skip_if_slow <- function() {
   if (!nzchar(Sys.getenv("MOSAIC_RUN_SLOW_TESTS"))) {
     testthat::skip("slow test (set MOSAIC_RUN_SLOW_TESTS=1 to run)")

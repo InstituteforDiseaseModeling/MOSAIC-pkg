@@ -60,7 +60,7 @@ test_that("a crashed worker PROCESS does not hang the master and degrades gracef
   # and stops with the stall error. Returning at all shows the death was
   # caught; returning well inside the timeout shows it was caught when it
   # happened, not by the timeout. The timeout is long so that a slow, loaded
-  # machine (a macOS nightly took 20 s for what takes 0.2 s here) cannot reach
+  # machine (a macOS CI run took 20 s for what takes 0.2 s here) cannot reach
   # the bound without a real regression.
   idle <- 90
   t0 <- Sys.time()
