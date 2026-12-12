@@ -140,18 +140,6 @@ test_that("PPC legacy mode reads engine matrices as [locations, days]", {
   expect_true(any(grepl("Extracted data for 2 location\\(s\\)", msgs)))
 })
 
-# --- plotting-17: a drawing error must not leave a PDF device open -------------
-
-test_that("plot_model_convergence_status closes its PDF device on error", {
-  rd <- withr::local_tempdir()
-  pd <- withr::local_tempdir()
-  before <- grDevices::dev.list()
-  bad <- list(metrics_data = data.frame(metric = "ess", value = 1))   # malformed status
-  expect_error(suppressWarnings(plot_model_convergence_status(rd, pd, status = bad,
-                                                              verbose = FALSE)))
-  expect_identical(grDevices::dev.list(), before)
-})
-
 # --- plotting-08: suitability figures plot the canonical psi -------------------
 
 test_that("suitability figures plot psi, falling back to pred_smooth", {

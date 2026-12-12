@@ -132,8 +132,8 @@ legacy tier verdict \code{tier_status})}
 \item{likelihood_concentration, weight_health}{When supplied}
 }
 
-The returned list is ready for JSON serialization and contains all information
-needed for visualization by \code{\link{plot_model_convergence_status}}.
+The returned list is ready for JSON serialization; \code{run_MOSAIC()} writes
+it to \code{convergence_diagnostics.json}.
 }
 \description{
 Assembles the convergence diagnostics of a BFRS calibration
@@ -241,7 +241,7 @@ unlink(json_file)
 
 }
 \seealso{
-\code{\link{plot_model_convergence_status}},
+\code{\link{plot_model_calibration_report}},
 \code{\link{calc_model_ess}},
 \code{\link{calc_model_agreement_index}}
 

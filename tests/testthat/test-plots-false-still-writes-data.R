@@ -2,9 +2,9 @@
 # P4 regression: the data layer is decoupled from plotting.
 #
 # run_MOSAIC(plots = FALSE) and run_MOSAIC(plots = TRUE) must produce identical
-# DATA artifacts (predictions_*.csv, parameter_sensitivity.csv,
-# convergence_status.csv); plots gate ONLY the figures. This test is ENGINE-FREE
-# (no laser-cholera, no calibration, no skip-on-CI): it synthesizes fixtures and
+# DATA artifacts (predictions_*.csv, parameter_sensitivity.csv); plots gate ONLY
+# the figures. This test is ENGINE-FREE (no simulation, no calibration, no
+# skip-on-CI): it synthesizes fixtures and
 # calls the data-only writers / assembly helper directly, then asserts the CSVs
 # exist with the byte-identical content the plotters used to produce. See
 # CLAUDE.md lessons #2/#9/#10/#13 and PLAN.md Phase 0.
@@ -58,28 +58,6 @@ make_p4_samples <- function() {
     noise_param = rnorm(n),
     stringsAsFactors = FALSE
   )
-}
-
-# Minimal convergence_diagnostics.json the status-table assembler understands.
-write_p4_diag <- function(dir) {
-  diag <- list(
-    summary = list(total_simulations_original = 200L, n_successful = 200L,
-                   retained_simulations = 180L, percentile_used = 4.0,
-                   convergence_status = "PASS"),
-    metrics = list(
-      ess_retained = list(value = 150, status = "-"),
-      B_size = list(value = 40, status = "pass"),
-      ess_best = list(value = 35, status = "pass"),
-      A_B = list(value = 0.9, status = "pass"),
-      cvw_B = list(value = 0.2, status = "pass")
-    ),
-    targets = list(
-      ess_best = list(value = 30), A_best = list(value = 0.8),
-      cvw_best = list(value = 0.3), max_best_subset = list(value = 50)
-    )
-  )
-  jsonlite::write_json(diag, file.path(dir, "convergence_diagnostics.json"),
-                       pretty = TRUE, auto_unbox = TRUE, digits = NA)
 }
 
 # ---- Predictions CSV: plots-on vs plots-off content identity -----------------
@@ -142,30 +120,4 @@ test_that("calc_model_parameter_sensitivity writes parameter_sensitivity.csv", {
     plot_model_parameter_sensitivity(results_file = sp, output_dir = fig_dir,
                                      sensitivity = res, verbose = FALSE)
   )
-})
-
-# ---- the deprecated convergence-status table still works (one release) -------
-
-test_that("calc_model_convergence_status writes convergence_status.csv, with a deprecation warning", {
-  res_dir <- withr::local_tempdir()
-  out_dir <- withr::local_tempdir()
-  write_p4_diag(res_dir)
-
-  rm(list = intersect(c("calc_model_convergence_status_deprecated", "plot_model_convergence_status_deprecated"),
-                      ls(MOSAIC:::.mosaic_once)), envir = MOSAIC:::.mosaic_once)
-  expect_warning(status <- calc_model_convergence_status(results_dir = res_dir,
-                                                         output_dir = out_dir, verbose = FALSE),
-                 "deprecated since MOSAIC 1.4.0.*plot_model_calibration_report")
-  pd <- withr::local_tempdir()
-  expect_warning(plot_model_convergence_status(res_dir, pd, status = status, verbose = FALSE),
-                 "plot_model_calibration_report")
-  expect_false(is.null(status))
-  expect_true(nrow(status$metrics_data) > 0L)
-
-  csv <- file.path(out_dir, "convergence_status.csv")
-  expect_true(file.exists(csv))
-  df <- utils::read.csv(csv, stringsAsFactors = FALSE)
-  expect_identical(names(df), c("metric", "description", "value", "target", "status"))
-  expect_true("N_sim" %in% df$metric)
-  expect_true("Best Subset (B)" %in% df$metric)
 })

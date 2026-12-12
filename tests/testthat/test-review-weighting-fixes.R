@@ -145,58 +145,6 @@ test_that("B_size_upper still gates a subset above the cap", {
   expect_identical(d$summary$convergence_status, "FAIL")
 })
 
-# ---- weighting-posterior-07: status table shows every gated/reported row ------
-
-test_that("convergence status table includes subset, cap, likelihood-concentration and overall rows", {
-  is_all  <- calc_is_diagnostics(c(0, -1e6 * (1:99)), method = "perplexity")
-  is_best <- calc_is_diagnostics(-(0:19), method = "perplexity")
-  d <- calc_convergence_diagnostics(
-    n_total = 1000, n_successful = 1000, n_retained = 900, n_best_subset = 120,
-    ess_best = 110, A_best = 0.9, cvw_best = 0.5, percentile_used = 12,
-    convergence_tier = "tier_1", target_ess_best = 100, target_A_best = 0.7,
-    target_cvw_best = 1.0, target_max_best_subset = 150,
-    is_diagnostics = list(best = is_best, all = is_all), verbose = FALSE)
-  res_dir <- withr::local_tempdir()
-  jsonlite::write_json(d, file.path(res_dir, "convergence_diagnostics.json"),
-                       auto_unbox = TRUE, pretty = TRUE, digits = NA)
-  st <- suppressWarnings(calc_model_convergence_status(res_dir, verbose = FALSE))   # deprecated (1.4.0)
-  m  <- st$metrics_data
-  expect_true(all(c("Subset Selection", "Best Subset (B)", "Best Subset (B) cap", "ESS_B",
-                    "ESS_IS (all)", "ESS_IS (B)", "Overall") %in% m$Metric))
-  # k-hat is no longer reported (1.3.0); the eta = 1 rows are reference only.
-  expect_false("Pareto k-hat" %in% m$Metric)
-  expect_identical(m$Status[m$Metric == "ESS_IS (all)"], "info")
-  expect_match(m$Description[m$Metric == "ESS_IS (all)"], "reference only")
-  expect_identical(length(st$metric_expressions), nrow(m))
-  expect_identical(m$Value[m$Metric == "Subset Selection"], "12.0%")
-  expect_identical(m$Target[m$Metric == "Subset Selection"], "<=15.0%")
-  expect_identical(m$Status[m$Metric == "Best Subset (B) cap"], "pass")
-  expect_identical(m$Value[m$Metric == "ESS_IS (all)"], "1 of 100")
-  expect_identical(m$Status[m$Metric == "Overall"], tolower(d$summary$convergence_status))
-  expect_false(any(grepl("khat", names(unlist(d$likelihood_concentration)))))
-  expect_null(d$importance_sampling)
-})
-
-test_that("the 1.4.0 status table states each check's target from its thresholds", {
-  set.seed(11)
-  n <- 5000
-  wh <- calc_weight_health(-abs(stats::rnorm(n, sd = 40)), n_obs = 2000,
-                           params = data.frame(a = stats::runif(n), b = stats::runif(n)))
-  d <- calc_convergence_diagnostics(
-    n_total = n, n_successful = n, n_retained = n, n_best_subset = wh$bestfit$n_members,
-    ess_best = wh$bestfit$ess_best, A_best = NA_real_, cvw_best = NA_real_, percentile_used = NA_real_,
-    convergence_tier = "bestfit", weight_health = wh, weighting = "bestfit", verbose = FALSE)
-  res_dir <- withr::local_tempdir()
-  jsonlite::write_json(d, file.path(res_dir, "convergence_diagnostics.json"),
-                       auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null", na = "null")
-  m <- suppressWarnings(calc_model_convergence_status(res_dir, verbose = FALSE))$metrics_data   # deprecated (1.4.0)
-  # informativeness is a share of the draws: its target is the share threshold, not "< 1"
-  expect_identical(m$Target[m$Metric == "Data informativeness"], "< 0.01")
-  expect_identical(m$Status[m$Metric == "Data informativeness"], "warn")     # share ~0.04: flat
-  expect_identical(m$Target[m$Metric == "Validity guard (Pareto k-hat)"], "< 0.5")
-  expect_identical(m$Target[m$Metric == "Monte Carlo error (90th percentile)"], "<= 10%")
-})
-
 # ---- weighting-posterior-08: KL is KL(posterior || prior) (percentile scale) --
 
 test_that("posterior KL is the information gain and ranks identifiability up to log(20)", {
@@ -293,42 +241,6 @@ test_that("all-equal log-likelihoods report a tied tail, not underflow", {
   expect_true(is.na(d$khat))
   expect_match(d$khat_status, "tied")
   expect_no_match(d$khat_status, "underflow")
-})
-
-# ---- weighting-posterior-13: no extrapolation from a non-increasing fit ------
-# (the deprecated calc_bookend_batch_size() keeps its pre-1.4.0 behaviour)
-
-test_that("bookend batch size refuses to extrapolate a declining ESS trajectory", {
-  hist <- list(list(total_sims = 1000, threshold_ess = 300),
-               list(total_sims = 4000, threshold_ess = 281),
-               list(total_sims = 9000, threshold_ess = 260))
-  res <- suppressWarnings(calc_bookend_batch_size(hist, target_ess = 400, max_total_sims = 1e5,
-                                                  target_r_squared = 0.9))
-  expect_identical(res$phase, "no_progress")
-  expect_identical(res$batch_size, 0)
-})
-
-test_that("bookend batch size still predicts from an increasing sqrt trajectory", {
-  # ESS = 20 + 2 * sqrt(n) exactly -> target 420 needs n = 200^2 = 40000
-  n <- c(1000, 4000, 9000, 16000)
-  hist <- lapply(n, function(k) list(total_sims = k, threshold_ess = 20 + 2 * sqrt(k)))
-  # lm() warns "essentially perfect fit" on this exact fixture; that is expected
-  res <- suppressWarnings(calc_bookend_batch_size(hist, target_ess = 420, max_total_sims = 1e6,
-                                                  target_r_squared = 0.9))
-  expect_identical(res$phase, "predictive")
-  expect_identical(res$model, "sqrt")
-  expect_equal(res$batch_size, ceiling((40000 - 16000) * 1.05))
-})
-
-test_that("bookend batch size does not call an over-predicting fit 'complete'", {
-  # sqrt fit puts target 280 at n ~ 8100 < current 9000, but ESS is still 250
-  hist <- lapply(list(c(1000, 100), c(4000, 300), c(9000, 250)),
-                 function(v) list(total_sims = v[1], threshold_ess = v[2]))
-  res <- suppressWarnings(calc_bookend_batch_size(hist, target_ess = 280, max_total_sims = 1e5,
-                                                  target_r_squared = 0.1))
-  expect_identical(res$phase, "low_confidence")
-  expect_identical(res$batch_size, 0)
-  expect_match(res$message, "over-predicts current ESS")
 })
 
 # ---- 1.4.0: no projection from stalled growth ----------------------------------
