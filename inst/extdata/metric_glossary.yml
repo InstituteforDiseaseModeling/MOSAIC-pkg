@@ -196,7 +196,7 @@ report:
     subtitle_unscored: ". Light grey = not scored ({n} weeks)"
     subtitle_burn_in: "; dark grey = {days}-day burn-in."
     subtitle_end: "."
-    subtitle_daily_sums: " Line and bands are sums of daily values (this run did not persist its ensemble arrays), so they differ slightly from what the run itself would have written."
+    subtitle_daily_sums: " Line and any bands are sums of daily values (this run did not persist its ensemble arrays), so on sparse series they can differ markedly from what the run itself would have written: a sum of daily medians stays near zero, and sums of daily bounds are not weekly intervals."
   parameters_page:
     mce_title: "Sampling precision of each posterior mean"
     mce_empty: "No per-parameter Monte Carlo error in the diagnostics file."
@@ -1075,8 +1075,9 @@ metrics:
     definition: >-
       Every complete Monday-to-Sunday week of the window: the observed weekly
       total (points) on the scored weeks, and the ensemble central line with its
-      50% and 95% predictive intervals; summed over locations (without
-      intervals) in a multi-location run.
+      50% and 95% predictive intervals; summed over locations in a
+      multi-location run (without intervals only when an older file was
+      upgraded from daily sums).
     formula: >-
       Each ensemble trajectory (member x stochastic run) is summed to the week,
       X_rw = sum of its daily values x_rt over the week, and weighted by its

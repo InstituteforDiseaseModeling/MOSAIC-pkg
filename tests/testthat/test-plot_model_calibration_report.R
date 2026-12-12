@@ -168,6 +168,20 @@ test_that("the run title stays on the page whatever the location names", {
      expect_identical(title(c("AGO", "BDI", "BEN", "BFA", "BWA")), "AGO ... BWA (5 locations)")
 })
 
+test_that("the weekly-series wording matches what the report draws", {
+     gl <- gl_pkg()
+     # Since 1.5.1 the all-locations row of every run has 50% / 95% bands
+     # (test-calibration_weekly.R); only a file upgraded from daily sums lacks them.
+     def <- gsub("\\s+", " ", gl$definition[gl$key == "fit_time_series"])
+     expect_false(grepl("(without intervals) in a multi", def, fixed = TRUE))
+     expect_match(def, "without intervals only when an older file was upgraded from daily sums", fixed = TRUE)
+     # Schema 2.2: a sum of daily medians hugs zero on sparse series and sums of
+     # daily bounds are not weekly intervals, so the difference is not slight.
+     sub <- MOSAIC:::.mosaic_gl_text(gl, "fit_page", "subtitle_daily_sums")
+     expect_false(grepl("differ slightly", sub, fixed = TRUE))
+     expect_match(sub, "not weekly intervals", fixed = TRUE)
+})
+
 test_that("every metric the report shows has a glossary entry; the appendix shows those and the retired note", {
      gl <- gl_pkg()
      for (id in c("MOZ", "multi", "edge", "edge_pre151")) {

@@ -271,7 +271,7 @@ test_that("without persisted arrays the upgrade falls back to the daily table, a
   expect_identical(on_disk$upgrade$weekly_source, "daily_sums")
   expect_true(file.exists(file.path(d, "3_results", "calibration_diagnostics.pre151.json")))
   expect_true(file.exists(file.path(d, "3_results", "figures", "diagnostics", "calibration_report.pdf")))
-  # the model values differ slightly from the in-run trajectories (disclosed under the series)
+  # the model values differ from the in-run trajectories (disclosed under the series)
   rows_df <- function(x) do.call(rbind, lapply(x, function(r) as.data.frame(lapply(r, function(v) v %||% NA))))
   w_in <- rows_df(written$fit$weekly)
   w_up <- rows_df(on_disk$fit$weekly)
