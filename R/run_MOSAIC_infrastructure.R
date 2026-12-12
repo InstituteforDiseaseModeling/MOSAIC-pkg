@@ -622,6 +622,8 @@
 #' @param dirs Directory structure
 #' @param state Internal calibration state
 #' @param start_time POSIXct start time for wall-clock calculation
+#' @param end_time POSIXct end of the run (default now); run_MOSAIC() passes
+#'   the time its logged runtime ends, so the two agree.
 #' @param config Base simulation config (for provenance fields)
 #' @param nb_dispersion The per-location NB dispersion table.
 #' @param r2_cases_ensemble,r2_deaths_ensemble,bias_ratio_cases_ensemble,bias_ratio_deaths_ensemble
@@ -652,6 +654,7 @@
 #' @return The summary list (invisibly written to \code{3_results/summary.json}).
 #' @noRd
 .mosaic_write_summary_json <- function(dirs, state, start_time, config,
+                                       end_time = Sys.time(),
                                        nb_dispersion = NULL,
                                        r2_cases_ensemble = NA_real_,
                                        r2_deaths_ensemble = NA_real_,
@@ -697,7 +700,7 @@
   auto <- !identical(state$mode, "fixed")
   stopping_rule_met <- if (auto) isTRUE(state$converged) else NA
 
-  wall_time <- as.numeric(difftime(Sys.time(), start_time, units = "secs"))
+  wall_time <- as.numeric(difftime(end_time, start_time, units = "secs"))
 
   summary_obj <- list(
     schema_version = "2",

@@ -176,6 +176,29 @@
   invisible(NULL)
 }
 
+#' Signal a figure the render could not produce
+#'
+#' A warning of class \code{"mosaic_render_failure"}, printed like any other
+#' warning; \code{.mosaic_render_figures()} records the group it came from and
+#' returns it in the \code{"failures"} attribute. Takes the same arguments as
+#' the \code{warning()} calls it replaces.
+#' @param ... Pieces of the message, pasted together.
+#' @param call. Ignored (the condition never carries a call).
+#' @noRd
+.mosaic_render_failure <- function(..., call. = FALSE) {
+  warning(structure(class = c("mosaic_render_failure", "warning", "condition"),
+                    list(message = paste0(...), call = NULL)))
+}
+
+#' The failures a render recorded, as a data frame
+#' @param x List of one-row data frames (group, message).
+#' @return Data frame with columns \code{group} and \code{message}.
+#' @noRd
+.mosaic_render_failures_df <- function(x = list()) {
+  if (!length(x)) return(data.frame(group = character(0), message = character(0), stringsAsFactors = FALSE))
+  do.call(rbind, x)
+}
+
 #' Render all MOSAIC figures from a finished run directory
 #'
 #' Reconstructs every \code{run_MOSAIC()} pipeline figure \strong{from the data
@@ -253,7 +276,15 @@
 #' matching the serial path's per-figure \code{tryCatch}.
 #'
 #' @return Invisibly, a named logical vector indicating which figure groups were
-#'   attempted (\code{TRUE}) vs skipped (\code{FALSE}).
+#'   attempted (\code{TRUE}) vs skipped (\code{FALSE}), with attribute
+#'   \code{"failures"}: a data frame (\code{group}, \code{message}) with one
+#'   row per figure, or set of figures, that an attempted group could not
+#'   produce (a plot that failed, or an input artifact that is missing or
+#'   unreadable). Each is also raised as a warning; zero rows when every figure
+#'   was drawn. Figures a run has no data for by design (mobility figures of a
+#'   single-location run, trajectories of a run with
+#'   \code{capture_trajectories = FALSE}) are skipped with a message and are
+#'   not failures.
 #'
 #' @seealso \code{\link{run_MOSAIC}} (writes the run directory),
 #'   \code{\link{plot_model_ensemble}}, \code{\link{plot_model_ppc}}.
@@ -293,7 +324,8 @@ render_MOSAIC_figures <- function(dir_output,
 
   if (!isTRUE(plots)) {
     if (verbose) message("render_MOSAIC_figures: plots = FALSE; nothing to render.")
-    return(invisible(stats::setNames(logical(0), character(0))))
+    return(invisible(structure(stats::setNames(logical(0), character(0)),
+                               failures = .mosaic_render_failures_df())))
   }
 
   if (missing(dir_output) || is.null(dir_output) || !nzchar(dir_output))
@@ -372,8 +404,8 @@ render_MOSAIC_figures <- function(dir_output,
     }
     for (i in seq_along(res)) {
       if (!is.null(res[[i]]))
-        warning(label, " failed for ", as.character(x[[i]])[1], ": ", res[[i]],
-                call. = FALSE)
+        .mosaic_render_failure(label, " failed for ", as.character(x[[i]])[1], ": ", res[[i]],
+                               call. = FALSE)
     }
     invisible(NULL)
   }
@@ -381,21 +413,21 @@ render_MOSAIC_figures <- function(dir_output,
   # --- Schema-checked .rds loader (P5: load, never rebuild) -------------------
   .load_rds <- function(path, label) {
     if (!file.exists(path)) {
-      warning(label, ": artifact not found (", path, "); skipping figure.",
-              call. = FALSE)
+      .mosaic_render_failure(label, ": artifact not found (", path, "); skipping figure.",
+                             call. = FALSE)
       return(NULL)
     }
     obj <- tryCatch(readRDS(path), error = function(e) {
-      warning(label, ": failed to read ", path, " (", conditionMessage(e),
-              "); skipping figure.", call. = FALSE)
+      .mosaic_render_failure(label, ": failed to read ", path, " (", conditionMessage(e),
+                             "); skipping figure.", call. = FALSE)
       NULL
     })
     if (is.null(obj)) return(NULL)
     sv <- .mosaic_artifact_schema_version(obj)
     if (!is.na(sv) && sv > .MOSAIC_ARTIFACT_SCHEMA_VERSION) {
-      warning(label, ": artifact schema v", sv, " is newer than this package ",
-              "(v", .MOSAIC_ARTIFACT_SCHEMA_VERSION, "); skipping figure.",
-              call. = FALSE)
+      .mosaic_render_failure(label, ": artifact schema v", sv, " is newer than this package ",
+                             "(v", .MOSAIC_ARTIFACT_SCHEMA_VERSION, "); skipping figure.",
+                             call. = FALSE)
       return(NULL)
     }
     obj
@@ -471,10 +503,20 @@ render_MOSAIC_figures <- function(dir_output,
 
   attempted <- stats::setNames(logical(length(valid_groups)), valid_groups)
 
+  # Each figure the render cannot produce raises a "mosaic_render_failure"
+  # warning (.mosaic_render_failure()); the group it came from is recorded here
+  # and returned, so a caller (run_MOSAIC() logs them) sees which groups lost
+  # figures. The warning itself goes on as before.
+  failures <- list()
+  .in_group <- function(group, expr) withCallingHandlers(expr, mosaic_render_failure = function(w) {
+    failures[[length(failures) + 1L]] <<- data.frame(group = group, message = conditionMessage(w),
+                                                     stringsAsFactors = FALSE)
+  })
+
   # ===========================================================================
   # CONVERGENCE
   # ===========================================================================
-  if ("convergence" %in% which) {
+  if ("convergence" %in% which) .in_group("convergence", {
     attempted["convergence"] <- TRUE
     .vmsg("Rendering convergence figures...")
 
@@ -482,7 +524,7 @@ render_MOSAIC_figures <- function(dir_output,
     # (MOSAIC 1.4.0+); a run made before 1.4.0 gets a one-page legacy notice.
     tryCatch(
       .mosaic_render_calibration_report(dir_output, dirs$res_fig_diag, verbose = verbose),
-      error = function(e) warning("calibration report failed: ", conditionMessage(e), call. = FALSE)
+      error = function(e) .mosaic_render_failure("calibration report failed: ", conditionMessage(e), call. = FALSE)
     )
 
     if (file.exists(files$samples)) {
@@ -491,8 +533,8 @@ render_MOSAIC_figures <- function(dir_output,
           files$samples, col_select = dplyr::any_of(c("likelihood", "sim", "iter")))
         plot_model_likelihood(results = results, output_dir = dirs$res_fig_diag,
                               verbose = verbose)
-      }, error = function(e) warning("likelihood curve plot failed: ",
-                                     conditionMessage(e), call. = FALSE))
+      }, error = function(e) .mosaic_render_failure("likelihood curve plot failed: ",
+                                                    conditionMessage(e), call. = FALSE))
     }
 
     # Windowed-metrics figure (from the unconditional CSV).
@@ -501,8 +543,8 @@ render_MOSAIC_figures <- function(dir_output,
         wm <- utils::read.csv(files$wm_csv, stringsAsFactors = FALSE)
         .mosaic_plot_windowed_metrics(
           wm, file.path(dirs$res_fig_diag, "model_fit_windows.png"))
-      }, error = function(e) warning("windowed metrics plot failed: ",
-                                     conditionMessage(e), call. = FALSE))
+      }, error = function(e) .mosaic_render_failure("windowed metrics plot failed: ",
+                                                    conditionMessage(e), call. = FALSE))
     }
 
     # Subset-optimization figure (from subset_opt.rds, written only when the
@@ -517,16 +559,16 @@ render_MOSAIC_figures <- function(dir_output,
           file_prefix = "subset_optimization",
           verbose     = verbose
         ),
-        error = function(e) warning("subset optimization plot failed: ",
-                                    conditionMessage(e), call. = FALSE)
+        error = function(e) .mosaic_render_failure("subset optimization plot failed: ",
+                                                   conditionMessage(e), call. = FALSE)
       )
     }
-  }
+  })
 
   # ===========================================================================
   # POSTERIOR (quantiles, distributions, detail)
   # ===========================================================================
-  if ("posterior" %in% which) {
+  if ("posterior" %in% which) .in_group("posterior", {
     attempted["posterior"] <- TRUE
     .vmsg("Rendering posterior figures...")
 
@@ -537,12 +579,12 @@ render_MOSAIC_figures <- function(dir_output,
           output_dir = dirs$res_fig_post,
           verbose    = verbose
         ),
-        error = function(e) warning("posterior quantiles plot failed: ",
-                                    conditionMessage(e), call. = FALSE)
+        error = function(e) .mosaic_render_failure("posterior quantiles plot failed: ",
+                                                   conditionMessage(e), call. = FALSE)
       )
     } else {
-      warning("posterior quantiles: ", files$quantiles, " not found; skipping.",
-              call. = FALSE)
+      .mosaic_render_failure("posterior quantiles: ", files$quantiles, " not found; skipping.",
+                             call. = FALSE)
     }
 
     if (file.exists(files$priors) && file.exists(files$posteriors)) {
@@ -555,16 +597,16 @@ render_MOSAIC_figures <- function(dir_output,
       )
       if (is.null(cl) || length(cl) < 2L || is.null(dist_locs) || length(dist_locs) < 2L) {
         tryCatch(do.call(plot_model_distributions, .dist_args),
-                 error = function(e) warning("distributions plot failed: ",
-                                             conditionMessage(e), call. = FALSE))
+                 error = function(e) .mosaic_render_failure("distributions plot failed: ",
+                                                            conditionMessage(e), call. = FALSE))
       } else {
         # Global page first (it is a single figure, not per-location), then fan
         # the per-location pages out. `locations = character(0)` renders only the
         # global page; a location vector renders only those locations.
         tryCatch(do.call(plot_model_distributions,
                          c(.dist_args, list(locations = character(0)))),
-                 error = function(e) warning("distributions plot failed (global): ",
-                                             conditionMessage(e), call. = FALSE))
+                 error = function(e) .mosaic_render_failure("distributions plot failed (global): ",
+                                                            conditionMessage(e), call. = FALSE))
         .render_map(dist_locs,
                     .mosaic_mk_render_worker("plot_model_distributions",
                                              .dist_args, "locations"),
@@ -595,26 +637,26 @@ render_MOSAIC_figures <- function(dir_output,
       # .MOSAIC_DETAIL_MAX_WORKERS.
       if (is.null(cl) || length(cl) < 2L || is.null(det_locs) || length(det_locs) < 2L) {
         tryCatch(do.call(plot_model_posteriors_detail, .det_args),
-                 error = function(e) warning("posteriors detail plot failed: ",
-                                             conditionMessage(e), call. = FALSE))
+                 error = function(e) .mosaic_render_failure("posteriors detail plot failed: ",
+                                                            conditionMessage(e), call. = FALSE))
       } else {
         sub_cl <- cl[seq_len(min(length(cl), .MOSAIC_DETAIL_MAX_WORKERS))]
         tryCatch(do.call(plot_model_posteriors_detail,
                          c(.det_args, list(locations = character(0)))),
-                 error = function(e) warning("posteriors detail plot failed (global): ",
-                                             conditionMessage(e), call. = FALSE))
+                 error = function(e) .mosaic_render_failure("posteriors detail plot failed (global): ",
+                                                            conditionMessage(e), call. = FALSE))
         .render_map(det_locs,
                     .mosaic_mk_render_worker("plot_model_posteriors_detail",
                                              .det_args, "locations"),
                     "posteriors detail plot", on = sub_cl)
       }
     }
-  }
+  })
 
   # ===========================================================================
   # SENSITIVITY (HSIC + correlation)
   # ===========================================================================
-  if ("sensitivity" %in% which) {
+  if ("sensitivity" %in% which) .in_group("sensitivity", {
     attempted["sensitivity"] <- TRUE
     .vmsg("Rendering parameter sensitivity / correlation figures...")
 
@@ -640,8 +682,8 @@ render_MOSAIC_figures <- function(dir_output,
         } else {
           .plot_sens()
         },
-        error = function(e) warning("parameter sensitivity plot failed: ",
-                                    conditionMessage(e), call. = FALSE)
+        error = function(e) .mosaic_render_failure("parameter sensitivity plot failed: ",
+                                                   conditionMessage(e), call. = FALSE)
       )
       tryCatch(
         plot_model_parameter_correlation(
@@ -651,19 +693,19 @@ render_MOSAIC_figures <- function(dir_output,
           subset_col   = sample_col,
           verbose      = verbose
         ),
-        error = function(e) warning("parameter correlation plot failed: ",
-                                    conditionMessage(e), call. = FALSE)
+        error = function(e) .mosaic_render_failure("parameter correlation plot failed: ",
+                                                   conditionMessage(e), call. = FALSE)
       )
     } else {
-      warning("sensitivity: ", files$samples, " not found; skipping.",
-              call. = FALSE)
+      .mosaic_render_failure("sensitivity: ", files$samples, " not found; skipping.",
+                             call. = FALSE)
     }
-  }
+  })
 
   # ===========================================================================
   # PREDICTIONS (ensemble + medoid prediction plots from persisted .rds)
   # ===========================================================================
-  if ("predictions" %in% which) {
+  if ("predictions" %in% which) .in_group("predictions", {
     attempted["predictions"] <- TRUE
     .vmsg("Rendering prediction figures...")
 
@@ -684,16 +726,16 @@ render_MOSAIC_figures <- function(dir_output,
             show_burn_in   = TRUE,
             verbose        = verbose
           ),
-          error = function(e) warning("ensemble prediction plot failed: ",
-                                      conditionMessage(e), call. = FALSE)
+          error = function(e) .mosaic_render_failure("ensemble prediction plot failed: ",
+                                                     conditionMessage(e), call. = FALSE)
         )
       } else if (!is.null(ensemble)) {
-        warning("ensemble predictions: ", basename(ens_rds),
-                " is not a mosaic_ensemble; skipping.", call. = FALSE)
+        .mosaic_render_failure("ensemble predictions: ", basename(ens_rds),
+                               " is not a mosaic_ensemble; skipping.", call. = FALSE)
       }
     } else {
-      warning("ensemble predictions: no ensemble .rds found; skipping.",
-              call. = FALSE)
+      .mosaic_render_failure("ensemble predictions: no ensemble .rds found; skipping.",
+                             call. = FALSE)
     }
 
     # Medoid.
@@ -710,19 +752,19 @@ render_MOSAIC_figures <- function(dir_output,
           show_burn_in   = TRUE,
           verbose        = verbose
         ),
-        error = function(e) warning("medoid prediction plot failed: ",
-                                    conditionMessage(e), call. = FALSE)
+        error = function(e) .mosaic_render_failure("medoid prediction plot failed: ",
+                                                   conditionMessage(e), call. = FALSE)
       )
     } else if (!is.null(medoid_ensemble)) {
-      warning("medoid predictions: medoid_ensemble.rds is not a mosaic_ensemble; skipping.",
-              call. = FALSE)
+      .mosaic_render_failure("medoid predictions: medoid_ensemble.rds is not a mosaic_ensemble; skipping.",
+                             call. = FALSE)
     }
-  }
+  })
 
   # ===========================================================================
   # PPC (posterior predictive checks from the prediction CSVs)
   # ===========================================================================
-  if ("ppc" %in% which) {
+  if ("ppc" %in% which) .in_group("ppc", {
     attempted["ppc"] <- TRUE
     .vmsg("Rendering posterior predictive check figures...")
 
@@ -736,22 +778,22 @@ render_MOSAIC_figures <- function(dir_output,
         ),
         error = function(e) {
           if (grepl("unused argument", conditionMessage(e))) {
-            warning("plot_model_ppc using legacy signature; skipping.", call. = FALSE)
+            .mosaic_render_failure("plot_model_ppc using legacy signature; skipping.", call. = FALSE)
           } else {
-            warning("PPC plot failed: ", conditionMessage(e), call. = FALSE)
+            .mosaic_render_failure("PPC plot failed: ", conditionMessage(e), call. = FALSE)
           }
         }
       )
     } else {
-      warning("ppc: no prediction CSVs in ", dirs$res_predictions, "; skipping.",
-              call. = FALSE)
+      .mosaic_render_failure("ppc: no prediction CSVs in ", dirs$res_predictions, "; skipping.",
+                             call. = FALSE)
     }
-  }
+  })
 
   # ===========================================================================
   # PSI_STAR (raw LSTM psi vs calibrated psi*)
   # ===========================================================================
-  if ("psi_star" %in% which) {
+  if ("psi_star" %in% which) .in_group("psi_star", {
     attempted["psi_star"] <- TRUE
     .vmsg("Rendering psi_star diagnostic figures...")
 
@@ -775,13 +817,13 @@ render_MOSAIC_figures <- function(dir_output,
           location_names = as.character(location_names),
           verbose        = verbose
         ),
-        error = function(e) warning("psi_star diagnostic plot failed: ",
-                                    conditionMessage(e), call. = FALSE)
+        error = function(e) .mosaic_render_failure("psi_star diagnostic plot failed: ",
+                                                   conditionMessage(e), call. = FALSE)
       )
     } else {
-      warning("psi_star: no location_name in config.json; skipping.", call. = FALSE)
+      .mosaic_render_failure("psi_star: no location_name in config.json; skipping.", call. = FALSE)
     }
-  }
+  })
 
   # ===========================================================================
   # SPATIAL (mobility figs 1-4 from config.json with its calibrated mobility
@@ -791,7 +833,7 @@ render_MOSAIC_figures <- function(dir_output,
   # + posterior CSV + a packaged basemap only -- never a simulation or a
   # GeoBoundaries API call.
   # ===========================================================================
-  if ("spatial" %in% which) {
+  if ("spatial" %in% which) .in_group("spatial", {
     attempted["spatial"] <- TRUE
     .vmsg("Rendering spatial-structure figures...")
 
@@ -802,8 +844,8 @@ render_MOSAIC_figures <- function(dir_output,
       tryCatch(
         ggplot2::ggsave(file.path(out_dir, file), plot = p,
                         width = width, height = height, dpi = 200),
-        error = function(e) warning("spatial: failed to save ", file, " (",
-                                    conditionMessage(e), ")", call. = FALSE))
+        error = function(e) .mosaic_render_failure("spatial: failed to save ", file, " (",
+                                                   conditionMessage(e), ")", call. = FALSE))
     }
 
     # --- Load config.json -----------------------------------------------------
@@ -815,8 +857,12 @@ render_MOSAIC_figures <- function(dir_output,
     }
 
     if (is.null(cfg)) {
-      warning("spatial: 1_inputs/config.json missing or unreadable; ",
-              "skipping mobility figures.", call. = FALSE)
+      .mosaic_render_failure("spatial: 1_inputs/config.json missing or unreadable; ",
+                             "skipping mobility figures.", call. = FALSE)
+    } else if (length(cfg$location_name) < 2L) {
+      # Mobility needs two or more locations (calc_mobility_flux()), so a
+      # single-location run has no mobility figures to draw: not a failure.
+      .vmsg("spatial: single-location run; the mobility figures need two or more locations.")
     } else {
       # 1_inputs/config.json holds the PRE-calibration mobility values; swap in
       # the posterior medians so figs 2-4 match the posterior fig 1.
@@ -831,8 +877,8 @@ render_MOSAIC_figures <- function(dir_output,
               post_mob$source, post_mob$n_posterior, post_mob$n_fixed,
               post_mob$n_missing)
       mf <- tryCatch(calc_mobility_flux(cfg), error = function(e) {
-        warning("spatial: calc_mobility_flux failed (", conditionMessage(e),
-                "); skipping mobility figures.", call. = FALSE)
+        .mosaic_render_failure("spatial: calc_mobility_flux failed (", conditionMessage(e),
+                               "); skipping mobility figures.", call. = FALSE)
         NULL
       })
 
@@ -856,8 +902,8 @@ render_MOSAIC_figures <- function(dir_output,
                                              rownames(pi_disp) %||% mf$location_name,
                                              latitude = pi_lat),
                            "diffusion_pi.png", width = 9, height = 9),
-                 error = function(e) warning("spatial: diffusion_pi failed: ",
-                                             conditionMessage(e), call. = FALSE))
+                 error = function(e) .mosaic_render_failure("spatial: diffusion_pi failed: ",
+                                                            conditionMessage(e), call. = FALSE))
 
         # Fig 2: departure tau with its posterior 95% CI; the upstream
         # fit_prob_travel interval (mobility_tau_ci.csv) is used only when the
@@ -875,15 +921,15 @@ render_MOSAIC_figures <- function(dir_output,
         }
         tryCatch(.save_fig(plot_departure_tau(mf$tau, mf$N, mf$location_name, ci = tau_ci),
                            "departure_tau.png", width = 7, height = 9),
-                 error = function(e) warning("spatial: departure_tau failed: ",
-                                             conditionMessage(e), call. = FALSE))
+                 error = function(e) .mosaic_render_failure("spatial: departure_tau failed: ",
+                                                            conditionMessage(e), call. = FALSE))
 
         # Fig 3: modeled flux matrix.
         tryCatch(.save_fig(plot_mobility_flux_matrix(mf$flux, mf$location_name,
                                                      latitude = mf$coords[, "latitude"]),
                            "mobility_flux_matrix.png", width = 9, height = 9),
-                 error = function(e) warning("spatial: flux_matrix failed: ",
-                                             conditionMessage(e), call. = FALSE))
+                 error = function(e) .mosaic_render_failure("spatial: flux_matrix failed: ",
+                                                            conditionMessage(e), call. = FALSE))
 
         # Fig 4: mobility network over the packaged Africa basemap (or
         # centroid-only when no basemap matches). Never an API call (P5).
@@ -892,8 +938,8 @@ render_MOSAIC_figures <- function(dir_output,
                                                       mf$location_name,
                                                       basemap = basemap),
                            "mobility_flux_network.png", width = 9, height = 9),
-                 error = function(e) warning("spatial: flux_network failed: ",
-                                             conditionMessage(e), call. = FALSE))
+                 error = function(e) .mosaic_render_failure("spatial: flux_network failed: ",
+                                                            conditionMessage(e), call. = FALSE))
       }
     }
 
@@ -908,8 +954,8 @@ render_MOSAIC_figures <- function(dir_output,
           rownames(H) <- sh_art$location_name
         tryCatch(.save_fig(plot_spatial_hazard(H), "spatial_hazard.png",
                            width = 10, height = 7),
-                 error = function(e) warning("spatial: hazard plot failed: ",
-                                             conditionMessage(e), call. = FALSE))
+                 error = function(e) .mosaic_render_failure("spatial: hazard plot failed: ",
+                                                            conditionMessage(e), call. = FALSE))
       }
     }
 
@@ -924,30 +970,42 @@ render_MOSAIC_figures <- function(dir_output,
           dimnames(C) <- list(cpl_art$location_name, cpl_art$location_name)
         tryCatch(.save_fig(plot_spatial_correlation_heatmap(C),
                            "spatial_coupling.png", width = 7, height = 6),
-                 error = function(e) warning("spatial: coupling plot failed: ",
-                                             conditionMessage(e), call. = FALSE))
+                 error = function(e) .mosaic_render_failure("spatial: coupling plot failed: ",
+                                                            conditionMessage(e), call. = FALSE))
       }
     }
-  }
+  })
 
   # ===========================================================================
   # TRAJECTORIES (comprehensive internal-state channels: compartments, FOI,
   # incidence, burden + derived). Pure read-render (P5): loads the persisted
   # trajectories_ensemble.rds and renders one figure per location -- never a
-  # engine replay. Warned-and-skipped when the artifact is absent (capture was
-  # off, or the run predates the feature / an old worker image dropped it).
+  # engine replay. Skipped with a message when the run turned capture off, and
+  # warned-and-skipped when the artifact is otherwise absent (the run predates
+  # the feature, or the capture failed).
   # ===========================================================================
-  if ("trajectories" %in% which) {
+  if ("trajectories" %in% which) .in_group("trajectories", {
     attempted["trajectories"] <- TRUE
     .vmsg("Rendering trajectory figures...")
 
-    traj <- .load_rds(file.path(dirs$calibration, "trajectories_ensemble.rds"),
-                      "trajectories")
+    # A run that set capture_trajectories = FALSE has no artifact by design, so
+    # its absence is a skip, not a figure that could not be drawn.
+    traj_file <- file.path(dirs$calibration, "trajectories_ensemble.rds")
+    captured <- tryCatch({
+      cf <- file.path(dirs$inputs, "control.json")
+      ctl <- if (file.exists(cf)) jsonlite::fromJSON(cf, simplifyVector = TRUE) else NULL
+      ctl <- if (!is.null(ctl$control)) ctl$control else ctl
+      ctl$predictions$capture_trajectories
+    }, error = function(e) NULL)
+    traj <- if (!file.exists(traj_file) && isFALSE(captured)) {
+      .vmsg("trajectories: the run did not capture trajectories (capture_trajectories = FALSE); skipping.")
+      NULL
+    } else .load_rds(traj_file, "trajectories")
     if (!is.null(traj) && inherits(traj, "mosaic_trajectories")) {
       locs <- traj$location_names
       if (is.null(locs) || !length(locs)) {
-        warning("trajectories: artifact carries no location_names; skipping.",
-                call. = FALSE)
+        .mosaic_render_failure("trajectories: artifact carries no location_names; skipping.",
+                               call. = FALSE)
       } else {
         # Every page needs the whole `traj` object, so unlike the two families
         # above it is exported rather than re-read -- ONCE per worker via
@@ -982,20 +1040,20 @@ render_MOSAIC_figures <- function(dir_output,
                 output_dir   = out_traj,
                 verbose      = verbose
               ),
-              error = function(e) warning("trajectories plot failed for ", loc,
-                                          ": ", conditionMessage(e), call. = FALSE)
+              error = function(e) .mosaic_render_failure("trajectories plot failed for ", loc,
+                                                         ": ", conditionMessage(e), call. = FALSE)
             )
           }
         }
       }
     } else if (!is.null(traj)) {
-      warning("trajectories: trajectories_ensemble.rds is not a ",
-              "mosaic_trajectories; skipping.", call. = FALSE)
+      .mosaic_render_failure("trajectories: trajectories_ensemble.rds is not a ",
+                             "mosaic_trajectories; skipping.", call. = FALSE)
     }
-  }
+  })
 
   if (verbose) message("render_MOSAIC_figures complete.")
-  invisible(attempted)
+  invisible(structure(attempted, failures = .mosaic_render_failures_df(failures)))
 }
 
 #' Load the spatial-figure network basemap (Natural Earth, offline)
@@ -1347,7 +1405,7 @@ render_MOSAIC_figures <- function(dir_output,
                    })
     out <- tryCatch(plot_model_calibration_report(up %||% js, dir_output = fig_dir, verbose = verbose),
                     error = function(e) {
-                      warning("calibration report: ", conditionMessage(e), call. = FALSE)
+                      .mosaic_render_failure("calibration report: ", conditionMessage(e), call. = FALSE)
                       NULL
                     })
     if (!is.null(out)) return(out)

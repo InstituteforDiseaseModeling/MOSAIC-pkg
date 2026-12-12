@@ -1721,6 +1721,36 @@
   invisible(status_str)
 }
 
+#' A calling handler that copies R warnings into run.log
+#'
+#' run_MOSAIC() installs it over its post-calibration phase: each warning
+#' becomes one "[WARN]" line, timestamped like log_msg(), in the run's log file
+#' (\code{getOption("MOSAIC.log_file")}), with the function that raised it when
+#' the warning carries a call. It writes the file only and never muffles: the
+#' warning goes on to R's own handling, so it still reaches the console, once.
+#' A message repeated word for word (a ggplot2 warning per figure) is logged
+#' the first time only.
+#' @return A function of one warning condition.
+#' @noRd
+.mosaic_warning_logger <- function() {
+  seen <- character(0)
+  function(w) {
+    f <- getOption("MOSAIC.log_file")
+    if (!is.character(f) || length(f) != 1L || !nzchar(f)) return(invisible(NULL))
+    msg <- gsub("[[:space:]]*\n[[:space:]]*", " ", trimws(conditionMessage(w)))
+    if (msg %in% seen) return(invisible(NULL))
+    seen <<- c(seen, msg)
+    # A warning raised in run_MOSAIC()'s own body carries the handler's
+    # withCallingHandlers() call, which names nothing useful.
+    cl <- conditionCall(w)
+    fn <- if (is.call(cl) && is.symbol(cl[[1L]])) as.character(cl[[1L]]) else ""
+    from <- if (nzchar(fn) && fn != "withCallingHandlers") sprintf(" (in %s())", fn) else ""
+    try(cat(sprintf("[%s] [WARN] %s%s\n", format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), msg, from),
+            file = f, append = TRUE, sep = ""), silent = TRUE)
+    invisible(NULL)
+  }
+}
+
 #' Finish the end-of-run bookkeeping of a completed run killed before it
 #'
 #' run_MOSAIC() writes summary.json, logs the RUN_SUMMARY line and then finalizes
