@@ -231,3 +231,52 @@ test_that("the engine ignores mu_j_slope entirely (R3: the trend term is gone)",
     MOSAIC::run_simulation(cfg0, seed = 11L)$results
   )
 })
+
+# ---------------------------------------------------------------------------
+# Fields the engine requires. make_simulation_config() used to accept a NULL
+# delta_reporting_cases (it dropped the field) and a psi_jt row that is 0 on
+# every day, and run_simulation() then refused both configs. Each psi_jt it
+# rejects here is one the engine refuses too, and the boundary case (a single
+# positive day) is one the engine runs.
+# ---------------------------------------------------------------------------
+test_that("make_simulation_config requires delta_reporting_cases as one whole number of days", {
+  a <- .valid_sim_args(); a$delta_reporting_cases <- NULL
+  expect_error(suppressMessages(do.call(MOSAIC::make_simulation_config, a)),
+               "must be provided: delta_reporting_cases")
+  for (bad in list(NA_real_, c(1, 2), -1, 1.5, "2")) {
+    a <- .valid_sim_args(); a$delta_reporting_cases <- bad
+    expect_error(suppressMessages(do.call(MOSAIC::make_simulation_config, a)),
+                 "delta_reporting_cases must be a single non-negative integer")
+  }
+  a <- .valid_sim_args(); a$delta_reporting_cases <- 3L
+  expect_identical(suppressMessages(do.call(MOSAIC::make_simulation_config, a))$delta_reporting_cases, 3L)
+})
+
+test_that("make_simulation_config rejects the psi_jt values the engine refuses, naming the location", {
+  cfg0 <- MOSAIC::config_simulation_epidemic
+  args <- cfg0[intersect(names(cfg0), names(formals(MOSAIC::make_simulation_config)))]
+  loc  <- args$location_name
+  build <- function(psi) {
+    a <- args; a$psi_jt <- psi
+    suppressMessages(do.call(MOSAIC::make_simulation_config, a))
+  }
+  engine_runs <- function(psi) {
+    cfg <- cfg0; cfg$psi_jt <- psi
+    !inherits(try(MOSAIC::run_simulation(cfg, seed = 1L), silent = TRUE), "try-error")
+  }
+
+  zero <- args$psi_jt; zero[2, ] <- 0
+  expect_error(build(zero), paste0("psi_jt is 0 on every day for location\\(s\\): ", loc[2], "\\."))
+  expect_false(engine_runs(zero))
+
+  one_day <- zero; one_day[2, 10] <- 0.05
+  expect_identical(build(one_day)$psi_jt, one_day)
+  expect_true(engine_runs(one_day))
+
+  for (v in c(NA, Inf, -0.1, 1.1)) {
+    bad <- args$psi_jt; bad[3, 7] <- v
+    expect_error(build(bad),
+                 paste0("psi_jt must be finite and in \\[0, 1\\]; they are not for location\\(s\\): ", loc[3], "\\."))
+    expect_false(engine_runs(bad))
+  }
+})
