@@ -48,7 +48,7 @@ curl -fsSL https://raw.githubusercontent.com/InstituteforDiseaseModeling/MOSAIC-
 
 **Option 2: From local MOSAIC repository**
 
-If you have MOSAIC-pkg cloned locally (from Standard Setup in Installation vignette):
+If you have MOSAIC-pkg cloned locally (from the Developer Setup in the Installation vignette):
 
 ```{sh vm-local, eval=FALSE}
 ssh user@host 'bash -s' < ~/MOSAIC/MOSAIC-pkg/vm/setup_mosaic.sh
@@ -86,13 +86,19 @@ ssh user@host 'bash -s' < ~/MOSAIC/MOSAIC-pkg/vm/setup_mosaic_minimal.sh
 
 ### What it does
 
-This script is identical to the complete setup but skips R installation (step 2/6). It installs:
+This script follows the complete setup but skips the system upgrade, the R
+installation and the pinned geospatial R packages (steps 1, 3 and 6 of
+`setup_mosaic.sh`). It needs the `remotes` package already installed. It installs:
 
 - System libraries (GDAL, PROJ, GEOS, UDUNITS, Python)
-- MOSAIC R package from GitHub
+- MOSAIC R package from GitHub, into `~/R/library`
 - Python dependencies (TensorFlow, for the suitability model only --
   simulation and calibration are pure R and need no Python)
 - Verifies installation with `check_dependencies()`
+
+Both scripts start by deleting `~/.virtualenvs`, `~/.conda` and
+`~/.local/share/r-miniconda` left by earlier attempts, so run them only on a VM
+where those directories hold nothing you need.
 
 ---
 
@@ -112,7 +118,10 @@ control$parallel$n_cores <- parallel::detectCores() - 1
 control$calibration$n_simulations <- 500
 control$calibration$n_iterations  <- 1
 
+# run_MOSAIC() needs a root directory (see the Installation vignette)
 dir_output <- path.expand("~/MOSAIC/output/ETH_parallel")
+dir.create(dir_output, recursive = TRUE, showWarnings = FALSE)
+set_root_directory("~/MOSAIC")
 
 result <- run_MOSAIC(
   config     = get_location_config(iso = "ETH"),
