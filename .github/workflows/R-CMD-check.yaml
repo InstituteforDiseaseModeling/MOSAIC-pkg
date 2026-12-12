@@ -31,7 +31,7 @@ jobs:
       R_KEEP_PKG_SOURCE: yes
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -64,15 +64,15 @@ jobs:
             openssl@3 \
             udunits
 
-          # Tell R where to find OpenSSL & UDUNITS at compile time
-          export PKG_CONFIG_PATH="$(brew --prefix openssl@3)/lib/pkgconfig:\
-          $(brew --prefix udunits)/lib/pkgconfig:$PKG_CONFIG_PATH"
-          export LDFLAGS="-L$(brew --prefix openssl@3)/lib \
-          -L$(brew --prefix udunits)/lib $LDFLAGS"
-          export CPPFLAGS="-I$(brew --prefix openssl@3)/include \
-          -I$(brew --prefix udunits)/include $CPPFLAGS"
-
-
+      # Known gap: the Suggests package `mobility` (used only by est_mobility())
+      # needs rjags 5, which needs JAGS 5, and neither runner has it. On Ubuntu
+      # rjags' configure finds no jags 5 pkg-config file; on macOS the rjags
+      # binary installs but cannot load (no /opt/jags/versions/jags/current-5),
+      # which this step logs as two ##[error] lines. Both are expected:
+      # install_deps() carries on without mobility, R CMD check reports it as
+      # "suggested but not available", and est_mobility()'s JAGS model runs in
+      # no CI step (no test exercises it either). pkgdown.yaml skips mobility
+      # outright (pak, mobility=?ignore).
       - name: Install R package dependencies
         run: |
           Rscript -e 'if (!requireNamespace("remotes", quietly=TRUE)) install.packages("remotes")'
