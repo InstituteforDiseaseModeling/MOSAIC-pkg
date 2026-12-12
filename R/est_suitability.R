@@ -440,6 +440,12 @@ est_suitability <- function(PATHS,
                                     bias_correct = TRUE,
                                     plot_country_diagnostics = FALSE) {
 
+     # keras3 is in Suggests; stop before any data is read when it is missing.
+     if (!requireNamespace("keras3", quietly = TRUE))
+          stop("est_suitability(architecture = 'lstm_v1_legacy'): package 'keras3' is required ",
+               "(install.packages('keras3')); its Python environment comes from ",
+               "MOSAIC::install_dependencies().", call. = FALSE)
+
      # ---- Frozen v0.33 process knobs (legacy path is NOT tunable) ---------
      n_splits           <- 10L
      seed_base          <- 99L
