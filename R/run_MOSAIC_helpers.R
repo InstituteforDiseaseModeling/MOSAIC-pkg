@@ -400,11 +400,26 @@
 #' runs of its ENGINE-level trajectories (\code{.mosaic_engine_array()}; an
 #' observation-level draw is noise around a member, not the member); the
 #' distance is the mean absolute difference of \code{log(x + eps)}
-#' over every location and every SCORED time step (the central series is
-#' passed through \code{.mosaic_mask_central_for_scoring()} first, so the
-#' burn-in head and engine artifacts do not count). Every location therefore
-#' carries equal weight, and a single-location run reduces to the per-location
-#' log-MAE.
+#' over every location and every time step of the scored window. Every location
+#' therefore carries equal weight, and a single-location run reduces to the
+#' per-location log-MAE.
+#'
+#' The time steps: the central series is passed through
+#' \code{.mosaic_mask_central_for_scoring()} first, so the burn-in head (the
+#' steps before \code{score_idx_cases}) and the engine-artifact steps (the
+#' cases warm-up) do not count. Every later step counts, including the forecast
+#' days after the last observation and the days with no observation. This is
+#' deliberate. The distance compares two model trajectories, not a model with
+#' data, so it is defined on every simulated day, and the medoid has to stand
+#' for the ensemble over the whole horizon it is used on:
+#' \code{config_medoid.json} is the parameter set for scenario projections
+#' beyond the data, and the medoid predictions and the medoid R_eff central
+#' line (\code{.mosaic_reff_select_medoid_member()}) include the forecast. With
+#' those days masked, a member that follows the central line on the observed
+#' days but leaves it in the forecast could become the medoid. "Scored window"
+#' means the window from the scored start to the last simulated day; the
+#' likelihood, R^2 and bias, which compare with observations, use only the
+#' observed days within it.
 #'
 #' @param cases_array Numeric array \code{[n_loc, n_time, n_param, n_stoch]} of
 #'   engine-level reported cases.

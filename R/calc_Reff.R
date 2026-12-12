@@ -1259,7 +1259,8 @@ calc_Reff <- function(ensemble,
 #' Reuses the medoid definition from \code{run_MOSAIC()}: the param set chosen
 #' by \code{.mosaic_medoid_distances()} (stochastic-median \code{reported_cases}
 #' vs the ensemble central series, log-scale MAE with eps = 1, pooled over every
-#' location and every scored time step under the ensemble's artifact mask), so
+#' location and every step of the scored window, forecast and unobserved days
+#' included, under the ensemble's artifact mask), so
 #' the member named here belongs to the same param set as
 #' \code{config_medoid.json}. Within that param set the stochastic rerun closest
 #' (same metric, same locations and scored steps) to the set's own median is
