@@ -48,7 +48,14 @@ If this file is missing, the function will stop with an error.
 # Load and apply epidemic peaks to data
 PATHS <- get_paths()
 peak_function <- get_cases_binary_from_peaks(PATHS)
+
+# Any data frame with iso_code and date columns
+data <- data.frame(
+  iso_code = "MOZ",
+  date = seq(as.Date("2023-01-02"), as.Date("2024-12-30"), by = "week")
+)
 data_with_binary <- peak_function(data)
+table(data_with_binary$cases_binary)
 }
 
 }

@@ -52,7 +52,16 @@
 #' @examples
 #' \dontrun{
 #' # train_sequences is a list with X, y, countries, and dates components
-#' # (built internally by the legacy est_suitability() path).
+#' # (built internally by the legacy est_suitability() path). A small
+#' # synthetic one: 3 countries x 16 weekly sequences, 4 time steps, 2 features.
+#' set.seed(1)
+#' n <- 48
+#' train_sequences <- list(
+#'   X = array(rnorm(n * 4 * 2), dim = c(n, 4, 2)),
+#'   y = rbinom(n, 1, 0.3),
+#'   countries = rep(c("ETH", "KEN", "MOZ"), each = 16),
+#'   dates = rep(seq(as.Date("2020-01-06"), by = "week", length.out = 16), 3)
+#' )
 #'
 #' # Random splitting (existing method)
 #' splits_random <- get_lstm_sequence_splits(
