@@ -109,7 +109,6 @@ reference:
     desc: Gompertz distribution functions
     contents:
     - dgompertz
-    - pgompertz
     - qgompertz
     - rgompertz
 
