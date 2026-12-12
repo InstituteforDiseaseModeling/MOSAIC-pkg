@@ -8,7 +8,7 @@ metadata:
 Review of MOSAIC v0.48.0 (laser-cholera v0.16.0 integration): per-cell obs weights
 on the Dask path + dual-mode alpha. Durable traps found.
 
-**Stale local laser-cholera checkout vs installed wheel.** `/Users/johngiles/MOSAIC/laser-cholera`
+**Stale local laser-cholera checkout vs installed wheel.** `~/MOSAIC/laser-cholera`
 on disk was at tag **v0.13.1** while `~/.virtualenvs/r-mosaic` had **v0.16.0** installed.
 Always verify the engine contract against the INSTALLED source
 (`~/.virtualenvs/r-mosaic/lib/python3.12/site-packages/laser/cholera/...`), not the

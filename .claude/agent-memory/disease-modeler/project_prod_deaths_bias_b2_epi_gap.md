@@ -8,7 +8,7 @@ metadata:
 # Production deaths-bias @ v2026-07-01.01 (priors 15.18 / config 4.7): B2 works, the epidemic-factor gap is the culprit
 
 **Data source.** 27 promoted national medoid configs at
-`/Users/johngiles/MOSAIC/MOSAIC-results/models/national/<ISO>/v2026-07-01.01/2_calibration/best_model/config_medoid.json`
+`~/MOSAIC/MOSAIC-results/models/national/<ISO>/v2026-07-01.01/2_calibration/best_model/config_medoid.json`
 + per-model `manifest.json` metrics (local laptop). 12-country sample: ETH COD NGA SSD TCD ZWE MOZ MWI COG BFA LBR UGA.
 
 **FINDING 1 — B2 is LIVE and EXACT.** For every medoid, the B2 identity

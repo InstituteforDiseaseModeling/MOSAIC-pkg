@@ -45,7 +45,7 @@ Others: numba/reticulate thread rationale in `make_mosaic_cluster.R:29,114`,
 `optimize_ensemble_subset.R:29` and `zzz.R:83`; `vm/DUGONG.md:106` ("omit `dask_spec`") and
 `vm/make_wrappers.sh:19,83` (libssl preload "needed only by the Coiled path").
 
-**Biggest single relic: the ROOT `/Users/johngiles/MOSAIC/CLAUDE.md`** still documents the
+**Biggest single relic: the ROOT `~/MOSAIC/CLAUDE.md`** still documents the
 Python engine as current (L24, L99, L106, L152, **L155-160 a whole "LASER Model Integration"
 section with `reticulate::import("laser_cholera")` code**, L190), and L76 documents a launch
 command `azure/azure_run_laser.R` that has never been tracked. It contradicts

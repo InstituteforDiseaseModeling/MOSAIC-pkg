@@ -7,3 +7,4 @@
 - [Roster README drifts on scope, not counts](reference_roster_readme_drifts_on_scope.md) — counts/membership stay clean; scope wording rots independently of the agent frontmatter, so diff README cells against `description:`, not against its own tables; engine bit-identity contract is unowned
 - [Doc drift hotspots](project_doc_drift_hotspots.md) — root CLAUDE.md, VM skills, diagnose-fit map, control roxygen and NEWS go stale after engine/API releases
 - [Release-stream memory drift](feedback_release_stream_memory_drift.md) — worktree-written notes + RC red-team claims fixed pre-release go stale; consolidate file-by-file, sweep 'still/awaits/HELD' vs NEWS
+- [Public repo: no machine details](feedback_public_repo_machine_details.md) — pkg is PUBLIC: no VM IP/DNS/user or home paths in tracked .claude/CLAUDE.md; ssh aliases + ~/MOSAIC/...; leak grep every audit

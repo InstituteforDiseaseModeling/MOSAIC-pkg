@@ -6,7 +6,7 @@ metadata:
 ---
 
 Review round 2026-09-17 (agent RESEARCH-SBI) on whether to replace prior-draw importance sampling.
-Report: `/Users/johngiles/MOSAIC/MOSAIC-pkg/claude/review_inference/findings/RESEARCH-SBI.md`;
+Report: `~/MOSAIC/MOSAIC-pkg/claude/review_inference/findings/RESEARCH-SBI.md`;
 evidence scripts + output: `.../claude/review_inference/scratch/RESEARCH-SBI/` (local laptop).
 
 **Why:** the ensemble is rank-selected top-0.1–0.5% with near-uniform (delta-AIC saturated) weights

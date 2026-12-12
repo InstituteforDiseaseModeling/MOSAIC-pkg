@@ -29,7 +29,7 @@ rule (hence the standing `.git` hidden-file NOTE) and nothing excluding `inst/`,
 
 ## `tests/` ships in the tarball but is NOT installed
 `tar tzf MOSAIC_*.tar.gz` contains `MOSAIC/tests/testthat/fixtures/*`, but the installed tree
-(`/Users/johngiles/Library/R/arm64/4.5/library/MOSAIC`) has NO `tests` dir, and
+(`~/Library/R/arm64/4.5/library/MOSAIC`) has NO `tests` dir, and
 `system.file("tests","testthat","fixtures","<f>.rds", package="MOSAIC")` returns `""`.
 R CMD INSTALL needs `--install-tests` (not the default) to change that.
 **Consequence:** shipped `inst/` scripts can never reach a `tests/testthat/fixtures/` file.

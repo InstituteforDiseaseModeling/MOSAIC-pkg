@@ -7,7 +7,7 @@ metadata:
 
 Measured 2026-09-19 (CFR-MATH track, inference lab). Report:
 `MOSAIC-pkg/claude/inference_lab/reports/CFR-MATH.md`. Evidence: ETH n=25,000
-(`/Users/johngiles/MOSAIC/output/eth25k_v0903/`, local laptop) + ~2,700 fresh ETH sims.
+(`~/MOSAIC/output/eth25k_v0903/`, local laptop) + ~2,700 fresh ETH sims.
 
 ## 1. The deaths channel's big "CFR signal" is a DAILY ZERO-CELL ARTIFACT
 

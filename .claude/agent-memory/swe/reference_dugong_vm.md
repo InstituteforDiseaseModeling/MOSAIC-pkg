@@ -9,8 +9,9 @@ metadata:
 [[project_hedgehog_run_infra]]). Provisioned + brought to laser-cholera 0.16.0 in
 the 2026-06-22/23 thread.
 
-- **ssh dugong** — user `jgiles`, key `~/.ssh/id_ed25519`, **IP-pinned** `52.183.44.192`
-  (no DNS/PTR resolves; config keyed on the IP; unchanged over deallocate/start so far).
+- **ssh dugong** — key `~/.ssh/id_ed25519`; the alias is **IP-pinned** (no DNS/PTR resolves; the IP
+  has survived deallocate/start so far). IP and user are kept out of this public repo: they live in
+  `~/.ssh/config` (owner's copy: `MOSAIC-notes/infra/VMS.md`, laptop only).
   **Deallocated when idle** (since 2026-11-23): `vm/dugong_power.sh status|up|down` drives the admin
   server's `./dugongup` / `./dugongdown` (alias `dugong-admin`, key login). Timeout = deallocated;
   up but key refused = redeploy → `ssh-copy-id` from the Mac.
