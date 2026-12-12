@@ -22,7 +22,6 @@
 ##'   when `sort = FALSE`, kept in `id` (input) order.
 ##'
 ##' @examples
-##' \dontrun{
 ##' # Sample lon/lat for three cities
 ##' lon <- c(-122.33, -118.24, -74.00)
 ##' lat <- c(  47.61,   34.05,   40.71)
@@ -37,7 +36,6 @@
 ##' # Inspect results
 ##' print(D_spherical)
 ##' print(D_planar)
-##' }
 ##'
 ##' @export
 ##'

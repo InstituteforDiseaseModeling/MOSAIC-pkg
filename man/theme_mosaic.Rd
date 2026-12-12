@@ -21,10 +21,8 @@ A clean, minimal theme designed for publication-quality scientific figures.
 White background, light gridlines, appropriate text sizing.
 }
 \examples{
-\dontrun{
 library(ggplot2)
 df <- data.frame(x = 1:10, y = (1:10)^2)
 ggplot(df, aes(x, y)) + geom_point() + theme_mosaic()
-}
 
 }

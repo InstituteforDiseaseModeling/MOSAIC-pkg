@@ -14,9 +14,7 @@
 #' simulation.
 #'
 #' @examples
-#' \dontrun{
 #' default_config <- get_default_config()
-#' }
 #'
 #' @export
 #'

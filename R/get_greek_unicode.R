@@ -15,7 +15,6 @@
 #'          can be inserted directly into strings or titles, for example, in `ggplot2` plots.
 #'
 #' @examples
-#' \dontrun{
 #' # Get the Unicode for uppercase Alpha
 #' get_greek_unicode("alpha", TRUE)
 #'
@@ -25,7 +24,9 @@
 #' # Get the Unicode for uppercase Sigma
 #' get_greek_unicode("sigma", TRUE)
 #'
-#' # Use in ggplot2 title
+#' # Use in ggplot2 title (needs a device that renders Greek glyphs, e.g.
+#' # cairo_pdf(); the plain pdf() device warns that it cannot draw them)
+#' \dontrun{
 #' library(ggplot2)
 #' ggplot() + labs(title = paste("Example with Greek letter", get_greek_unicode("Psi", TRUE)))
 #' }

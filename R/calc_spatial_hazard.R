@@ -67,7 +67,6 @@
 #'   Ecology, 1, 145‑153.
 #'
 #' @examples
-#' \dontrun{
 #' set.seed(123)
 #' T_steps <- 10; J <- 5
 #' beta <- matrix(runif(J * T_steps), nrow = J, ncol = T_steps)
@@ -85,7 +84,6 @@
 #'                          location_names = paste0("loc_", 1:J))
 #'
 #' plot_spatial_hazard(H)
-#' }
 #'
 #' @export
 #'

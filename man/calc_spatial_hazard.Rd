@@ -96,7 +96,6 @@ set the local contribution to zero in the numerator.
 }
 
 \examples{
-\dontrun{
 set.seed(123)
 T_steps <- 10; J <- 5
 beta <- matrix(runif(J * T_steps), nrow = J, ncol = T_steps)
@@ -114,7 +113,6 @@ H <- calc_spatial_hazard(beta, tau, pie, N, S, V1_sus, V2_sus, I1, I2,
                          location_names = paste0("loc_", 1:J))
 
 plot_spatial_hazard(H)
-}
 
 }
 \references{

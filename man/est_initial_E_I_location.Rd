@@ -89,8 +89,8 @@ probability (Azman et al. 2013 for the incubation period behind
 }
 }
 \examples{
-\dontrun{
 # Example with synthetic data
+set.seed(1)
 cases <- rpois(60, lambda = 5)
 dates <- seq(as.Date("2023-01-01"), by = "day", length.out = 60)
 result <- est_initial_E_I_location(
@@ -106,6 +106,5 @@ result <- est_initial_E_I_location(
   gamma_1 = 0.2,
   gamma_2 = 0.67
 )
-}
 
 }

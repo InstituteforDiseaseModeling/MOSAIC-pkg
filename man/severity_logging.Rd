@@ -38,11 +38,9 @@ status in the log file so that a tailing process can grep one canonical
 line instead of guessing whether the pipeline aborted.
 }
 \examples{
-\dontrun{
 log_info("Calibration converged after \%d batches", 12L)
 log_warn("Worker \%d returned non-finite likelihood; dropping", 33L)
 log_error("client$gather() failed: \%s", "ConnectionError")
 log_fatal("Best-seed sample_parameters failed; cannot continue")
-}
 
 }

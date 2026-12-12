@@ -18,7 +18,6 @@
 #' @return A numeric matrix of diffusion probabilities \eqn{\pi_{ij}}, with diagonals set to \code{NA}.
 #'
 #' @examples
-#' \dontrun{
 #' set.seed(123)
 #' D <- matrix(runif(100, 1, 10), nrow = 10)
 #' D <- (D + t(D)) / 2; diag(D) <- 0
@@ -26,7 +25,6 @@
 #' names(N) <- LETTERS[1:10]
 #'
 #' pi_mat <- calc_diffusion_matrix_pi(D, N, omega = 0.5, gamma = 2)
-#' }
 #'
 #' @export
 #'

@@ -34,19 +34,18 @@
 #' produce nothing).
 #'
 #' @examples
-#' \dontrun{
-#'   my_config <- get_location_config(iso = "ETH")
-#'   config_file <- file.path(tempdir(), "config.json")
+#' my_config <- get_location_config(iso = "ETH")
+#' config_file <- file.path(tempdir(), "config.json")
 #'
-#'   # Plain JSON only (default)
-#'   write_json_or_gz(my_config, config_file)
+#' # Plain JSON only (default)
+#' write_json_or_gz(my_config, config_file)
 #'
-#'   # gzip only
-#'   write_json_or_gz(my_config, config_file, write_json = FALSE, write_gz = TRUE)
+#' # gzip only
+#' write_json_or_gz(my_config, config_file, write_json = FALSE, write_gz = TRUE)
 #'
-#'   # Both, guaranteed byte-equal
-#'   write_json_or_gz(my_config, config_file, write_json = TRUE, write_gz = TRUE)
-#' }
+#' # Both, guaranteed byte-equal
+#' write_json_or_gz(my_config, config_file, write_json = TRUE, write_gz = TRUE)
+#' unlink(c(config_file, paste0(config_file, ".gz")))
 #'
 #' @seealso [write_list_to_json()]
 #'

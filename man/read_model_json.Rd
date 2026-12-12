@@ -21,7 +21,6 @@ This function provides standardized reading of JSON files,
 with options for simplification.
 }
 \examples{
-\dontrun{
 priors_file <- file.path(tempdir(), "priors.json")
 write_model_json(priors_default, priors_file, type = "priors")
 
@@ -30,6 +29,6 @@ priors <- read_model_json(priors_file)
 
 # Read with simplification (not recommended for priors/posteriors)
 data <- read_model_json(priors_file, simplify = TRUE)
-}
+unlink(priors_file)
 
 }

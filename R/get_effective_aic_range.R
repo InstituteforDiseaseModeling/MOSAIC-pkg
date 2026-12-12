@@ -79,10 +79,8 @@ get_effective_aic_range <- function(top_percentile) {
 #' @return A plot showing the effective AIC range as a function of percentile
 #'
 #' @examples
-#' \dontrun{
 #' plot_effective_range()
 #' plot_effective_range(percentiles = seq(1, 20, by = 1))
-#' }
 #'
 #' @export
 plot_effective_range <- function(percentiles = seq(0.5, 30, by = 0.5)) {

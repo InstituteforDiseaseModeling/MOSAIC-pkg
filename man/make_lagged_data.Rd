@@ -27,10 +27,8 @@ The number of lags is specified by the \code{lags} argument. The function create
 appending the lag number to the original column names.
 }
 \examples{
-\dontrun{
-# Example usage of create_lagged_data:
+# Example usage of make_lagged_data:
 data <- data.frame(var1 = 1:10, var2 = 11:20)
 make_lagged_data(data, lags = 1:2)
-}
 
 }

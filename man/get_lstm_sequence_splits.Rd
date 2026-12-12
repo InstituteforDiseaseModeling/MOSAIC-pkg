@@ -69,7 +69,6 @@ The location-month blocking approach is particularly valuable for:
 }
 }
 \examples{
-\dontrun{
 # train_sequences is a list with X, y, countries, and dates components
 # (built internally by the legacy est_suitability() path). A small
 # synthetic one: 3 countries x 16 weekly sequences, 4 time steps, 2 features.
@@ -106,6 +105,5 @@ y_val <- train_sequences$y[splits_blocked$val_indices]
 
 # Check split information
 print(splits_blocked$split_info)
-}
 
 }
