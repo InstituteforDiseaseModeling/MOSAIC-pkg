@@ -127,3 +127,34 @@ test_that("a dead worker does not stop the teardown of the workers after it", {
   expect_false(any(alive()))
   expect_identical(nrow(showConnections()), n_open - 3L)   # each worker's connection is closed
 })
+
+test_that("make_mosaic_cluster stops its workers when their initialisation fails", {
+  # A failed initialisation (here: a root directory that does not exist, so
+  # set_root_directory() stops on every worker) left the workers running: the
+  # caller never receives the cluster that would stop them. The cluster is
+  # captured through a wrapper around parallel::makeCluster() so the test can
+  # see its workers; holding it also keeps garbage collection from closing
+  # their connections behind the test's back.
+  skip_on_cran()
+  skip_if_testthat_parallel()
+  skip_on_os("windows")
+  make_cluster <- parallel::makeCluster
+  cl <- NULL
+  pids <- integer(0)
+  local_mocked_bindings(makeCluster = function(...) {
+    cl <<- make_cluster(...)
+    pids <<- cluster_worker_pids(cl)
+    cl
+  }, .package = "parallel")
+  alive <- function() vapply(pids, function(p) isTRUE(tools::pskill(p, 0L)), logical(1))
+  on.exit({
+    for (p in pids[alive()]) tools::pskill(p, tools::SIGKILL)
+    for (node in cl) try(close(node$con), silent = TRUE)
+  }, add = TRUE)
+
+  withr::local_options(list(root_directory = file.path(tempdir(), "no_such_mosaic_root")))
+  expect_error(suppressMessages(make_mosaic_cluster(n_cores = 2L)), "Cannot find root")
+  expect_length(pids, 2L)
+  Sys.sleep(1.5)
+  expect_false(any(alive()))
+})
