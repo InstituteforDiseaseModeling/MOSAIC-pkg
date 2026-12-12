@@ -29,7 +29,7 @@
 # the location parameters of convert_config_to_matrix() and the location-scale parameters of
 # estimated_parameters. Used to find the locations in a set of names that comes without them.
 .mosaic_location_param_bases <- function() {
-     est <- get("estimated_parameters", envir = asNamespace("MOSAIC"))
+     est <- MOSAIC::estimated_parameters
      unique(c(.MOSAIC_CONFIG_LOCATION_PARAMS, est$parameter_name[est$scale == "location"]))
 }
 

@@ -1134,7 +1134,7 @@ run_MOSAIC <- function(config,
   # Filter to estimated parameters for ESS tracking using metadata table.
   # Uses the `scale` column ("global" vs "location") from estimated_parameters
   # to determine which params have ISO suffixes, instead of fragile regex.
-  est_params_df <- get("estimated_parameters", envir = asNamespace("MOSAIC"))
+  est_params_df <- MOSAIC::estimated_parameters
   if (!is.data.frame(est_params_df) || nrow(est_params_df) == 0) {
     stop("Failed to load MOSAIC::estimated_parameters")
   }

@@ -84,7 +84,7 @@ process_mobility_od_data <- function(PATHS,
                                      verbose       = TRUE) {
 
      flow_estimator <- match.arg(flow_estimator)
-     if (is.null(iso_codes)) iso_codes <- iso_codes_mosaic
+     if (is.null(iso_codes)) iso_codes <- MOSAIC::iso_codes_mosaic
      iso_codes <- sort(unique(toupper(iso_codes)))
      n <- length(iso_codes)
 

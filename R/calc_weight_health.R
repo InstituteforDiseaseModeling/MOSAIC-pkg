@@ -655,7 +655,7 @@ calc_run_weight_health <- function(dir_output, write = TRUE, coarsening_alpha = 
 # Sampled-parameter columns of a samples.parquet frame: estimated parameters,
 # without the compartment counts that are derived from the sampled proportions.
 .mosaic_weight_health_param_cols <- function(nms) {
-     est <- get("estimated_parameters", envir = asNamespace("MOSAIC"))$parameter_name
+     est <- MOSAIC::estimated_parameters$parameter_name
      base <- .mosaic_param_base(nms)
      nms[base %in% est & !grepl("^[NSEIRV][12]?_j_initial", nms)]
 }
