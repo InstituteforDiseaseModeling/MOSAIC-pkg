@@ -79,9 +79,10 @@ A run made before MOSAIC 1.4.0 has no
 }
 \examples{
 \dontrun{
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
 plot_model_calibration_report(
   file.path(dir_output, "3_results", "calibration_diagnostics.json"),
-  dir_output = file.path(dir_output, "3_results", "figures"))
+  dir_output = file.path(dir_output, "3_results", "figures", "diagnostics"))
 }
 
 }

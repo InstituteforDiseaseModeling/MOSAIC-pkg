@@ -347,7 +347,7 @@ calc_weight_health <- function(log_lik, weights = NULL, params, n_obs, sim = NUL
 #'
 #' @examples
 #' \dontrun{
-#' wh <- calc_run_weight_health("output/national/MOZ/v2026-10-08.01")
+#' wh <- calc_run_weight_health("~/MOSAIC/output/ETH_fixed")   # a run_MOSAIC() output directory
 #' wh$fields$convergence_status
 #' wh$fields$convergence_reasons
 #' }

@@ -104,6 +104,7 @@ Intervals for these channels require the per-member data. \code{reported_cases} 
 \examples{
 \dontrun{
 # From a run directory, or to backfill an already-promoted model:
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
 write_trajectory_csv(
   file.path(dir_output, "2_calibration", "trajectories_ensemble.rds"),
   file.path(dir_output, "3_results", "predictions")
