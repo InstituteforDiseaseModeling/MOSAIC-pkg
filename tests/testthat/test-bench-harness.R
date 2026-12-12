@@ -42,6 +42,20 @@ test_that("inst/bench sources cleanly and its registry is well-formed", {
   expect_equal(anyDuplicated(vapply(wl, `[[`, "", "id")), 0L)
 })
 
+test_that("the bench labels the engine by MOSAIC version, not by entry point", {
+  # 0.68.0-0.69.x ran the R engine under the run_LASER() name; they used to be
+  # recorded as engine = "python" with a laser-cholera engine_version.
+  d <- bench_dir(); skip_if(!nzchar(d), "inst/bench not found")
+  env <- new.env(parent = globalenv())
+  sys.source(file.path(d, "compat.R"), envir = env)
+  kind <- get(".bench_engine_kind", env)
+  expect_identical(kind("0.67.2"), "python")
+  expect_identical(kind("0.68.0"), "R")
+  expect_identical(kind("0.69.1"), "R")
+  expect_identical(kind("1.10.0"), "R")
+  expect_identical(kind(), "R")
+})
+
 test_that("the internals inst/bench reaches into still exist", {
   # Each of these is called by a workload. If an optimisation removes one, this
   # fails here rather than the next time someone runs the suite.
