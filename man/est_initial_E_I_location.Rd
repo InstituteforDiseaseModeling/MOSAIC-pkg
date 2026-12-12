@@ -72,10 +72,14 @@ reporting chain: a report on day d is a symptomatic onset on day
 \item \strong{I}: observed onsets that have not yet recovered at t0
 (per-day survival \code{exp(-gamma_1)} for the symptomatic share
 \code{sigma}, \code{exp(-gamma_2)} for the rest), plus the onsets the
-window cannot see, filled in at the window's mean onset rate: those in
-the last \code{tau_r} days before t0 (reported on or after t0), those
-on window days before t0 without a count, and those older than the
-window.
+window cannot see, filled in at the window's mean onset rate: those that
+join I from \code{tau_r} days before t0 up to t0 itself (reported from t0
+to \code{t0 + tau_r}; the engine draws a day's recoveries before that
+day's onsets join I, so the onsets that join I at t0 are all still in it),
+those on window days before t0 without a count, and those older than the
+window. Under constant incidence I is the engine's stock in balance with
+the onsets, \eqn{\lambda (\sigma / (1 - e^{-\gamma_1}) + (1 - \sigma) /
+    (1 - e^{-\gamma_2}))}.
 \item \strong{E}: people infected before t0 whose onset comes after t0.
 A reported case is already past E, so E is the stock in balance with the
 window's mean onset rate \eqn{\lambda}:

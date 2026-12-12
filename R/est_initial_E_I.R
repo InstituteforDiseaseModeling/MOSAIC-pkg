@@ -357,10 +357,14 @@ est_initial_E_I <- function(PATHS, priors, config, n_samples = 1000,
 #'   \item \strong{I}: observed onsets that have not yet recovered at t0
 #'     (per-day survival \code{exp(-gamma_1)} for the symptomatic share
 #'     \code{sigma}, \code{exp(-gamma_2)} for the rest), plus the onsets the
-#'     window cannot see, filled in at the window's mean onset rate: those in
-#'     the last \code{tau_r} days before t0 (reported on or after t0), those
-#'     on window days before t0 without a count, and those older than the
-#'     window.
+#'     window cannot see, filled in at the window's mean onset rate: those that
+#'     join I from \code{tau_r} days before t0 up to t0 itself (reported from t0
+#'     to \code{t0 + tau_r}; the engine draws a day's recoveries before that
+#'     day's onsets join I, so the onsets that join I at t0 are all still in it),
+#'     those on window days before t0 without a count, and those older than the
+#'     window. Under constant incidence I is the engine's stock in balance with
+#'     the onsets, \eqn{\lambda (\sigma / (1 - e^{-\gamma_1}) + (1 - \sigma) /
+#'     (1 - e^{-\gamma_2}))}.
 #'   \item \strong{E}: people infected before t0 whose onset comes after t0.
 #'     A reported case is already past E, so E is the stock in balance with the
 #'     window's mean onset rate \eqn{\lambda}:
@@ -490,10 +494,10 @@ est_initial_E_I_location <- function(cases, dates, population, t0, lookback_days
   # I(t0) sums the observed onsets that have not yet recovered, with the
   # engine's per-day survival exp(-gamma) for symptomatic (gamma_1) and
   # asymptomatic (gamma_2) infections. Onsets the window does not observe are
-  # filled in at the same rate lambda: those in the last tau_r days before t0
-  # (reported on/after t0), those on pre-t0 window days without a count, and
-  # those older than the window (reported before it), which matter when the
-  # window is short relative to 1/gamma_1.
+  # filled in at the same rate lambda: those that join I from tau_r days before
+  # t0 up to t0 (reported from t0 on), those on pre-t0 window days without a
+  # count, and those older than the window (reported before it), which matter
+  # when the window is short relative to 1/gamma_1.
   tau <- round(tau_r)
   total_cases <- sum(cases_filtered, na.rm = TRUE)
   onset_mult <- chi / (rho * sigma)
@@ -522,8 +526,13 @@ est_initial_E_I_location <- function(cases, dates, population, t0, lookback_days
   onsets <- ifelse(is.na(reported), lambda, reported * onset_mult)
   I_window <- sum(onsets * survival(ages + tau))
 
-  # Unobserved recent onsets: ages 1..tau
-  I_recent <- if (tau >= 1) lambda * sum(survival(seq_len(tau))) else 0
+  # Unobserved recent onsets: ages 0..tau. The engine draws a tick's recoveries
+  # on the infectious stock at the start of the tick, before that tick's onsets
+  # join it (sim_phase_infectious()), so the onsets that join I at t0 (reported
+  # on day t0 + tau) are in I(t0) with no recovery draw yet: age 0. Up to MOSAIC
+  # 1.9.1 this sum started at age 1, leaving that cohort out of both E and I
+  # (I about 0.81x the engine's stock at the prior centres).
+  I_recent <- lambda * sum(survival(0:tau))
   # Onsets older than the window: ages > lookback_days + tau (geometric tail)
   k_max <- lookback_days + tau
   tail_sum <- function(g) exp(-g * (k_max + 1)) / (-expm1(-g))

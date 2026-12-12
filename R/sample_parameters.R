@@ -75,8 +75,11 @@
 #'     \item sample_initial_conditions: Initial condition proportions (default TRUE).
 #'       V1, V2, E, I and R are drawn from their per-location priors and S is
 #'       the residual, so the \code{prop_S_initial} prior is not used.
-#'     \item ic_moment_match: Derive E/I from observed week-1 cases and the sampled
-#'       reporting chain (sigma, rho, chi_endemic, iota). Only active when
+#'     \item ic_moment_match: Derive E and I from the first week of reported
+#'       cases that starts within the first 28 days of the window and the sampled
+#'       reporting chain (sigma, rho, chi_endemic, iota, gamma_1, gamma_2), as the
+#'       stocks in balance with that incidence; a location with no reported case
+#'       in its first 28 days keeps its prior E and I. Only active when
 #'       sample_initial_conditions is TRUE. (default FALSE)
 #'   }
 #'   If NULL, the defaults listed above are used: every parameter is sampled
@@ -392,7 +395,7 @@ sample_parameters <- function(
 
     # === INITIAL CONDITIONS ===
     sample_initial_conditions = TRUE,  # Initial compartment proportions (S, V1, V2, E, I, R)
-    ic_moment_match = FALSE            # Derive E/I from observed week-1 cases + reporting chain
+    ic_moment_match = FALSE            # Derive E/I from the first case week (within 28 days) + reporting chain
   )
 }
 
@@ -608,13 +611,14 @@ sample_parameters <- function(
             sampled_values[i] <- NA
             failed_locations <- c(failed_locations, iso)
           } else if (is.na(sampled_value)) {
-            # Sampling returned NA (e.g. NA prior parameters): fall back to the config value
+            # Sampling returned NA (e.g. NA prior parameters): fall back to the config value,
+            # warning once per parameter and location as the global sampler does
             if (param_name %in% names(config_sampled)) {
               default_value <- config_sampled[[param_name]][i]
-              if (verbose) {
-                message("Prior contains NA for ", param_name, " in ", iso,
-                        ", using default value: ", default_value)
-              }
+              .mosaic_warn_once(paste0("location_prior_na_", param_name, "_", iso), paste0(
+                "Prior for location parameter '", param_name, "' in ", iso, " returned NA ",
+                "(failed or NA hyperparameters); keeping the config value ",
+                .format_verbose_value(default_value), "."))
               sampled_values[i] <- default_value
             } else {
               warning("Cannot fall back to default for ", param_name, " in ", iso)
@@ -721,8 +725,8 @@ sample_parameters <- function(
   # Sample proportions for each compartment
   sampled_props <- .sample_ic_proportions(location_params, locations, verbose)
 
-  # Moment-match: override E and I proportions using observed week-1 cases
-  # and the already-sampled reporting chain parameters
+  # Moment-match: override E and I proportions using the first week of reported
+  # cases (within the first 28 days) and the already-sampled reporting chain
 
   if (isTRUE(ic_moment_match)) {
     sampled_props <- .moment_match_E_I(config_sampled, sampled_props, locations, verbose)
@@ -893,9 +897,12 @@ sample_parameters <- function(
 
 #' Moment-match E and I initial proportions
 #'
-#' Derives E and I proportions from observed week-1 cases and the already-sampled
-#' reporting chain parameters (sigma, rho, chi_endemic, iota), then re-normalises
-#' all compartments to sum to 1.
+#' Derives E and I proportions from the first week of reported cases that starts
+#' within the first 28 days of the window and the already-sampled reporting chain
+#' (sigma, rho, chi_endemic, iota, gamma_1, gamma_2), then re-normalises all
+#' compartments to sum to 1. E and I are the engine's stocks in balance with that
+#' incidence (I is the total, which the engine splits by sigma). A location with
+#' no reported case in its first 28 days keeps its prior E and I.
 #'
 #' @param config_sampled Config list with already-sampled parameters and reported_cases.
 #' @param sampled_props Matrix of IC proportions (rows = locations, cols = S/V1/V2/E/I/R).
@@ -911,6 +918,7 @@ sample_parameters <- function(
   chi_endemic <- config_sampled$chi_endemic  # PPV among suspected cases
   iota        <- config_sampled$iota         # incubation rate (E -> I)
   gamma_1     <- config_sampled$gamma_1      # symptomatic recovery rate (Isym -> R)
+  gamma_2     <- config_sampled$gamma_2      # asymptomatic recovery rate (Iasym -> R)
 
   # reported_cases is a matrix (n_locations x T). Compute the first-week
   # window per location -- prior versions of this function unlist()ed the
@@ -934,30 +942,39 @@ sample_parameters <- function(
     return(sampled_props)
   }
 
-  # Guard: need positive gamma_1, sigma, iota for the steady-state E formula.
+  # Guard: need positive gamma_1, gamma_2, sigma, iota for the flow-balance stocks.
   # isTRUE() coerces NA/NULL/non-logical to FALSE so the if() never sees NA
-  # (e.g. when a config omits gamma_1 entirely).
+  # (e.g. when a config omits gamma_1 or gamma_2 entirely).
   if (!isTRUE(is.finite(gamma_1) && gamma_1 > 0) ||
+      !isTRUE(is.finite(gamma_2) && gamma_2 > 0) ||
       !isTRUE(is.finite(iota)    && iota    > 0) ||
       !isTRUE(is.finite(sigma)   && sigma   > 0)) {
-    if (verbose) cat("  - ic_moment_match: gamma_1/sigma/iota non-positive, using prior ICs\n")
+    if (verbose) cat("  - ic_moment_match: gamma_1/gamma_2/sigma/iota non-positive, using prior ICs\n")
     return(sampled_props)
   }
 
-  # Invert the v0.14.0 observation model reported = Binom(new_symptomatic, rho) /
-  # chi_endemic to recover the daily incidence of new symptomatic infections,
-  # then map that incidence to steady-state E and Isym stocks below.
+  # Invert the engine's reporting draw, reported = Binom(new_symptomatic, rho) /
+  # chi_endemic, to recover the daily onsets, then map them to the E and I stocks
+  # in balance with that incidence below.
   N_j <- config_sampled$N_j_initial
   n_locations <- length(locations)
 
+  # Only a case reported within the first 28 days anchors the match: the length of
+  # the est_initial_E_I() window (14 days before t0 and 14 from it) on which the
+  # shipped E/I priors are estimated. A location whose first case comes later is
+  # quiet at t0 and keeps its prior E/I; matching it to an outbreak months or years
+  # into the window would start that outbreak at t0.
+  max_lead_days <- 28L
+
   for (j in seq_along(locations)) {
 
-    # Per-location first-week-of-positives window
+    # Per-location first-week-of-positives window, starting within the lead days
     obs_row <- as.numeric(obs_mat[j, ])
-    positive_idx_j <- which(!is.na(obs_row) & obs_row > 0)
+    lead <- obs_row[seq_len(min(max_lead_days, length(obs_row)))]
+    positive_idx_j <- which(!is.na(lead) & lead > 0)
     if (length(positive_idx_j) == 0) {
-      if (verbose) cat(sprintf("  - ic_moment_match [%s]: no positive obs, using prior IC\n",
-                               locations[j]))
+      if (verbose) cat(sprintf("  - ic_moment_match [%s]: no positive obs in the first %d days, using prior IC\n",
+                               locations[j], max_lead_days))
       next
     }
     first_pos_j  <- positive_idx_j[1]
@@ -969,19 +986,22 @@ sample_parameters <- function(
       next
     }
 
-    # laser-cholera v0.14.0 reports INCIDENT new symptomatic infections, not the
-    # Isym prevalence stock (issue #67): reported = Binom(new_symptomatic, rho) /
-    # chi_endemic. Invert for the daily incidence of new symptomatic infections.
+    # The engine reports INCIDENT symptomatic onsets, not the Isym stock:
+    # reported = Binom(new_symptomatic, rho) / chi_endemic. Invert for the daily
+    # symptomatic onsets, and divide by sigma for all onsets (both arms).
     new_symptomatic <- obs_week1_j * chi_endemic / rho
-    # Steady-state Isym stock: inflow (new_symptomatic) = outflow (gamma_1 * Isym).
-    Isym_count <- new_symptomatic / gamma_1
-    I_count    <- Isym_count   # kept for the verbose message + downstream prop_I
+    onsets <- new_symptomatic / sigma
 
-    # Steady-state E balance: inflow to Isym = sigma * iota * E = new_symptomatic,
-    # so E = new_symptomatic / (sigma * iota). This preserves the E:Isym ratio
-    # gamma_1 / (sigma * iota); only the observation anchor moved from the
-    # (pre-v0.14, now-removed) Isym-prevalence path to the incidence path.
-    E_count <- new_symptomatic / (sigma * iota)
+    # Flow-balance stocks of the engine's daily chain, whose per-tick
+    # probabilities are -expm1(-rate) (sim_params()). E progresses with
+    # probability -expm1(-iota) a day, so onsets = E * -expm1(-iota). Each
+    # infectious arm recovers with probability -expm1(-gamma) a day, drawn on the
+    # stock at the start of the tick, before that tick's onsets join it
+    # (sim_phase_infectious()), so each arm's stock in balance is its onsets /
+    # -expm1(-gamma).
+    # I is the TOTAL infectious stock: the engine splits I_j_initial by sigma.
+    E_count <- onsets / -expm1(-iota)
+    I_count <- onsets * (sigma / -expm1(-gamma_1) + (1 - sigma) / -expm1(-gamma_2))
     obs_week1 <- obs_week1_j  # for the verbose message below
 
     # Convert to proportions of population
@@ -1682,7 +1702,10 @@ create_sampling_args <- function(pattern = "all",
 #' @param param_name Name of parameter to check
 #' @param location Optional location code for location-specific parameters
 #'
-#' @return Data frame with parameter info and sampled value
+#' @return Data frame with one row: \code{parameter}, \code{location} ("global" for a
+#'   global parameter), \code{sampled_value}, \code{distribution} and
+#'   \code{expected_mean}, the mean of the prior as \code{sample_from_prior()} draws it
+#'   (truncation included; \code{NA} for gompertz, discrete_uniform and failed priors).
 #'
 #' @export
 check_sampled_parameter <- function(config_sampled, priors,
@@ -1697,39 +1720,14 @@ check_sampled_parameter <- function(config_sampled, priors,
     stringsAsFactors = FALSE
   )
 
-  # Get sampled value from config
+  # Get sampled value from config, and the prior: the global prior, or the
+  # location's entry of a location-specific prior
   if (is.null(location)) {
     # Global parameter
     if (param_name %in% names(config_sampled)) {
       result$sampled_value <- config_sampled[[param_name]]
     }
-
-    # Get prior info
-    if (param_name %in% names(priors$parameters_global)) {
-      prior_info <- priors$parameters_global[[param_name]]
-      result$distribution <- prior_info$distribution
-
-      # Calculate expected mean based on distribution
-      params <- prior_info$parameters
-      if (prior_info$distribution == "beta") {
-        s1 <- params$shape1
-        s2 <- params$shape2
-        result$expected_mean <- s1 / (s1 + s2)
-      } else if (prior_info$distribution == "gamma") {
-        result$expected_mean <- params$shape / params$rate
-      } else if (prior_info$distribution == "lognormal") {
-        if (!is.null(params$meanlog) && !is.null(params$sdlog)) {
-          result$expected_mean <- .lognormal_trunc_mean(params$meanlog, params$sdlog,
-                                                        params$lower, params$upper)
-        }
-      } else if (prior_info$distribution == "normal") {
-        result$expected_mean <- params$mean
-      } else if (prior_info$distribution == "uniform") {
-        result$expected_mean <- (params$min + params$max) / 2
-      } else if (prior_info$distribution %in% c("fixed", "frozen")) {
-        result$expected_mean <- params$value
-      }
-    }
+    prior_info <- priors$parameters_global[[param_name]]
 
   } else {
     # Location-specific parameter
@@ -1739,34 +1737,58 @@ check_sampled_parameter <- function(config_sampled, priors,
         result$sampled_value <- config_sampled[[param_name]][loc_idx]
       }
     }
+    prior_info <- priors$parameters_location[[param_name]]$location[[location]]
+  }
 
-    # Get prior info
-    if (param_name %in% names(priors$parameters_location)) {
-      prior_info <- priors$parameters_location[[param_name]]
+  # Expected mean of the prior as sample_from_prior() draws it; it stays NA for
+  # gompertz, discrete_uniform and failed priors
+  if (!is.null(prior_info)) {
+    result$distribution <- prior_info$distribution
+    params <- prior_info$parameters
+    dist <- tolower(prior_info$distribution)
 
-      if (!is.null(prior_info$location[[location]])) {
-        loc_params <- prior_info$location[[location]]
-
-        # Get distribution from location endpoint
-        result$distribution <- loc_params$distribution
-
-        # Calculate expected mean based on distribution type
-        if (loc_params$distribution == "gamma") {
-          result$expected_mean <- loc_params$parameters$shape / loc_params$parameters$rate
-        } else if (loc_params$distribution == "beta") {
-          s1 <- loc_params$parameters$shape1
-          s2 <- loc_params$parameters$shape2
-          result$expected_mean <- s1 / (s1 + s2)
-        } else if (loc_params$distribution == "normal") {
-          result$expected_mean <- loc_params$parameters$mean
-        } else if (loc_params$distribution == "uniform") {
-          result$expected_mean <- (loc_params$parameters$min + loc_params$parameters$max) / 2
-        } else if (loc_params$distribution == "gompertz") {
-          result$expected_mean <- NA
-        } else if (loc_params$distribution %in% c("fixed", "frozen")) {
-          result$expected_mean <- loc_params$parameters$value
-        }
+    if (dist == "beta") {
+      s1 <- params$shape1
+      s2 <- params$shape2
+      result$expected_mean <- s1 / (s1 + s2)
+    } else if (dist == "gamma") {
+      result$expected_mean <- params$shape / params$rate
+    } else if (dist == "lognormal") {
+      # (meanlog, sdlog), else (mean, sd) converted to them as sample_from_prior()
+      # does; optional lower/upper truncate the parent lognormal
+      meanlog <- params$meanlog
+      sdlog <- params$sdlog
+      if ((is.null(meanlog) || is.null(sdlog)) &&
+          isTRUE(params$mean > 0) && isTRUE(params$sd > 0)) {
+        sdlog <- sqrt(log(1 + (params$sd / params$mean)^2))
+        meanlog <- log(params$mean) - sdlog^2 / 2
       }
+      if (!is.null(meanlog) && !is.null(sdlog)) {
+        result$expected_mean <- .lognormal_trunc_mean(meanlog, sdlog,
+                                                      params$lower, params$upper)
+      }
+    } else if (dist == "truncnorm") {
+      # Normal(mean, sd) truncated to [a, b]. The mass is taken from the tail the
+      # window lies in, so a window far from the mean does not cancel to zero
+      # (truncnorm::etruncnorm() returns the window midpoint beyond about 7 sd).
+      tn <- unlist(params[c("mean", "sd", "a", "b")])
+      if (length(tn) == 4L && !anyNA(tn) && tn[["sd"]] > 0) {
+        al <- (tn[["a"]] - tn[["mean"]]) / tn[["sd"]]
+        be <- (tn[["b"]] - tn[["mean"]]) / tn[["sd"]]
+        mass <- if (al > 0) {
+          stats::pnorm(al, lower.tail = FALSE) - stats::pnorm(be, lower.tail = FALSE)
+        } else {
+          stats::pnorm(be) - stats::pnorm(al)
+        }
+        result$expected_mean <- tn[["mean"]] +
+          tn[["sd"]] * (stats::dnorm(al) - stats::dnorm(be)) / mass
+      }
+    } else if (dist == "normal") {
+      result$expected_mean <- params$mean
+    } else if (dist == "uniform") {
+      result$expected_mean <- (params$min + params$max) / 2
+    } else if (dist %in% c("fixed", "frozen")) {
+      result$expected_mean <- params$value
     }
   }
 

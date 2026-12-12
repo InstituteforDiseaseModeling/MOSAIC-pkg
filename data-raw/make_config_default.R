@@ -267,7 +267,7 @@ message(sprintf("mu_jt built from WHO-annual GAM estimates: %d locations x %d da
                 nrow(mu_jt), ncol(mu_jt), 100 * stats::median(mu_jt), 100 * min(mu_jt), 100 * max(mu_jt)))
 
 #####
-# Vaccination: first-dose (nu_1_jt) and second-dose (nu_2_jt) rates
+# Vaccination: first-dose (nu_1_jt) and second-dose (nu_2_jt) OCV doses per day
 #####
 
 # nu is the doses shipped per request, administered at up to max_rate_per_day
@@ -284,12 +284,16 @@ message(sprintf("mu_jt built from WHO-annual GAM estimates: %d locations x %d da
 # phi_2 of their recipients from V1 to V2, capped at the V1 stock, so a
 # two-dose campaign immunises its first-round recipients once and upgrades them
 # to two-dose waning, instead of counting both rounds as new first doses as
-# configs up to v6.2 did (nu_2_jt was 0 everywhere). Second rounds are pre-2023
-# campaigns: the ICG suspended the two-dose regimen for outbreak response in
-# October 2022 (WHO news release, 19 Oct 2022), and in the GTFCC log at
-# ees-cholera-mapping 780eb54 no request delivered from 2023 has a second round,
-# so nu_2_jt is zero over a 2023+ window.
-message("Add first- and second-dose vaccination rates over time for each location (nu_1_jt, nu_2_jt)")
+# configs up to v6.2 did (nu_2_jt was 0 everywhere). Most second rounds belong
+# to campaigns up to 2022: the ICG suspended the two-dose regimen for outbreak
+# response in October 2022 (WHO news release, 19 Oct 2022). The GTFCC log at
+# ees-cholera-mapping 203e1d3 (config v8.0) also has later second rounds:
+# 2024-I03-D01 C09-R02 (ZMB, 99,700 doses, 2025-12-05), 2025-G01-D01 C01-R02
+# (COD, 2.6M, 2026-05-28) and 2025-G03-D01 C01-R02 (MOZ, 3.4M, 2026-04-09; its
+# first-round count is unreported, so the request splits 50/50). nu_2_jt
+# therefore carries 4.83M doses after 2022 (ZMB 88,150 in July 2024, COD 2.94M
+# and MOZ 1.80M in 2026), and phi_2/omega_2 act in a window that starts in 2023.
+message("Add first- and second-dose OCV doses per day for each location (nu_1_jt, nu_2_jt)")
 nu_suffix <- c("GTFCC_WHO", "WHO", "GTFCC")
 nu_suffix <- nu_suffix[file.exists(file.path(PATHS$MODEL_INPUT,
                                              sprintf("param_nu_vaccination_rate_%s.csv", nu_suffix)))]
