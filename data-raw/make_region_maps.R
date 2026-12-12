@@ -20,7 +20,7 @@
 # =============================================================================
 
 suppressMessages({
-     MOSAIC::set_root_directory("/Users/johngiles/MOSAIC")
+     MOSAIC::set_root_directory("~/MOSAIC")
      library(MOSAIC)
 })
 

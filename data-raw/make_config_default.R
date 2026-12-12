@@ -2,7 +2,7 @@ library(MOSAIC)
 
 # Set up paths - critical for finding input files
 # Set root to parent directory containing all MOSAIC repos
-MOSAIC::set_root_directory("/Users/johngiles/MOSAIC")
+MOSAIC::set_root_directory("~/MOSAIC")
 PATHS <- MOSAIC::get_paths()
 
 # `get_paths()` resolves everything under the canonical ~/MOSAIC root. 43 of its
