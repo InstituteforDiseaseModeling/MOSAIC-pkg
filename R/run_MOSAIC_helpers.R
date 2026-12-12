@@ -1495,7 +1495,8 @@
     converged           = state$converged,
     convergence_history = state$convergence_history,
     batch_success_rates = state$batch_success_rates,
-    batch_sizes_used    = state$batch_sizes_used
+    batch_sizes_used    = state$batch_sizes_used,
+    first_worker_error  = state$first_worker_error
   )
   tryCatch(
     .mosaic_atomic_write(ckpt, checkpoint_file, saveRDS),
@@ -1870,6 +1871,7 @@
     state$batch_number        <- ckpt$batch_number        %||% state$batch_number
     state$batch_success_rates <- ckpt$batch_success_rates %||% numeric()
     state$batch_sizes_used    <- ckpt$batch_sizes_used    %||% integer()
+    state$first_worker_error  <- ckpt$first_worker_error
   } else {
     # Estimate batches from the shard COUNT (not the max-id watermark, which
     # over-counts when failed sims leave gaps).
@@ -3680,6 +3682,105 @@
   unname(split(sim_ids, ceiling(seq_along(sim_ids) / size)))
 }
 
+#' A simulation failure, as a warning the batch runner records
+#'
+#' The calibration worker catches a failed parameter draw, engine run,
+#' likelihood or shard write and carries on, so the failure reached the caller
+#' only as a warning, and a PSOCK worker's warnings are discarded. Signalled
+#' with this class it is also recorded by \code{.mosaic_run_batch()} on either
+#' dispatch path (\code{.mosaic_failure_recorder()}), so a run in which every
+#' simulation fails can say why.
+#'
+#' @param ... Pasted into the message.
+#' @return A condition of class
+#'   \code{c("mosaic_sim_failure", "warning", "condition")}, without a call.
+#' @noRd
+.mosaic_sim_failure <- function(...) {
+  structure(class = c("mosaic_sim_failure", "warning", "condition"),
+            list(message = paste0(...), call = NULL))
+}
+
+#' Record the first simulation failure a batch task signals
+#'
+#' Wraps a task function so the message of the first
+#' \code{mosaic_sim_failure} warning it signals rides back on its value as
+#' attribute \code{"mosaic_error"}. The warning itself is not muffled. The
+#' wrapper's environment holds only \code{f} and has \code{globalenv()} as its
+#' parent, so it ships to a PSOCK worker as a small payload.
+#'
+#' @param f The task function (one argument).
+#' @return A one-argument function.
+#' @noRd
+.mosaic_failure_recorder <- function(f) {
+  rec <- function(x) {
+    first <- NULL
+    val <- withCallingHandlers(f(x), mosaic_sim_failure = function(w) {
+      if (is.null(first)) first <<- conditionMessage(w)
+    })
+    if (!is.null(first) && !is.null(val)) attr(val, "mosaic_error") <- first
+    val
+  }
+  environment(rec) <- list2env(list(f = f), parent = globalenv())
+  rec
+}
+
+#' The first failure recorded in a batch's results
+#'
+#' @param res The list \code{.mosaic_run_batch()} returns.
+#' @return The first \code{"mosaic_error"} message, in task order, or
+#'   \code{NULL} when no task recorded one.
+#' @noRd
+.mosaic_batch_first_failure <- function(res) {
+  for (r in res) {
+    e <- attr(r, "mosaic_error", exact = TRUE)
+    if (is.character(e) && length(e) && !is.na(e[1]) && nzchar(trimws(e[1]))) return(trimws(e[1]))
+  }
+  NULL
+}
+
+#' Stop an adaptive run in which no draw has a finite likelihood
+#'
+#' Checked before each adaptive batch. The convergence check needs two draws
+#' with a finite likelihood, so on a pool with none it is skipped, no history
+#' entry is made and the stopping rule can never be met: the run used to go on
+#' to \code{max_simulations_total}. Once \code{min_batches_adaptive} batches
+#' have run without a single finite likelihood, more simulations of the same
+#' setup will not form a posterior, so sampling stops with
+#' \code{state$sampling_failed = TRUE} and a log line quoting the first failure
+#' a worker recorded (\code{state$first_worker_error}). Post-calibration then
+#' writes the RED "no usable draws" status. Being decided from the batch count
+#' and the pool, the stop is the same on a resumed run.
+#'
+#' @param state Calibration state.
+#' @param pool_data The gate pool's data (\code{NULL} before any shard is read).
+#' @param control Merged control list.
+#' @return \code{state}; \code{state$sampling_failed} is \code{TRUE} when
+#'   sampling should stop.
+#' @noRd
+.mosaic_check_no_usable_draws <- function(state, pool_data, control) {
+  min_batches <- as.integer(control$calibration$min_batches_adaptive %||% 1L)
+  n_finite <- if (is.null(pool_data) || !NROW(pool_data)) 0L else sum(is.finite(pool_data$likelihood))
+  if (n_finite > 0L || state$batch_number < min_batches) return(state)
+  state$sampling_failed <- TRUE
+  log_warn(paste0("Sampling stopped after %d batches: none of the %s simulations has a finite likelihood, so ",
+                  "no posterior can be formed and more simulations of the same setup will not help. %s"),
+           as.integer(state$batch_number), .mosaic_fmt_count(state$total_sims_run),
+           .mosaic_first_failure_text(state$first_worker_error))
+  state
+}
+
+#' The run log's account of why simulations failed
+#'
+#' @param first_error \code{state$first_worker_error}, or \code{NULL}.
+#' @return One sentence.
+#' @noRd
+.mosaic_first_failure_text <- function(first_error) {
+  if (is.null(first_error))
+    return(paste0("No worker recorded an error: every simulation returned a non-finite likelihood (NA or -Inf); ",
+                  "check the scored observations and the likelihood settings."))
+  sprintf("First worker error: %s", first_error)
+}
+
 #' Run Simulation Batch (Sequential or Parallel)
 #'
 #' Abstraction layer that runs simulations either sequentially (lapply) or
@@ -3692,10 +3793,14 @@
 #' @param unit_runs Engine runs per task (\code{n_iterations}, times the shard
 #'   size for chunked tasks); scales the parallel idle timeout.
 #' @return List of success indicators from worker function; a task that raised
-#'   an R-level error on a worker is recorded as \code{FALSE}.
+#'   an R-level error on a worker, or whose worker died, is recorded as
+#'   \code{FALSE}. A task that failed, or whose simulations signalled a
+#'   \code{mosaic_sim_failure}, carries the first failure message as attribute
+#'   \code{"mosaic_error"} (\code{.mosaic_batch_first_failure()}).
 #' @noRd
 .mosaic_run_batch <- function(sim_ids, worker_func, cl, show_progress, unit_runs = 1L) {
   if (is.null(cl)) {
+    worker_func <- .mosaic_failure_recorder(worker_func)
     # Sequential execution
     if (isTRUE(show_progress)) {
       # Simple progress bar with block character (no color codes)
@@ -3735,6 +3840,7 @@
     # tiny payload (not the heavy run_MOSAIC frame) while still resolving
     # .run_sim_worker on the worker.
     environment(worker_func) <- globalenv()
+    worker_func <- .mosaic_failure_recorder(worker_func)
     idle_timeout <- .mosaic_calibration_idle_timeout(unit_runs)
     res <- .mosaic_cluster_lapply_robust(
       cl, sim_ids, worker_func,
@@ -3754,9 +3860,20 @@
     # A task function that threw on the worker is likewise a failed sim, but
     # both kinds are surfaced with their count and first error text so a
     # systematic worker-side failure is not reduced to "every sim failed".
+    # The FALSE carries that text, like a failure the task recorded itself.
     .mosaic_warn_dispatch_failures(res, "run_MOSAIC simulation batch")
-    lapply(res, function(r)
-      if (is.list(r) && (isTRUE(r$.mosaic_worker_died) || isTRUE(r$.mosaic_task_error))) FALSE else r)
+    lapply(res, function(r) {
+      if (!is.list(r)) return(r)
+      msg <- if (is.character(r$error) && length(r$error)) trimws(r$error[1]) else ""
+      if (!nzchar(msg)) msg <- "<no message>"
+      if (isTRUE(r$.mosaic_worker_died)) {
+        structure(FALSE, mosaic_error = paste("the worker process died:", msg))
+      } else if (isTRUE(r$.mosaic_task_error)) {
+        structure(FALSE, mosaic_error = msg)
+      } else {
+        r
+      }
+    })
   }
 }
 

@@ -199,7 +199,9 @@
 #' The cost is crash granularity: a worker that dies mid-chunk loses the whole
 #' chunk instead of one simulation, because nothing is on disk until the chunk
 #' finishes. An R-level error in ONE simulation does not -- each is wrapped, so
-#' its siblings still land. Resume re-draws whatever is missing either way.
+#' its siblings still land, and the error is signalled as a recorded failure
+#' (\code{.mosaic_sim_failure()}) rather than dropped. Resume re-draws whatever
+#' is missing either way.
 #'
 #' @param sim_ids Integer vector of simulation ids for this chunk.
 #' @param dir_cal_samples Directory to write the shard into.
@@ -218,7 +220,10 @@
                                     dir_cal_samples = dir_cal_samples,
                                     io = io, ...,
                                     write_shard = FALSE),
-      error = function(e) NULL
+      error = function(e) {
+        warning(.mosaic_sim_failure("Simulation ", id, " failed: ", conditionMessage(e)))
+        NULL
+      }
     )
   })
 
@@ -241,9 +246,8 @@
     # Say why. Without this a malformed `io`, a full disk or a permissions
     # problem all present as "every simulation in this chunk failed", with no
     # trace of the real cause anywhere in the run log.
-    warning(sprintf("shard write failed for sims %d-%d: %s",
-                    min(sim_ids), max(sim_ids), conditionMessage(e)),
-            call. = FALSE)
+    warning(.mosaic_sim_failure(sprintf("shard write failed for sims %d-%d: %s",
+                                        min(sim_ids), max(sim_ids), conditionMessage(e))))
     FALSE
   })
 
@@ -296,9 +300,8 @@
       validate = FALSE  # Skip per-sim validation (priors guarantee valid ranges)
     )
   }, error = function(e) {
-    # Log error details for debugging
-    warning("Simulation ", sim_id, " failed during parameter sampling: ",
-            e$message, call. = FALSE, immediate. = FALSE)
+    warning(.mosaic_sim_failure("Simulation ", sim_id, " failed during parameter sampling: ",
+                                conditionMessage(e)))
     NULL
   })
 
@@ -405,9 +408,10 @@
     model <- tryCatch({
       run_simulation(config = params_sim, seed = seed_ij, quiet = TRUE)
     }, error = function(e) {
-      # Log model run failure (but don't fail entire simulation)
-      warning("Simulation ", sim_id, " iteration ", j, " model run failed: ",
-              e$message, call. = FALSE, immediate. = FALSE)
+      # A failed run is a failed iteration (NA likelihood), not a failed
+      # simulation: the other iterations still run.
+      warning(.mosaic_sim_failure("Simulation ", sim_id, " iteration ", j, " model run failed: ",
+                                  conditionMessage(e)))
       NULL
     })
 
@@ -488,8 +492,8 @@
           NA_real_
         }
       }, error = function(e) {
-        warning("Simulation ", sim_id, " iteration ", j, " likelihood calculation failed: ",
-                e$message, call. = FALSE, immediate. = FALSE)
+        warning(.mosaic_sim_failure("Simulation ", sim_id, " iteration ", j,
+                                    " likelihood calculation failed: ", conditionMessage(e)))
         NA_real_
       })
 
@@ -558,8 +562,8 @@
       .mosaic_write_parquet(as.data.frame(result_matrix), output_file, io)
       TRUE
     }, error = function(e) {
-      warning(sprintf("shard write failed for sim %d: %s", sim_id, conditionMessage(e)),
-              call. = FALSE)
+      warning(.mosaic_sim_failure(sprintf("shard write failed for sim %d: %s",
+                                          sim_id, conditionMessage(e))))
       FALSE
     })
   }
@@ -617,7 +621,10 @@
 #'     stop when the sampling checks of the simulation-convergence status
 #'     (\code{\link{calc_convergence_status}}; ensemble ESS, Monte Carlo error,
 #'     k-hat) are green at two consecutive checks, or at
-#'     \code{max_simulations_total}
+#'     \code{max_simulations_total}, or once \code{min_batches_adaptive}
+#'     batches have run without a single draw with a finite likelihood (the
+#'     status is then RED, "Run failed: no usable draws", and the run log
+#'     quotes the first error a worker recorded)
 #'   \item The coarsened posterior over all draws and the ensemble members
 #'     (\code{targets$posterior_weighting}; default \code{"bestfit"}), with the
 #'     convergence status of those members
@@ -1643,6 +1650,9 @@ run_MOSAIC <- function(config,
     if (isTRUE(resume)) {
       state$total_sims_successful <- length(done_ids)
       state$n_sims_reused <- length(done_ids)
+      # The first failure the earlier session recorded, for the run log.
+      if (length(done_ids) && file.exists(checkpoint_file))
+        state$first_worker_error <- .mosaic_load_checkpoint(checkpoint_file)$first_worker_error
       if (length(done_ids) == 0L) {
         log_msg("[RESUME] No existing shards in target range \u2014 running all %d from scratch", target)
       } else {
@@ -1736,6 +1746,8 @@ run_MOSAIC <- function(config,
       }
 
       n_success_batch <- sum(unlist(success_indicators))
+      state$first_worker_error <- state$first_worker_error %||%
+        .mosaic_batch_first_failure(success_indicators)
       state$total_sims_successful <- state$total_sims_successful + n_success_batch
       state$batch_success_rates <- c(state$batch_success_rates, (n_success_batch / length(sim_ids)) * 100)
       state$batch_sizes_used <- c(state$batch_sizes_used, length(sim_ids))
@@ -1779,7 +1791,11 @@ run_MOSAIC <- function(config,
               sprintf("; each batch rounded up to fill %d workers", length(cl)) else "")
 
     repeat {
-      if (state$converged || state$total_sims_run >= control$calibration$max_simulations_total) break
+      # No draw with a finite likelihood after min_batches_adaptive batches:
+      # the stopping rule cannot be met, so stop instead of running to the cap.
+      state <- .mosaic_check_no_usable_draws(state, gate_pool$data, control)
+      if (isTRUE(state$sampling_failed) || state$converged ||
+          state$total_sims_run >= control$calibration$max_simulations_total) break
 
       decision <- .mosaic_next_batch_size(state, control,
                                           n_workers = if (is.null(cl)) 1L else length(cl))
@@ -1875,6 +1891,8 @@ run_MOSAIC <- function(config,
 
       n_success_batch <- sum(unlist(success_indicators))
       batch_success_rate <- (n_success_batch / length(sim_ids)) * 100
+      state$first_worker_error <- state$first_worker_error %||%
+        .mosaic_batch_first_failure(success_indicators)
 
       state$total_sims_successful <- state$total_sims_successful + n_success_batch
       state$batch_success_rates <- c(state$batch_success_rates, batch_success_rate)
@@ -1896,7 +1914,7 @@ run_MOSAIC <- function(config,
       .mosaic_save_state(state, state_file)
       .mosaic_save_checkpoint(state, checkpoint_file)
     }
-    if (!isTRUE(state$converged)) {
+    if (!isTRUE(state$converged) && !isTRUE(state$sampling_failed)) {
       last <- utils::tail(state$convergence_history, 1L)
       log_warn("Budget cap reached: max_simulations_total = %s draws, convergence status %s (stopping rule not met)",
                .mosaic_fmt_count(control$calibration$max_simulations_total),
@@ -1950,6 +1968,16 @@ run_MOSAIC <- function(config,
     simulations_file <- file.path(dirs$calibration, "samples.parquet")
 
     if (is.null(postcal)) {
+      # Every simulation failed before writing a row (a parameter draw or shard
+      # write that failed every time): say why rather than that there was
+      # nothing to combine.
+      if (!length(parquet_files)) {
+        stop(sprintf("No simulation produced a result in %s, so there is nothing to calibrate on. %s",
+                     dirs$cal_samples,
+                     if (is.null(state$first_worker_error)) "No worker recorded an error."
+                     else sprintf("First worker error: %s", state$first_worker_error)),
+             call. = FALSE)
+      }
       log_msg("Combining simulation files")
 
       # Load and combine all simulation files
@@ -2068,7 +2096,8 @@ run_MOSAIC <- function(config,
     if (is.finite(eta_run)) results$weight_all <- .mosaic_tempered_weights(results$likelihood, eta_run)
 
     if (!any(results$is_valid)) {
-      log_warn("No simulation has a finite likelihood: the posterior is undefined and no ensemble is built")
+      log_warn("No simulation has a finite likelihood: the posterior is undefined and no ensemble is built. %s",
+               .mosaic_first_failure_text(state$first_worker_error))
 
     } else if (identical(weighting_scheme, "bestfit")) {
       sel <- if (!isTRUE(weight_health$degenerate)) weight_health$bestfit else
@@ -3601,7 +3630,8 @@ run_mosaic <- run_MOSAIC
 #'     \item \code{batch_size_adaptive}: Simulations per batch until the minimum run length is
 #'       met, and the fallback size afterwards (default: 500L)
 #'     \item \code{max_batch_predictive}: Cap on each projected batch (default: 10000L)
-#'     \item \code{min_batches_adaptive}: Minimum batches before any stop or projection (default: 5L)
+#'     \item \code{min_batches_adaptive}: Minimum batches before any stop or projection (default: 5L).
+#'       A run with no draw with a finite likelihood after this many batches stops there
 #'     \item \code{min_draws}: Minimum draws before any stop or projection (default: 5000L)
 #'   }
 #'   Auto mode computes the convergence status (\code{\link{calc_convergence_status}})

@@ -140,7 +140,10 @@ Executes the full MOSAIC calibration workflow:
 stop when the sampling checks of the simulation-convergence status
 (\code{\link{calc_convergence_status}}; ensemble ESS, Monte Carlo error,
 k-hat) are green at two consecutive checks, or at
-\code{max_simulations_total}
+\code{max_simulations_total}, or once \code{min_batches_adaptive}
+batches have run without a single draw with a finite likelihood (the
+status is then RED, "Run failed: no usable draws", and the run log
+quotes the first error a worker recorded)
 \item The coarsened posterior over all draws and the ensemble members
 (\code{targets$posterior_weighting}; default \code{"bestfit"}), with the
 convergence status of those members
