@@ -1321,10 +1321,11 @@ render_MOSAIC_figures <- function(dir_output,
 #' \code{3_results/figures/diagnostics/calibration_report.pdf}. A file from
 #' before MOSAIC 1.5.1 is first upgraded on disk
 #' (\code{.mosaic_upgrade_calibration_diagnostics()}). A run made before MOSAIC
-#' 1.4.0 (decided from summary.json's \code{schema_version}) gets a single page
-#' carrying the shared legacy notice, and a 1.4.0 run whose diagnostics file
-#' is missing or unreadable gets a page saying so; either page has the report
-#' footer, and nothing fails.
+#' 1.4.0 (decided from summary.json's \code{schema_version}, or, with no
+#' readable summary.json, from the MOSAIC version in environment.json) gets a
+#' single page carrying the shared legacy notice, and any other run whose
+#' diagnostics file is missing or unreadable gets a page saying so; either
+#' page has the report footer, and nothing fails.
 #' @param dir_output Run directory.
 #' @param fig_dir Destination directory.
 #' @param verbose Logical.
@@ -1352,19 +1353,30 @@ render_MOSAIC_figures <- function(dir_output,
     if (!is.null(out)) return(out)
   }
   gl <- .mosaic_glossary()
-  what <- if (schema2) "missing" else "pre140"
-  notice <- .mosaic_calrep_legacy_text(what, gl)
-  detail <- .mosaic_calrep_legacy_text(paste0(what, "_detail"), gl)
   # The version that made the run (environment.json R$MOSAIC), and the run's
   # location rather than the directory name (PN3).
   env_path <- file.path(dir_output, "1_inputs", "environment.json")
   env <- if (file.exists(env_path)) tryCatch(jsonlite::read_json(env_path), error = function(e) NULL)
   ver <- unlist(env$R$MOSAIC %||% env$mosaic_version %||% NULL)
+  # "Made before 1.4.0" needs evidence: a summary.json that is not schema 2,
+  # or, with no readable summary.json, an environment.json version before
+  # 1.4.0. run_MOSAIC() renders before it writes summary.json, so a current
+  # run whose diagnostics could not be written or drawn gets the "missing" page.
+  pre140 <- if (!is.null(sm)) !schema2 else
+    length(ver) == 1L &&
+      isTRUE(numeric_version(sub("[^0-9.].*$", "", as.character(ver)), strict = FALSE) < "1.4.0")
+  what <- if (pre140) "pre140" else "missing"
+  notice <- .mosaic_calrep_legacy_text(what, gl)
+  detail <- .mosaic_calrep_legacy_text(paste0(what, "_detail"), gl)
+  # summary.json's location is the names joined by ", " (names hold no comma).
+  # The label is the report's run title, so a long list stays on the page.
   cfg_path <- file.path(dir_output, "1_inputs", "config.json")
-  cfg_loc <- if (is.null(sm$location) && file.exists(cfg_path))
-    tryCatch(paste(unlist(jsonlite::read_json(cfg_path)$location_name), collapse = ", "), error = function(e) NULL)
-  run_lab <- unlist(sm$location %||% NULL) %||% cfg_loc %||% basename(normalizePath(dir_output, mustWork = FALSE))
-  if (length(run_lab) != 1L || !nzchar(run_lab)) run_lab <- basename(normalizePath(dir_output, mustWork = FALSE))
+  locs <- if (!is.null(sm$location)) strsplit(as.character(unlist(sm$location))[1], ", ", fixed = TRUE)[[1]]
+          else if (file.exists(cfg_path))
+            tryCatch(as.character(unlist(jsonlite::read_json(cfg_path)$location_name)), error = function(e) NULL)
+  locs <- locs[!is.na(locs) & nzchar(locs)]
+  run_lab <- if (length(locs)) .mosaic_calrep_title(list(run = list(locations = locs)), gl)
+             else basename(normalizePath(dir_output, mustWork = FALSE))
   foot <- .mosaic_fill(.mosaic_gl_text(gl, "footer"), title = run_lab, version = if (length(ver) == 1L) ver else "?",
                        date = format(Sys.Date()), page = 1L, pages = 1L)
   dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)

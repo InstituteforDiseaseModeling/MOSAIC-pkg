@@ -322,15 +322,13 @@ test_that("a pre-1.4.0 run directory renders the legacy notice instead of failin
   dir.create(file.path(d, "3_results"))
   jsonlite::write_json(list(location = "MOZ", converged = FALSE, posterior_weighting = "coarsened"),
                        file.path(d, "3_results", "summary.json"), auto_unbox = TRUE)
-  out <- MOSAIC:::.mosaic_render_calibration_report(d, file.path(d, "fig"))
+  expect_message(out <- MOSAIC:::.mosaic_render_calibration_report(d, file.path(d, "fig"), verbose = TRUE),
+                 "pre140 notice")
   expect_true(file.exists(out))
-  expect_identical(MOSAIC:::.mosaic_calibration_report_legacy_notice(d),
-                   MOSAIC:::.mosaic_calrep_legacy_text())
   # A 1.4.0 run (schema 2) without its diagnostics file is not called pre-1.4.0 (R8)
   jsonlite::write_json(list(schema_version = "2", location = "MOZ", convergence_status = "red"),
                        file.path(d, "3_results", "summary.json"), auto_unbox = TRUE)
   expect_message(out2 <- MOSAIC:::.mosaic_render_calibration_report(d, file.path(d, "fig2"), verbose = TRUE),
                  "missing notice")
   expect_true(file.exists(out2))
-  expect_null(MOSAIC:::.mosaic_calibration_report_legacy_notice(d))
 })

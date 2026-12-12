@@ -138,20 +138,57 @@ test_that("the report refuses a JSON that is not schema 2", {
      expect_length(list.files(dir), 0L)
 })
 
-test_that("the legacy notice is returned for pre-1.4.0 runs only, worded by the glossary", {
+test_that("the legacy notice page is for pre-1.4.0 runs only, worded by the glossary", {
+     # The notice is drawn by the code the render runs (.mosaic_render_calibration_report());
+     # its verbose message names the page it drew.
+     gl <- gl_pkg()
+     for (w in c("pre140", "missing", "pre140_detail", "missing_detail", "title"))
+          expect_identical(MOSAIC:::.mosaic_calrep_legacy_text(w, gl), attr(gl, "report")$legacy[[w]], info = w)
+     expect_identical(MOSAIC:::.mosaic_calrep_legacy_text(), attr(gl, "report")$legacy$pre140)
+     page <- function(run) {
+          fig <- withr::local_tempdir()
+          msg <- testthat::capture_messages(out <- MOSAIC:::.mosaic_render_calibration_report(run, fig, verbose = TRUE))
+          expect_true(file.exists(out))
+          regmatches(msg, regexpr("(pre140|missing) notice", msg))
+     }
      run <- withr::local_tempdir()
      dir.create(file.path(run, "3_results"))
+     dir.create(file.path(run, "1_inputs"))
      f <- file.path(run, "3_results", "summary.json")
+     env <- file.path(run, "1_inputs", "environment.json")
+     # a 1.3.0 summary: no schema_version, no convergence_status
      jsonlite::write_json(list(mode = "fixed", converged = FALSE, posterior_weighting = "coarsened"), f,
                           auto_unbox = TRUE)
-     txt <- MOSAIC:::.mosaic_calrep_legacy_text()
-     expect_identical(txt, attr(gl_pkg(), "report")$legacy$pre140)
-     expect_identical(MOSAIC:::.mosaic_calibration_report_legacy_notice(run), txt)
-     expect_identical(MOSAIC:::.mosaic_calibration_report_legacy_notice(file.path(run, "3_results")), txt)
-     expect_identical(MOSAIC:::.mosaic_calibration_report_legacy_notice(f), txt)
+     expect_identical(page(run), "pre140 notice")
+     # schema 2, or a 1.4.0 summary with a status: its diagnostics file is missing
      jsonlite::write_json(list(schema_version = "2", convergence_status = "yellow"), f, auto_unbox = TRUE)
-     expect_null(MOSAIC:::.mosaic_calibration_report_legacy_notice(run))
-     expect_error(MOSAIC:::.mosaic_calibration_report_legacy_notice(withr::local_tempdir()), "no summary.json")
+     expect_identical(page(run), "missing notice")
+     jsonlite::write_json(list(convergence_status = "yellow"), f, auto_unbox = TRUE)
+     expect_identical(page(run), "missing notice")
+     # No summary.json: run_MOSAIC() renders before writing it, so a current run whose
+     # diagnostics were not written was labelled "made before 1.4.0". Only an
+     # environment.json from before 1.4.0 says so now.
+     unlink(f)
+     jsonlite::write_json(list(R = list(MOSAIC = as.character(utils::packageVersion("MOSAIC")))), env,
+                          auto_unbox = TRUE)
+     expect_identical(page(run), "missing notice")
+     jsonlite::write_json(list(R = list(MOSAIC = "1.3.0")), env, auto_unbox = TRUE)
+     expect_identical(page(run), "pre140 notice")
+     jsonlite::write_json(list(R = list(MOSAIC = "0.67.0-dev")), env, auto_unbox = TRUE)
+     expect_identical(page(run), "pre140 notice")
+     unlink(env)
+     expect_identical(page(run), "missing notice")
+     # the page is labelled with the report's run title, so a long list of names stays on it
+     seen <- list()
+     testthat::local_mocked_bindings(.mosaic_calrep_title = function(d, gl) {
+          seen[[length(seen) + 1L]] <<- d$run$locations
+          "the title"
+     }, .package = "MOSAIC")
+     jsonlite::write_json(list(location_name = c("MOZ", "MWI", "ZMB")), file.path(run, "1_inputs", "config.json"))
+     page(run)
+     jsonlite::write_json(list(schema_version = "2", location = "AGO, BDI"), f, auto_unbox = TRUE)
+     page(run)
+     expect_identical(seen, list(c("MOZ", "MWI", "ZMB"), c("AGO", "BDI")))
 })
 
 test_that("the run title stays on the page whatever the location names", {

@@ -57,8 +57,10 @@
 #'   leaves a truncated report. The notation writes the likelihood of draw
 #'   \eqn{i} as \eqn{L_i} (no script l: the PDF fonts have no glyph for it).
 #'   A run made before MOSAIC 1.4.0 has no
-#'   \code{calibration_diagnostics.json}; its figures carry the notice from
-#'   \code{.mosaic_calibration_report_legacy_notice()} in place of a status.
+#'   \code{calibration_diagnostics.json}: \code{render_MOSAIC_figures()} draws
+#'   a one-page notice in its place, worded by the glossary's
+#'   \code{report$legacy}, as it does for a later run whose file is missing or
+#'   unreadable.
 #'
 #' @examples
 #' \dontrun{
@@ -148,29 +150,6 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
 # ---------------------------------------------------------------------------
 # Legacy runs
 # ---------------------------------------------------------------------------
-
-#' Notice for a run assessed before MOSAIC 1.4.0
-#'
-#' A pre-1.4.0 run (summary.json without \code{schema_version} "2" or a
-#' \code{convergence_status}, which includes 1.3.0 runs) has no convergence status on the 1.4.0 scale and no
-#' \code{calibration_diagnostics.json}. Its figures show this notice in place
-#' of a status (DEV_PLAN WS3.6; the run is relabelled, never backfilled).
-#' @param dir_output Run directory (holding \code{3_results/summary.json}),
-#'   its \code{3_results} directory, or the path of \code{summary.json}.
-#' @return The notice text for a pre-1.4.0 run; \code{NULL} for a run that
-#'   carries \code{convergence_status}.
-#' @noRd
-.mosaic_calibration_report_legacy_notice <- function(dir_output) {
-     if (length(dir_output) != 1L || !is.character(dir_output))
-          stop("legacy notice: dir_output must be a single path.", call. = FALSE)
-     cand <- if (grepl("\\.json$", dir_output)) dir_output
-             else c(file.path(dir_output, "3_results", "summary.json"), file.path(dir_output, "summary.json"))
-     f <- cand[file.exists(cand)][1]
-     if (is.na(f)) stop("legacy notice: no summary.json found under ", dir_output, call. = FALSE)
-     s <- jsonlite::read_json(f)
-     if (.mosaic_calrep_is_schema2(s)) return(NULL)
-     .mosaic_calrep_legacy_text()
-}
 
 #' Whether a summary.json (parsed) is a MOSAIC 1.4.0 schema-2 summary
 #'
@@ -1406,8 +1385,6 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
           .mosaic_calrep_header(d, gl, "fit", foot)
      patchwork::patchworkGrob(p)
 }
-
-.mosaic_calrep_title_case <- function(x) paste0(toupper(substr(x, 1, 1)), substr(x, 2, nchar(x)))
 
 # A free text grob (not aligned to the plots' panel area).
 .mosaic_calrep_note <- function(txt) {
