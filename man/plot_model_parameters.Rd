@@ -56,11 +56,12 @@ The function automatically:
 }
 \examples{
 \dontrun{
-# Run calibration and collect results
-results <- run_MOSAIC()
+# Calibration results: the samples of a run_MOSAIC() output directory
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
+results <- arrow::read_parquet(file.path(dir_output, "2_calibration", "samples.parquet"))
 
 # Create plots (automatically infers n_sim and n_iter from results)
-plots <- plot_model_parameters(results, output_dir = "calibration_output")
+plots <- plot_model_parameters(results, output_dir = file.path(tempdir(), "calibration_output"))
 
 # Access individual plots
 print(plots$global)

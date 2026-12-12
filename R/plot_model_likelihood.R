@@ -34,13 +34,14 @@
 #'
 #' @examples
 #' \dontrun{
-#' # Run calibration and collect results
-#' results <- run_MOSAIC()
+#' # Calibration results: the samples of a run_MOSAIC() output directory
+#' dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
+#' results <- arrow::read_parquet(file.path(dir_output, "2_calibration", "samples.parquet"))
 #' 
 #' # Create likelihood curve plot
 #' p_likelihood <- plot_model_likelihood(
 #'     results = results,
-#'     output_dir = "calibration_output"
+#'     output_dir = file.path(tempdir(), "calibration_output")
 #' )
 #' 
 #' # The plot is automatically saved, but you can also access it
