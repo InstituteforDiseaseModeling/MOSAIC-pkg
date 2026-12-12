@@ -22,12 +22,19 @@ The JSON text is then parsed with \code{jsonlite::fromJSON()} into an R list.
 }
 \examples{
 \dontrun{
+  # Write a list as plain and gzipped JSON (see write_list_to_json()).
+  output_file <- file.path(tempdir(), "output.json")
+  sample_data <- list(group1 = list(value1 = rnorm(5)),
+                      group2 = list(message = "Hello, MOSAIC!"))
+  write_list_to_json(sample_data, output_file, compress = FALSE)
+  write_list_to_json(sample_data, output_file, compress = TRUE)
+
   # Read from a plain JSON file.
-  data_list <- read_json_to_list("output.json")
+  data_list <- read_json_to_list(output_file)
   print(data_list)
 
   # Read from a gzipped JSON file.
-  data_list_gz <- read_json_to_list("output.json.gz")
+  data_list_gz <- read_json_to_list(paste0(output_file, ".gz"))
   print(data_list_gz)
 }
 

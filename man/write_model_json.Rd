@@ -36,10 +36,13 @@ array wrapping of scalar values.
 \examples{
 \dontrun{
 # Write priors with standardized formatting
-write_model_json(priors_default, "priors.json", type = "priors")
+write_model_json(priors_default, file.path(tempdir(), "priors.json"), type = "priors")
 
-# Write posteriors
-write_model_json(posteriors, "posteriors.json", type = "posteriors")
+# Write posteriors, e.g. those of a run_MOSAIC() output directory
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # see the Running MOSAIC article
+posteriors <- read_model_json(
+  file.path(dir_output, "2_calibration", "posterior", "posteriors.json"))
+write_model_json(posteriors, file.path(tempdir(), "posteriors.json"), type = "posteriors")
 }
 
 }

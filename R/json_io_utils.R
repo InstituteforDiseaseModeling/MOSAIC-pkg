@@ -19,10 +19,13 @@
 #' @examples
 #' \dontrun{
 #' # Write priors with standardized formatting
-#' write_model_json(priors_default, "priors.json", type = "priors")
+#' write_model_json(priors_default, file.path(tempdir(), "priors.json"), type = "priors")
 #'
-#' # Write posteriors
-#' write_model_json(posteriors, "posteriors.json", type = "posteriors")
+#' # Write posteriors, e.g. those of a run_MOSAIC() output directory
+#' dir_output <- "~/MOSAIC/output/ETH_fixed"   # see the Running MOSAIC article
+#' posteriors <- read_model_json(
+#'   file.path(dir_output, "2_calibration", "posterior", "posteriors.json"))
+#' write_model_json(posteriors, file.path(tempdir(), "posteriors.json"), type = "posteriors")
 #' }
 #'
 #' @export
@@ -71,11 +74,14 @@ write_model_json <- function(object, path, type = c("priors", "posteriors"), val
 #'
 #' @examples
 #' \dontrun{
+#' priors_file <- file.path(tempdir(), "priors.json")
+#' write_model_json(priors_default, priors_file, type = "priors")
+#'
 #' # Read priors
-#' priors <- read_model_json("priors.json")
+#' priors <- read_model_json(priors_file)
 #'
 #' # Read with simplification (not recommended for priors/posteriors)
-#' data <- read_model_json("data.json", simplify = TRUE)
+#' data <- read_model_json(priors_file, simplify = TRUE)
 #' }
 #'
 #' @export
@@ -116,7 +122,9 @@ read_model_json <- function(path, simplify = FALSE, validate = TRUE) {
 #' @examples
 #' \dontrun{
 #' # Validate a priors file
-#' validate_priors_json("priors.json")
+#' priors_file <- file.path(tempdir(), "priors.json")
+#' write_model_json(priors_default, priors_file, type = "priors")
+#' validate_priors_json(priors_file)
 #'
 #' # Validate a priors object
 #' validate_priors_json(priors_default)
@@ -277,11 +285,14 @@ validate_priors_json <- function(priors_object, verbose = TRUE) {
 #'
 #' @examples
 #' \dontrun{
+#' priors_file <- file.path(tempdir(), "priors.json")
+#' write_model_json(priors_default, priors_file, type = "priors")
+#'
 #' # Clean a priors file in place (creates .bak backup)
-#' clean_priors_json("priors.json")
+#' clean_priors_json(priors_file)
 #'
 #' # Clean to a new file without backup
-#' clean_priors_json("old_priors.json", "clean_priors.json", backup = FALSE)
+#' clean_priors_json(priors_file, file.path(tempdir(), "clean_priors.json"), backup = FALSE)
 #' }
 #'
 #' @export
