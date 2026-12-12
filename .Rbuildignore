@@ -28,3 +28,4 @@ __pycache__$
 ^output$
 ^deprecated$
 ^dev$
+^inst/bench$

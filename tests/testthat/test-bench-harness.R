@@ -16,10 +16,14 @@
 # that need neither a root_directory nor a cluster, at one rep.
 # =============================================================================
 
+# inst/bench is in .Rbuildignore, so an installed MOSAIC has no bench directory.
+# Under load_all() system.file() resolves to the source tree; an installed-package
+# run from a source checkout takes the fallback; R CMD check finds neither and
+# the tests that need the files skip.
 bench_dir <- function() {
   p <- system.file("bench", package = "MOSAIC")
   if (nzchar(p) && dir.exists(p)) return(p)
-  p <- file.path(testthat::test_path("..", ".."), "inst", "bench")   # load_all
+  p <- file.path(testthat::test_path("..", ".."), "inst", "bench")
   if (dir.exists(p)) return(normalizePath(p)) else ""
 }
 
