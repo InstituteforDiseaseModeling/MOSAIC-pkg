@@ -43,7 +43,9 @@ Data frame with columns:
 Computes the effective sample size (ESS) of each parameter's weighted
 posterior mean: a function-specific, variance-ratio (delta-method) ESS of
 the weights, bounded above by their Kish ESS. \code{run_MOSAIC()} reports it in
-\code{parameter_ess.csv} and the auto-mode stopping rule reads it.
+\code{parameter_ess.csv} as a diagnostic: it gates nothing since MOSAIC 1.4.0
+(the per-parameter-ESS stopping rule was retired; the adaptive stop reads the
+convergence status of \code{\link{calc_convergence_status}}).
 }
 \details{
 For parameter \eqn{\theta} with normalised weights \eqn{\tilde w_i},

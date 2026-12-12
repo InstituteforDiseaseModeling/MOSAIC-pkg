@@ -215,6 +215,9 @@ over-dispersion of reported counts. In outbreak-free negative binomial series of
 week it raises 4-10 false outbreaks per 10 years with \code{raw_weeks = 2} (17 with 3), where the
 smooth raises none; raising \code{growth_z} barely helps (6 at \code{growth_z = 3}). In Poisson
 noise it raises almost none. The settings were chosen on the smooth.
+\item The full-series smooth needs n reported weeks with n > \code{gcv_gamma} x min(n, 2) (three at
+the default \code{gcv_gamma}): with fewer the GCV score is undefined at every lambda, and the
+result is the empty table, with a warning.
 \item The real-time 95\% growth intervals at the newest week under-cover.
 \item A reporting gap of seven or more weeks always ends an outbreak.
 \item An onset at the first analysed week or just after an unreported week

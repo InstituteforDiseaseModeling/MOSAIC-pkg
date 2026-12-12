@@ -177,6 +177,26 @@ test_that("convergence status table includes subset, cap, likelihood-concentrati
   expect_null(d$importance_sampling)
 })
 
+test_that("the 1.4.0 status table states each check's target from its thresholds", {
+  set.seed(11)
+  n <- 5000
+  wh <- calc_weight_health(-abs(stats::rnorm(n, sd = 40)), n_obs = 2000,
+                           params = data.frame(a = stats::runif(n), b = stats::runif(n)))
+  d <- calc_convergence_diagnostics(
+    n_total = n, n_successful = n, n_retained = n, n_best_subset = wh$bestfit$n_members,
+    ess_best = wh$bestfit$ess_best, A_best = NA_real_, cvw_best = NA_real_, percentile_used = NA_real_,
+    convergence_tier = "bestfit", weight_health = wh, weighting = "bestfit", verbose = FALSE)
+  res_dir <- withr::local_tempdir()
+  jsonlite::write_json(d, file.path(res_dir, "convergence_diagnostics.json"),
+                       auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null", na = "null")
+  m <- suppressWarnings(calc_model_convergence_status(res_dir, verbose = FALSE))$metrics_data   # deprecated (1.4.0)
+  # informativeness is a share of the draws: its target is the share threshold, not "< 1"
+  expect_identical(m$Target[m$Metric == "Data informativeness"], "< 0.01")
+  expect_identical(m$Status[m$Metric == "Data informativeness"], "warn")     # share ~0.04: flat
+  expect_identical(m$Target[m$Metric == "Validity guard (Pareto k-hat)"], "< 0.5")
+  expect_identical(m$Target[m$Metric == "Monte Carlo error (90th percentile)"], "<= 10%")
+})
+
 # ---- weighting-posterior-08: KL is KL(posterior || prior) (percentile scale) --
 
 test_that("posterior KL is the information gain and ranks identifiability up to log(20)", {
