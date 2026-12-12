@@ -24,7 +24,7 @@ utils::globalVariables(c(
      "cfr_hi", "cfr_lo", "cfr_lower", "cfr_observed", "cfr_trend",
      "cfr_trend_lower", "cfr_trend_upper", "cfr_upper", "channel", "cloud_cover_mean",
      "cluster", "corr", "correlation_label", "Country", "date_stop",
-     "day_week_mid", "dbscan", "delta_max", "delta_min", "density_log10",
+     "day_week_mid", "dbscan", "density_log10",
      "description", "destination_lat", "destination_lon", "distribution", "distribution_date",
      "diurnal_temp_range", "doy", "dry_week", "emdat_flood_active", "emdat_flood_prob",
      "emdat_flood_prob_anom",
