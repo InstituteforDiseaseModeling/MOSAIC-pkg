@@ -27,6 +27,8 @@ which parameters show variation (likely sampled) vs those that remain constant
 }
 \examples{
 \dontrun{
+PATHS <- get_paths()
+
 # Generate multiple configs with some fixed parameters
 configs <- lapply(1:10, function(i) {
   sample_parameters(PATHS, seed = i, sample_alpha_1 = FALSE, sample_phi_1 = TRUE)

@@ -44,6 +44,8 @@ The function handles:
 }
 \examples{
 \dontrun{
+PATHS <- get_paths()
+
 # Convert sampled config for matrix storage
 config_sampled <- sample_parameters(PATHS, seed = 123)
 vec_params <- convert_config_to_matrix(config_sampled)
