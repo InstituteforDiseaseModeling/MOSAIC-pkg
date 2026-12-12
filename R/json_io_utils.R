@@ -323,7 +323,8 @@ clean_priors_json <- function(input_path, output_path = input_path, backup = TRU
 #' Applies clean_priors_json to multiple files, useful for
 #' cleaning up calibration directories.
 #'
-#' @param pattern File pattern to match (e.g., "**/priors.json")
+#' @param pattern Regular expression matched against file names (not paths),
+#'   as in [base::list.files()]; e.g. `"^priors[.]json$"`
 #' @param path Base path to search in
 #' @param dry_run Logical; if TRUE, only shows what would be cleaned (default FALSE)
 #'
@@ -332,10 +333,10 @@ clean_priors_json <- function(input_path, output_path = input_path, backup = TRU
 #' @examples
 #' \dontrun{
 #' # Dry run to see what would be cleaned
-#' batch_clean_json("**/priors.json", "local/calibration", dry_run = TRUE)
+#' batch_clean_json("^priors[.]json$", "local/calibration", dry_run = TRUE)
 #'
 #' # Actually clean all priors.json files
-#' batch_clean_json("**/priors.json", "local/calibration")
+#' batch_clean_json("^priors[.]json$", "local/calibration")
 #' }
 #'
 #' @export
