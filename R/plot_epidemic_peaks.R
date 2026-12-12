@@ -16,7 +16,7 @@
 #' PATHS <- get_paths()
 #'
 #' # Run peak detection first
-#' est_epidemic_peaks(PATHS, method = 'algorithm')
+#' est_epidemic_peaks(PATHS)
 #'
 #' # Create visualization PDF
 #' plot_epidemic_peaks(PATHS)
