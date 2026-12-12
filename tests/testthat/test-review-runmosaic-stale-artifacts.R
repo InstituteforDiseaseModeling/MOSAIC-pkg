@@ -97,7 +97,7 @@ test_that("the in-run render draws the central method run_MOSAIC passes, whateve
   # run_MOSAIC's in-run render passes its resolved method.
   src <- gsub("[[:space:]]", "", paste(deparse(MOSAIC::run_MOSAIC), collapse = ""))
   expect_true(grepl(".mosaic_render_figures(dir_output=dir_output,", src, fixed = TRUE))
-  expect_true(grepl("central_method=central_method),error=function(e)log_warn(\"render_MOSAIC_figuresfailed", src,
+  expect_true(grepl("central_method=central_method),error=function(e){log_warn(\"render_MOSAIC_figuresfailed", src,
                     fixed = TRUE))
 })
 
