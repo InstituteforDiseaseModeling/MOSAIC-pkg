@@ -2913,16 +2913,24 @@ run_MOSAIC <- function(config,
   )
   log_msg("Saved %s", file.path(dirs$cal_posterior, "posterior_quantiles.csv"))
 
-  # Calculate posterior distributions
-  log_msg("Calculating posterior distributions")
-  calc_model_posterior_distributions(
-    quantiles_file = file.path(dirs$cal_posterior, "posterior_quantiles.csv"),
-    priors_file = file.path(dirs$inputs, "priors.json"),
-    output_dir = dirs$cal_posterior,
-    control = control,
-    verbose = control$logging$verbose
-  )
-  log_msg("Saved %s", file.path(dirs$cal_posterior, "posteriors.json"))
+  # Calculate posterior distributions. With no ensemble member (no draw has a
+  # finite likelihood) there is no posterior to fit; the run goes on to write
+  # its RED summary.json and calibration_diagnostics.json.
+  if (isTRUE(any(as.logical(results[[active_cols$subset_col]]), na.rm = TRUE))) {
+    log_msg("Calculating posterior distributions")
+    calc_model_posterior_distributions(
+      quantiles_file = file.path(dirs$cal_posterior, "posterior_quantiles.csv"),
+      priors_file = file.path(dirs$inputs, "priors.json"),
+      output_dir = dirs$cal_posterior,
+      control = control,
+      verbose = control$logging$verbose
+    )
+    log_msg("Saved %s", file.path(dirs$cal_posterior, "posteriors.json"))
+  } else {
+    log_warn("no best subset \u2014 skipping posterior distributions")
+    # An earlier run's posteriors.json in this directory must not stand in for it.
+    unlink(file.path(dirs$cal_posterior, "posteriors.json"))
+  }
 
   # ===========================================================================
   # PARAMETER SENSITIVITY (data layer)

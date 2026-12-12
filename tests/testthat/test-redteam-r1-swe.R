@@ -26,6 +26,44 @@ test_that("a run with fewer than two valid draws gets a RED status and both diag
                  "Calibration report \\([0-9]+ pages\\)")
 })
 
+test_that("a run with no valid draw writes the RED summary and diagnostics, and resumes to them", {
+  # With no ensemble member, calc_model_posterior_distributions() stopped with
+  # "No rows found in quantiles file" before either JSON was written, on a
+  # fresh run and on resume = TRUE alike (2026-12 shelf review, SWE-1).
+  skip_on_cran()
+  skip_if_not_installed("arrow")
+  local_test_root()
+  check_red <- function(d) {
+    sm <- jsonlite::read_json(file.path(d, "3_results", "summary.json"))
+    expect_identical(sm$convergence_status, "red")
+    expect_identical(sm$convergence_label, "Run failed: no usable draws")
+    expect_match(sm$convergence_reasons[[1]], "^the run failed: only 0 of 30 simulations")
+    cd <- jsonlite::read_json(file.path(d, "3_results", "calibration_diagnostics.json"))
+    expect_identical(cd$status$convergence_status, "red")
+  }
+  d <- withr::local_tempdir()
+  .stub_run_mosaic(d, mode = "fixed", n_sims = 30L, ll_mode = "allfail")
+  check_red(d)
+  # resume = TRUE on the finished run is the completed-run no-op
+  expect_no_error(.stub_run_mosaic(d, mode = "fixed", n_sims = 30L, ll_mode = "allfail", resume = TRUE))
+  check_red(d)
+
+  # A run killed after sampling finished resumes at post-calibration to the same outputs.
+  d2 <- withr::local_tempdir()
+  kill <- function(...) stop(structure(class = c("mosaic_test_kill", "condition"),
+                                       list(message = "test kill", call = NULL)))
+  killed <- tryCatch(
+    testthat::with_mocked_bindings(
+      .stub_run_mosaic(d2, mode = "fixed", n_sims = 30L, ll_mode = "allfail"),
+      calc_model_posterior_quantiles = kill, .package = "MOSAIC"),
+    mosaic_test_kill = function(c) c)
+  expect_s3_class(killed, "mosaic_test_kill")
+  expect_true(file.exists(file.path(d2, "2_calibration", "state", "sampling_complete.rds")))
+  expect_false(file.exists(file.path(d2, "3_results", "summary.json")))
+  .stub_run_mosaic(d2, mode = "fixed", n_sims = 30L, ll_mode = "allfail", resume = TRUE)
+  check_red(d2)
+})
+
 test_that("calibration_diagnostics.json is assembled when no parameter varies or there is no status (C2)", {
   set.seed(1); ll <- stats::rnorm(200, -100, 5)
   wh <- calc_weight_health(ll, params = data.frame(p = rep(1, 200)), n_obs = 3000)
