@@ -108,7 +108,9 @@ check is skipped with a warning. Has no effect when no shards exist
 cluster creation and teardown, reusing existing workers. Useful for staged
 estimation where multiple \code{run_MOSAIC} calls share a cluster. The
 caller retains ownership of any cluster passed and is responsible for
-stopping it after \code{run_MOSAIC} returns.}
+stopping it after \code{run_MOSAIC} returns. A worker that has died (in an
+earlier run, say) is left out of the run with a warning; if every worker
+has died, the run stops.}
 
 \item{...}{Reserved. Supplying a removed argument (\code{dask_spec}) or any
 unrecognised argument raises an error naming it rather than silently

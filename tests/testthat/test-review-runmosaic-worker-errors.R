@@ -96,3 +96,46 @@ test_that("the installed workers resolve the clusterExport'ed globals", {
   })[[1]]
   expect_identical(got, c(TRUE, TRUE, TRUE))
 })
+
+test_that("a supplied cluster whose worker has died is used without that worker", {
+  # A cluster passed as run_MOSAIC(cluster = ) outlives each run. When one of
+  # its workers had died, the next run's setup exported its data to every
+  # worker, the dead one included, and stopped ("error reading from
+  # connection", or "ignoring SIGPIPE signal" once that worker had been written
+  # to before) (2026-12 shelf review, follow-up 3).
+  .skip_if_no_psock_we()
+  skip_on_os("windows")   # tools::pskill(SIGKILL) semantics differ on Windows
+  skip_if_not_installed("arrow")
+  local_test_root()
+  cl <- parallel::makeCluster(2L, type = "PSOCK")
+  .wpids <- cluster_worker_pids(cl)
+  on.exit(stop_cluster_hard(cl, .wpids), add = TRUE)
+  tools::pskill(.wpids[2], tools::SIGKILL)
+  expect_true(wait_for(function() !isTRUE(tools::pskill(.wpids[2], 0L))))
+
+  # The run is stopped where it would send its first batch (the workers have
+  # no stub engine): what matters is that its setup got there, and with which
+  # workers.
+  used <- NULL
+  killed <- tryCatch(
+    testthat::with_mocked_bindings(
+      .stub_run_mosaic(withr::local_tempdir(), mode = "fixed", n_sims = 4L, cluster = cl),
+      .mosaic_run_batch = function(..., cl) {
+        used <<- cl
+        stop(structure(class = c("mosaic_test_kill", "condition"),
+                       list(message = "test kill", call = NULL)))
+      }, .package = "MOSAIC"),
+    mosaic_test_kill = function(c) c)
+  expect_s3_class(killed, "mosaic_test_kill")
+  expect_length(used, 1L)
+  expect_identical(used[[1]]$con, cl[[1]]$con)   # the live worker
+  # It holds this run's exports and worker functions.
+  expect_true(parallel::clusterEvalQ(used, exists("config") && exists(".run_sim_worker"))[[1]])
+  expect_length(cl, 2L)                            # the caller's cluster object is unchanged
+
+  # With every worker dead, the run stops with an error that says so.
+  tools::pskill(.wpids[1], tools::SIGKILL)
+  expect_true(wait_for(function() !isTRUE(tools::pskill(.wpids[1], 0L))))
+  expect_error(.stub_run_mosaic(withr::local_tempdir(), mode = "fixed", n_sims = 4L, cluster = cl),
+               "All 2 worker\\(s\\) of the supplied cluster have died")
+})

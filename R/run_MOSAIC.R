@@ -704,7 +704,9 @@
 #'   cluster creation and teardown, reusing existing workers. Useful for staged
 #'   estimation where multiple \code{run_MOSAIC} calls share a cluster. The
 #'   caller retains ownership of any cluster passed and is responsible for
-#'   stopping it after \code{run_MOSAIC} returns.
+#'   stopping it after \code{run_MOSAIC} returns. A worker that has died (in an
+#'   earlier run, say) is left out of the run with a warning; if every worker
+#'   has died, the run stops.
 #' @param ... Reserved. Supplying a removed argument (\code{dask_spec}) or any
 #'   unrecognised argument raises an error naming it rather than silently
 #'   ignoring it. See \link{removed_api}.
@@ -1451,6 +1453,22 @@ run_MOSAIC <- function(config,
     # User provided a pre-built cluster (e.g. from make_mosaic_cluster)
     cl <- cluster
     owns_cluster <- FALSE
+    # The caller's cluster outlives each run, so a worker may have died in an
+    # earlier one. The exports below write to every worker, and a write to a
+    # dead one fails ("error reading from connection") or raises "ignoring
+    # SIGPIPE signal", so this run leaves such workers out.
+    dead <- .mosaic_cluster_dead_workers(cl)
+    if (length(cl) && all(dead)) {
+      stop(sprintf(paste0(
+        "All %d worker(s) of the supplied cluster have died (a worker process crashed or ",
+        "was killed, e.g. in an earlier run). Create a new cluster, e.g. with ",
+        "make_mosaic_cluster()."), length(cl)), call. = FALSE)
+    }
+    if (any(dead)) {
+      log_warn("%d of the %d workers of the supplied cluster have died; this run uses the other %d",
+               sum(dead), length(cl), sum(!dead))
+      cl <- cl[!dead]
+    }
     log_msg("Using pre-built cluster (%d workers)", length(cl))
   } else if (control$parallel$n_cores > 1L) {
     # Create cluster internally via make_mosaic_cluster

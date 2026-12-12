@@ -234,19 +234,9 @@
   }
 
   # dead[w] = TRUE once worker w's process is known to have crashed; such a
-  # worker is never sent another task.
-  dead <- logical(n_workers)
-
-  # Workers that died before this call: nothing is in flight yet, so a live
-  # worker's socket has nothing to read, while a dead worker's reads as end of
-  # file. Anything else readable is a result an earlier call stopped before
-  # reading; it is discarded.
-  pending <- tryCatch(
-    socketSelect(lapply(cl, function(node) node$con), write = FALSE, timeout = 0),
-    error = function(e) logical(n_workers))
-  for (w in which(pending)) {
-    if (inherits(tryCatch(recvData(cl[[w]]), error = function(e) e), "error")) dead[w] <- TRUE
-  }
+  # worker is never sent another task. It starts with the workers that died
+  # before this call.
+  dead <- .mosaic_cluster_dead_workers(cl)
 
   dispatch_to_idle <- function() {
     # Send queued tasks to any worker that is alive AND idle.
@@ -342,6 +332,27 @@
     dispatch_to_idle()
   }
   results
+}
+
+# Which workers of a PSOCK cluster have died? Called when nothing is in flight:
+# an idle live worker has nothing to send, so its socket is not readable, while
+# a dead worker's socket reads as end of file. Anything else readable is a
+# result an earlier, interrupted call never read; it is read and discarded, so
+# it cannot pass for the answer to the next request. Nothing is written to any
+# worker: a write to a dead one fails, or raises "ignoring SIGPIPE signal".
+# Used by the gather above at the start of every call, and by run_MOSAIC() on a
+# cluster the caller supplies, both of which may hold workers that died earlier.
+.mosaic_cluster_dead_workers <- function(cl) {
+  dead <- logical(length(cl))
+  if (!length(cl)) return(dead)
+  recvData <- utils::getFromNamespace("recvData", "parallel")
+  pending <- tryCatch(
+    socketSelect(lapply(cl, function(node) node$con), write = FALSE, timeout = 0),
+    error = function(e) logical(length(cl)))
+  for (w in which(pending)) {
+    if (inherits(tryCatch(recvData(cl[[w]]), error = function(e) e), "error")) dead[w] <- TRUE
+  }
+  dead
 }
 
 # Warn about the failure records .mosaic_cluster_lapply_robust() substitutes for

@@ -23,9 +23,12 @@
                              plots = FALSE, ll_mode = c("normal", "onegood", "allfail"),
                              calib_extra = list(), predictions_extra = list(), keep_tier = FALSE,
                              assign_targets = FALSE, resume = FALSE, clean_output = NULL,
-                             io_extra = list(), iso = "MOZ", inputs = NULL) {
+                             io_extra = list(), iso = "MOZ", inputs = NULL, cluster = NULL) {
   mode <- match.arg(mode)
   ll_mode <- match.arg(ll_mode)
+  # `cluster` goes to run_MOSAIC(cluster =). Its workers would run the real
+  # engine (the stub is mocked in this process only), so a test that passes one
+  # stops the run before it simulates.
   # `inputs` (list(config, priors)) replaces the shipped config_default and
   # priors_default. The golden comparisons pass .stub_golden_inputs(), the MOZ
   # inputs their fixtures were made on, so a rebuild of the data objects does
@@ -83,7 +86,7 @@
   res <- testthat::with_mocked_bindings(
     suppressWarnings(suppressMessages(run_MOSAIC(config = config, priors = priors,
                                                  dir_output = dir_output, control = control,
-                                                 resume = resume))),
+                                                 resume = resume, cluster = cluster))),
     run_simulation = fake_engine, .package = "MOSAIC")
   # run_MOSAIC()'s return value rides along as an attribute.
   invisible(structure(dir_output, result = res))
