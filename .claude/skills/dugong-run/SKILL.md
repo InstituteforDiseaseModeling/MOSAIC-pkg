@@ -42,15 +42,16 @@ Provisioning scripts that built this node: `claude/dugong_setup/` (`install_dugo
 | Size | 176 cores / 1.5 TiB | 120 cores / 448 GB |
 | OS | Ubuntu 24.04 | Ubuntu 20.04 |
 | Allocation | **deallocated when idle**: `vm/dugong_power.sh up` / `down` (§0b) | deallocated between runs (`az vm start`) |
-| SSH target | **IP-pinned** `52.183.44.192` (no DNS/PTR; kept across 3 stop/start cycles) | FQDN `hedgehog.westus2.cloudapp.azure.com` |
+| SSH target | alias `dugong`, **IP-pinned** (no DNS name; the IP has survived stop/start so far) | alias `hedgehog`, keyed on its Azure DNS name |
 | Wrapper reason | **libexpat** symbol clash | **GLIBCXX_3.4.29** missing |
 
 ## 0. Prerequisites (verify; set up only if missing)
 - **Is it up?** `vm/dugong_power.sh status` (exit 0 = up). If not, `vm/dugong_power.sh up` (§0b).
-- **SSH to dugong:** `ssh -o BatchMode=yes dugong 'whoami'` → `jgiles`. If the alias is missing, add the
-  `Host dugong` block from `vm/DUGONG.md` to `~/.ssh/config` (keyed on the IP `52.183.44.192` —
-  no DNS resolves). If dugong is up but refuses your key, it was redeployed (fresh host key / wiped
-  `authorized_keys`) → re-register from the Mac: `ssh-copy-id -i ~/.ssh/id_ed25519.pub dugong`.
+- **SSH to dugong:** `ssh -o BatchMode=yes dugong whoami` prints your user there. If the alias is
+  missing, add a `Host dugong` block to `~/.ssh/config`, keyed on the IP (no DNS name resolves). The
+  IP and user stay out of this public repo: the owner's copy is in `MOSAIC-notes/infra/VMS.md`
+  (laptop only), otherwise ask the team. If dugong is up but refuses your key, it was redeployed (fresh
+  host key / wiped `authorized_keys`) → re-register from the Mac: `ssh-copy-id -i ~/.ssh/id_ed25519.pub dugong`.
 - **SSH to the admin server** (only to start/stop): `ssh -o BatchMode=yes dugong-admin true`. The
   `Host dugong-admin` block (its address and your user there come from the team) lives only in your
   `~/.ssh/config`; never put them in this public repo. Set it up once: `ssh dugong-admin` (accept the

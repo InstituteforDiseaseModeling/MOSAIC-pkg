@@ -19,9 +19,10 @@ These `vm/` templates are correct as of MOSAIC v0.43.0 — use canonical control
 them or use the inline recipe in §3.
 
 ## 0. Prerequisites (verify; set up only if missing)
-- **SSH:** `ssh -o BatchMode=yes hedgehog 'whoami'` → `jgiles`. If the alias is missing, add the
-  `Host hedgehog` block from `vm/HEDGEHOG.md` to `~/.ssh/config`. Unreachable = likely deallocated:
-  `az vm start -g <rg> -n hedgehog`, then re-check (FQDN follows the VM).
+- **SSH:** `ssh -o BatchMode=yes hedgehog whoami` prints your user there. If the alias is missing, add
+  a `Host hedgehog` block to `~/.ssh/config`. Its DNS name and user stay out of this public repo: the
+  owner's copy is in `MOSAIC-notes/infra/VMS.md` (laptop only), otherwise ask the team. Unreachable =
+  likely deallocated: `az vm start -g <rg> -n hedgehog`, then re-check (the DNS name follows the VM).
 - **MOSAIC version on VM:** `ssh hedgehog '~/bin/r-mosaic-Rscript -e "cat(as.character(packageVersion(\"MOSAIC\")))"'`
   (note the wrapper — §1). Expect to match `main`. If stale, update in tmux:
   `install_git(... ref="main", force=TRUE)` then `install_dependencies(force=TRUE)`.
@@ -51,7 +52,7 @@ migration removes the reason it existed. `dask_spec`, `check_coiled_workspace()`
 now raise an error rather than being ignored.
 
 **This skill is on notice.** Once the R engine's real throughput and per-worker memory are measured
-(migrate-laser-r.md phase A-3a), a 120-core VM may no longer be needed for calibration at all. Keep
+(dev/migrate-laser-r.md phase A-3a), a 120-core VM may no longer be needed for calibration at all. Keep
 it for wide sweeps and psi/LSTM training until those numbers exist.
 
 ## 3. Stage and launch (run MUST survive SSH disconnect)

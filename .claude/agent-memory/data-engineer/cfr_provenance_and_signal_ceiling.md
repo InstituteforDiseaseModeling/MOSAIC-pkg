@@ -6,7 +6,7 @@ metadata:
 ---
 
 Audited 2026-09-23 (MOSAIC 0.91.14, config_default v4.7, priors_default v15.18). Full report:
-`/Users/johngiles/MOSAIC/MOSAIC-pkg/claude/cfr_review/06_data_audit.md` (local laptop).
+`~/MOSAIC/MOSAIC-pkg/claude/cfr_review/06_data_audit.md` (local laptop).
 
 ## Provenance chain (CFR_target prior centres)
 OWiD/WHO-annual + WHO ArcGIS dashboard -> `process_WHO_annual_data()` ->

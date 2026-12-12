@@ -46,7 +46,7 @@ cp99r pinned to the 5-cases/wk floor, i.e. their whole target scale is a constan
 
 **The scoring path is unpinned.** `claude/psi_evolve/{score_arm_driver,confirm_read,
 confirm_read2,promote_gate}.R` all hardcode the dugong path
-`/home/jgiles/MOSAIC/MOSAIC-data/processed/cholera/weekly/cholera_country_weekly_suitability_data.csv`
+`~/MOSAIC/MOSAIC-data/processed/cholera/weekly/cholera_country_weekly_suitability_data.csv`
 and read `obs` from it. `score_psi_arm()` sha256-pins `weights_frozen.csv` and
 column-validates `EVAL_GRID.csv`, but nothing hashes or records the TARGET panel.
 `psi_manifest.json` (written by `prefit_rolling_cv_psi`) records

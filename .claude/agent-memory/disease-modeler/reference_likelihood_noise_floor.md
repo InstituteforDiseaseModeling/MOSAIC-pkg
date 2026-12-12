@@ -5,7 +5,7 @@ metadata:
   type: reference
 ---
 
-Measured on ETH x 25,000 (`/Users/johngiles/MOSAIC/output/eth25k_v0903/`, MOSAIC v0.90.3,
+Measured on ETH x 25,000 (`~/MOSAIC/output/eth25k_v0903/`, MOSAIC v0.90.3,
 local laptop), 2026-09-17. Scripts: `MOSAIC-pkg/claude/review_inference/scratch/SAMP/`.
 
 ## The number
