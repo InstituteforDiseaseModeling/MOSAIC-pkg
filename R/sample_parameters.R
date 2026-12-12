@@ -4,7 +4,7 @@
 #' with the sampled values. It supports all distribution types used in MOSAIC priors and provides
 #' explicit control over which parameters to sample.
 #'
-#' @param PATHS A list containing paths to various directories. If NULL, will use get_paths().
+#' @param PATHS Unused, and accepted so existing calls keep working: sampling reads no file, so no MOSAIC root directory is needed.
 #' @param priors A priors list object. If NULL, will use MOSAIC::priors_default.
 #' @param config A config template list. If NULL, will use MOSAIC::config_default.
 #' @param seed Random seed for reproducible sampling (required).
@@ -214,12 +214,8 @@ sample_parameters <- function(
   # Set seed for reproducibility
   set.seed(seed)
 
-  # Load required objects if not provided
-  if (is.null(PATHS)) {
-    if (verbose) cat("Getting PATHS using get_paths()...\n")
-    PATHS <- get_paths()
-  }
-
+  # Load required objects if not provided. Sampling reads no file, so PATHS is
+  # never resolved: get_paths() would stop when no MOSAIC root is set.
   if (is.null(priors)) {
     if (verbose) cat("Loading MOSAIC::priors_default from package data...\n")
     priors <- MOSAIC::priors_default

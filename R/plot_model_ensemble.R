@@ -414,7 +414,10 @@
 #' then says so, and notes that the line can lie above the 50% band where the
 #' reporting dispersion is small (a small weekly negative binomial size
 #' \eqn{k} skews the observation-level predictive toward zero, so its upper
-#' 50% bound can fall below the engine-level median). By default the
+#' 50% bound can fall below the engine-level median), and that the deaths line
+#' can lie above a 95% band of zero width: on a day when nearly all draws are 0
+#' the 95% bounds are 0, while the weighted mean, which the few draws with
+#' deaths keep above 0, is not. By default the
 #' predictions are drawn from the first time step, and the steps before the
 #' scoring window (burn-in and cases warm-up) are shaded grey, with a dashed
 #' line at the scoring-window start labelled with its date (e.g. "scored from
@@ -609,6 +612,12 @@ plot_model_ensemble <- function(ensemble,
   line_note_k        <- "can lie above the 50% band where the reporting dispersion k is small"
   line_note          <- if (obs_level) paste0(
     "Line: engine-level central trajectory, before observation noise; it ", line_note_k)
+  # Sparse deaths: on a day when nearly every draw is 0 the 95% bounds are 0,
+  # while the central line (by default the weighted mean, which the few draws
+  # with deaths keep above 0) is not. Both are right: they summarise the draws
+  # differently.
+  zero_band_note     <- paste0("Deaths: the 95% band is 0 on days when nearly all draws are 0, ",
+                               "and the line can lie above it")
   .faceted_note      <- function(where) if (obs_level) paste0(
     "\nRibbons: ", .mosaic_interval_label(envelope_quantiles),
     " observation-level predictive intervals; line: engine-level central ",
@@ -893,7 +902,7 @@ plot_model_ensemble <- function(ensemble,
           "Ribbons show ", .mosaic_interval_label(envelope_quantiles), interval_kind,
           " intervals | Central: cases=", central_method[["cases"]],
           ", deaths=", central_method[["deaths"]], "\n",
-          if (obs_level) paste0(line_note, "\n"),
+          if (obs_level) paste0(line_note, "\n", zero_band_note, "\n"),
           "Cases: Obs = ", format(round(.paired_total(obs_c, pred_c)[["obs"]]), big.mark = ","),
           ", Pred = ",     format(round(.paired_total(obs_c, pred_c)[["pred"]]), big.mark = ","),
           ", R\u00b2 = ", ifelse(is.na(r2_c), "NA", r2_c),
@@ -1052,6 +1061,7 @@ plot_model_ensemble <- function(ensemble,
           ", Bias = ",    ifelse(is.na(bias_d_all), "NA", bias_d_all),
           " (central: ", central_method[["deaths"]], ")",
           .faceted_note("can lie above the 50% band where deaths are sparse or overdispersed"),
+          if (obs_level) paste0("\n", zero_band_note),
           "\nGenerated: ", format(Sys.time(), "%Y-%m-%d %H:%M:%S")
         )
       )

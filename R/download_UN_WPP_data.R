@@ -122,7 +122,7 @@ download_UN_WPP_data <- function(PATHS,
      }
 
      if (is.null(iso_codes)) {
-          iso_codes <- get("iso_codes_africa", envir = asNamespace("MOSAIC"))
+          iso_codes <- MOSAIC::iso_codes_africa
      }
      d <- d[d$Variant == "Medium" & nzchar(d$ISO3_code), , drop = FALSE]
      if (length(iso_codes)) d <- d[d$ISO3_code %in% iso_codes, , drop = FALSE]

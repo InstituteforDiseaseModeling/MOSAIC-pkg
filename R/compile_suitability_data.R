@@ -187,6 +187,10 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      requireNamespace('rlang')
      requireNamespace('slider')
 
+     # The MOSAIC country set, read by name below. Lazy-loaded data is not in
+     # the namespace, so a bare iso_codes_mosaic resolves only with MOSAIC attached.
+     iso_codes_mosaic <- MOSAIC::iso_codes_mosaic
+
      # Load climate data for all countries (weekly)
      message("Loading climate data...")
 

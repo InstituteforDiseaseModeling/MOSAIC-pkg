@@ -250,7 +250,7 @@ step of the surveillance cascade.}
 between \code{chi_endemic} and \code{chi_epidemic}. Numeric scalar or length-n vector in [0, 1].}
 
 \item{delta_reporting_cases}{Symptom-onset-to-surveillance reporting delay
-in days (non-negative integer). \emph{Not} infection-to-report --
+in days (a single non-negative integer; required). \emph{Not} infection-to-report --
 incubation is handled separately by the E compartment and \code{iota}.}
 
 \item{delta_reporting_deaths}{\strong{Deprecated and ignored.} Since v0.96.0 a death
@@ -319,7 +319,9 @@ If beta_j0_tot and p_beta are provided, this will be validated against beta_j0_t
 \item{theta_j}{Proportion with adequate WASH (numeric vector of length(location_name) in [0, 1]).}
 
 \item{psi_jt}{Matrix of environmental suitability values (matrix with rows = length(location_name) and columns
-equal to the daily sequence from date_start to date_stop).}
+equal to the daily sequence from date_start to date_stop). Values must be finite and in [0, 1], and
+each location needs a positive value on at least one day: the engine scales environmental
+transmission by suitability over its mean across time at that location.}
 
 \item{psi_star_a}{Shape/gain parameter for logit calibration of psi_jt (numeric vector of length(location_name) > 0).
 Values > 1 sharpen peaks, values < 1 flatten peaks. Default 1.0 (no transformation).}
@@ -387,20 +389,21 @@ The file extension determines which output format is used:
 }
 }
 \examples{
-\dontrun{
-make_simulation_config(
-     output_file_path = "parameters.json",
+# Two locations over 2024 (366 days). The config is returned and, because
+# output_file_path is given, also written as JSON.
+config <- make_simulation_config(
+     output_file_path = file.path(tempdir(), "parameters.json"),
      seed = 123,
      date_start = "2024-01-01",
      date_stop = "2024-12-31",
-     location_name = c("Location A", "Location B"),
-     N_j_initial = c("Location A" = 1000, "Location B" = 1000),
-     S_j_initial = c("Location A" = 900, "Location B" = 900),
-     E_j_initial = c("Location A" = 0, "Location B" = 0),
-     I_j_initial = c("Location A" = 50, "Location B" = 50),
-     R_j_initial = c("Location A" = 50, "Location B" = 50),
-     V1_j_initial = c("Location A" = 0, "Location B" = 0),
-     V2_j_initial = c("Location A" = 0, "Location B" = 0),
+     location_name = c("Location_A", "Location_B"),
+     N_j_initial = c("Location_A" = 1000, "Location_B" = 1000),
+     S_j_initial = c("Location_A" = 900, "Location_B" = 900),
+     E_j_initial = c("Location_A" = 0, "Location_B" = 0),
+     I_j_initial = c("Location_A" = 50, "Location_B" = 50),
+     R_j_initial = c("Location_A" = 50, "Location_B" = 50),
+     V1_j_initial = c("Location_A" = 0, "Location_B" = 0),
+     V2_j_initial = c("Location_A" = 0, "Location_B" = 0),
      b_jt = matrix(data = 0.0015, nrow = 2, ncol = 366),
      d_jt = matrix(data = 0.001, nrow = 2, ncol = 366),
      nu_1_jt = matrix(data = 0, nrow = 2, ncol = 366),
@@ -451,6 +454,7 @@ make_simulation_config(
      reported_cases    = matrix(NA, nrow=2, ncol=366),
      reported_deaths   = matrix(NA, nrow=2, ncol=366)
 )
-}
+config$location_name
+dim(config$psi_jt)
 
 }

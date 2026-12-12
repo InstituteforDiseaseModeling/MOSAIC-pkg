@@ -416,8 +416,11 @@
 #' \code{GithubSHA1}) recorded by a remotes/pak install when present
 #' (\code{mosaic_source = "remote"}), otherwise the git checkout the package
 #' was loaded from (\code{devtools::load_all()}; the checkout's DESCRIPTION
-#' must name MOSAIC; \code{"checkout"}), otherwise NA (\code{"unknown"}, e.g.
-#' a plain \code{R CMD INSTALL}, whose version is in \code{R$MOSAIC}).
+#' must name MOSAIC; \code{"checkout"}), otherwise \code{"unknown"} (all
+#' three, e.g. a plain \code{R CMD INSTALL}, whose version is in
+#' \code{R$MOSAIC}). A sha or branch that cannot be read is \code{"unknown"}
+#' too, never NA: run_MOSAIC() writes environment.json with NA as the string
+#' "NA", which read as a commit.
 #'
 #' @param pkg_dir Directory the MOSAIC package was loaded from.
 #' @param cwd Working directory.
@@ -439,7 +442,15 @@
       mosaic$mosaic_source <- "remote"
     }
   }
-  if (!nzchar(Sys.which("git"))) return(c(out, mosaic))
+  # A sha or branch nothing identified is "unknown", like mosaic_source.
+  finish <- function(out, mosaic) {
+    for (k in c("mosaic_sha", "mosaic_branch")) {
+      v <- mosaic[[k]]
+      if (length(v) != 1L || is.na(v) || !nzchar(v)) mosaic[[k]] <- "unknown"
+    }
+    c(out, mosaic)
+  }
+  if (!nzchar(Sys.which("git"))) return(finish(out, mosaic))
 
   git_cmd <- function(dir, ...) {
     res <- tryCatch(
@@ -476,7 +487,7 @@
     mosaic$mosaic_branch <- git_cmd(pkg_dir, "rev-parse", "--abbrev-ref", "HEAD")
     mosaic$mosaic_source <- "checkout"
   }
-  c(out, mosaic)
+  finish(out, mosaic)
 }
 
 #' Capture Full Environment Snapshot
@@ -622,6 +633,8 @@
 #' @param dirs Directory structure
 #' @param state Internal calibration state
 #' @param start_time POSIXct start time for wall-clock calculation
+#' @param end_time POSIXct end of the run (default now); run_MOSAIC() passes
+#'   the time its logged runtime ends, so the two agree.
 #' @param config Base simulation config (for provenance fields)
 #' @param nb_dispersion The per-location NB dispersion table.
 #' @param r2_cases_ensemble,r2_deaths_ensemble,bias_ratio_cases_ensemble,bias_ratio_deaths_ensemble
@@ -652,6 +665,7 @@
 #' @return The summary list (invisibly written to \code{3_results/summary.json}).
 #' @noRd
 .mosaic_write_summary_json <- function(dirs, state, start_time, config,
+                                       end_time = Sys.time(),
                                        nb_dispersion = NULL,
                                        r2_cases_ensemble = NA_real_,
                                        r2_deaths_ensemble = NA_real_,
@@ -697,7 +711,7 @@
   auto <- !identical(state$mode, "fixed")
   stopping_rule_met <- if (auto) isTRUE(state$converged) else NA
 
-  wall_time <- as.numeric(difftime(Sys.time(), start_time, units = "secs"))
+  wall_time <- as.numeric(difftime(end_time, start_time, units = "secs"))
 
   summary_obj <- list(
     schema_version = "2",
@@ -965,6 +979,75 @@
 }
 
 
+#' One panel of the windowed fit figure: R2 bars and the bias-ratio line
+#'
+#' @param metrics_df Windowed metrics with a \code{window_label} factor.
+#' @param r2_col,bias_col Column names of R2 and the bias ratio.
+#' @param color Bar colour.
+#' @param title Panel title.
+#' @return A ggplot.
+#' @noRd
+.mosaic_windowed_metrics_panel <- function(metrics_df, r2_col, bias_col, color, title) {
+  r2_vals   <- metrics_df[[r2_col]]
+  bias_vals <- metrics_df[[bias_col]]
+  pd <- metrics_df
+  pd$r2_bar     <- ifelse(is.na(r2_vals), 0, r2_vals)
+  pd$bias_y     <- bias_vals / 2
+  pd$bias_label <- sprintf("%.2f", bias_vals)
+  # R2 is printed under each window, on the axis, so it never meets the bias
+  # labels or the reference line, which share the bars' height range. A
+  # window where R2 or the bias ratio is not defined (NA: no observed deaths
+  # in a late window, say) reads "n/a" there and the caption says why,
+  # rather than leaving an unexplained gap.
+  r2_txt <- ifelse(is.na(r2_vals), "n/a", sprintf("%.3f", r2_vals))
+  x_lab  <- stats::setNames(paste0(as.character(pd$window_label), "\nR\u00b2 ", r2_txt),
+                            as.character(pd$window_label))
+  defined <- !is.na(r2_vals) & !is.na(bias_vals)
+
+  ggplot2::ggplot(pd, ggplot2::aes(x = window_label)) +
+    ggplot2::geom_col(
+      ggplot2::aes(y = .data$r2_bar),
+      fill = color, alpha = 0.7, width = 0.6
+    ) +
+    # Bias line on secondary axis (scaled: bias mapped to 0-1 range for overlay)
+    ggplot2::geom_line(
+      ggplot2::aes(y = .data$bias_y, group = 1),
+      color = mosaic_colors("data"), linewidth = 1.0, na.rm = TRUE
+    ) +
+    ggplot2::geom_point(
+      ggplot2::aes(y = .data$bias_y),
+      color = mosaic_colors("data"), size = 3, na.rm = TRUE
+    ) +
+    # Reference line at bias = 1.0 (mapped to 0.5 on left axis)
+    ggplot2::geom_hline(yintercept = 0.5, linetype = "dashed", color = "gray50", linewidth = 0.5) +
+    # Bias value labels on points
+    ggplot2::geom_text(
+      data = pd[!is.na(bias_vals), , drop = FALSE],
+      ggplot2::aes(y = .data$bias_y, label = .data$bias_label),
+      vjust = -1.2, size = 2.8, color = mosaic_colors("data")
+    ) +
+    ggplot2::scale_x_discrete(labels = x_lab) +
+    ggplot2::scale_y_continuous(
+      name = expression(R^2 ~ "(cor"^2 * ")"),
+      limits = c(0, max(c(1.0, r2_vals * 1.3, bias_vals / 2 * 1.2), na.rm = TRUE)),
+      sec.axis = ggplot2::sec_axis(~ . * 2, name = "Bias Ratio")
+    ) +
+    ggplot2::labs(
+      title = title, x = NULL,
+      caption = if (!all(defined))
+        paste0("n/a: not defined. R\u00b2 needs observed and predicted values that vary ",
+               "over the window; the bias ratio needs a non-zero observed total.")
+    ) +
+    ggplot2::theme_minimal(base_size = 11) +
+    ggplot2::theme(
+      plot.title = ggplot2::element_text(face = "bold", size = 12),
+      plot.caption = ggplot2::element_text(size = 8.5, color = "gray35"),
+      axis.title.y.left = ggplot2::element_text(color = color),
+      axis.title.y.right = ggplot2::element_text(color = mosaic_colors("data")),
+      panel.grid.minor = ggplot2::element_blank()
+    )
+}
+
 #' Plot Windowed Model Fit Metrics (R² + Bias Ratio)
 #'
 #' Generates a 2-panel figure (cases/deaths) showing R² as bars and bias ratio
@@ -993,60 +1076,8 @@
   col_cases  <- mosaic_colors("cases")
   col_deaths <- mosaic_colors("deaths")
 
-  make_panel <- function(r2_col, bias_col, color, title) {
-    r2_vals   <- metrics_df[[r2_col]]
-    bias_vals <- metrics_df[[bias_col]]
-    r2_vals[is.na(r2_vals)]     <- 0
-    bias_vals[is.na(bias_vals)] <- NA
-
-    # Base bar plot
-    p <- ggplot2::ggplot(metrics_df, ggplot2::aes(x = window_label)) +
-      ggplot2::geom_col(
-        ggplot2::aes(y = .data[[r2_col]]),
-        fill = color, alpha = 0.7, width = 0.6
-      ) +
-      # Bias line on secondary axis (scaled: bias mapped to 0-1 range for overlay)
-      ggplot2::geom_line(
-        ggplot2::aes(y = .data[[bias_col]] / 2, group = 1),
-        color = mosaic_colors("data"), linewidth = 1.0, na.rm = TRUE
-      ) +
-      ggplot2::geom_point(
-        ggplot2::aes(y = .data[[bias_col]] / 2),
-        color = mosaic_colors("data"), size = 3, na.rm = TRUE
-      ) +
-      # Reference line at bias = 1.0 (mapped to 0.5 on left axis)
-      ggplot2::geom_hline(yintercept = 0.5, linetype = "dashed", color = "gray50", linewidth = 0.5) +
-      # R² value labels on bars
-      ggplot2::geom_text(
-        ggplot2::aes(y = .data[[r2_col]], label = sprintf("%.3f", .data[[r2_col]])),
-        vjust = -0.5, size = 3, color = color
-      ) +
-      # Bias value labels on points
-      ggplot2::geom_text(
-        ggplot2::aes(y = .data[[bias_col]] / 2,
-                     label = ifelse(is.na(.data[[bias_col]]), "", sprintf("%.2f", .data[[bias_col]]))),
-        vjust = -1.2, size = 2.8, color = mosaic_colors("data"), na.rm = TRUE
-      ) +
-      ggplot2::scale_y_continuous(
-        name = expression(R^2 ~ "(cor"^2 * ")"),
-        limits = c(0, max(1.0, max(r2_vals, na.rm = TRUE) * 1.3,
-                       max(bias_vals / 2, na.rm = TRUE) * 1.2)),
-        sec.axis = ggplot2::sec_axis(~ . * 2, name = "Bias Ratio")
-      ) +
-      ggplot2::labs(title = title, x = NULL) +
-      ggplot2::theme_minimal(base_size = 11) +
-      ggplot2::theme(
-        plot.title = ggplot2::element_text(face = "bold", size = 12),
-        axis.title.y.left = ggplot2::element_text(color = color),
-        axis.title.y.right = ggplot2::element_text(color = mosaic_colors("data")),
-        panel.grid.minor = ggplot2::element_blank()
-      )
-
-    p
-  }
-
-  p_cases  <- make_panel("r2_cases", "bias_cases", col_cases, "Cases")
-  p_deaths <- make_panel("r2_deaths", "bias_deaths", col_deaths, "Deaths")
+  p_cases  <- .mosaic_windowed_metrics_panel(metrics_df, "r2_cases", "bias_cases", col_cases, "Cases")
+  p_deaths <- .mosaic_windowed_metrics_panel(metrics_df, "r2_deaths", "bias_deaths", col_deaths, "Deaths")
 
   title <- if (nchar(location) > 0) {
     paste0("Model Fit by Time Window: ", location)
@@ -1513,6 +1544,13 @@
   thin <- function(df, n = 60L) if (nrow(df) > n) df[unique(round(seq(1, nrow(df), length.out = n))), , drop = FALSE] else df
   conv <- conv_health$convergence
   locs <- as.character(config$location_name)
+  # Each channel's first scored day: the end of the burn-in, or later when the
+  # run set score_start_cases / deaths_score_start. Page 3 of the report shades
+  # the series up to it (the weekly rows before it have no model values).
+  sw <- .mosaic_resolve_score_window(config, control)
+  d0 <- tryCatch(as.Date(config$date_start %||% NA_character_)[1], error = function(e) as.Date(NA))
+  score_start <- lapply(c(cases = sw$idx_cases, deaths = sw$idx_deaths), function(i)
+    if (is.na(d0)) NA_character_ else format(d0 + (i - 1L), "%Y-%m-%d"))
 
   run <- list(
     mosaic_version = as.character(utils::packageVersion("MOSAIC")),
@@ -1530,6 +1568,7 @@
     n_iter_ensemble = as.integer(control$predictions$n_iter_ensemble %||% NA_integer_),
     date_start = as.character(config$date_start),
     date_stop = as.character(config$date_stop),
+    score_start = score_start,
     # 1.5.1: the budget and member bounds the report's info rows compare against
     n_simulations_requested = num(control$calibration$n_simulations),
     max_simulations_total = num(control$calibration$max_simulations_total),
@@ -1606,8 +1645,10 @@
     kl_summary = list(largely_prior = sum(band %in% "largely prior"),
                       partly_informed = sum(band %in% "partly informed"),
                       data_informed = sum(band %in% "data-informed"),
-                      # KL computed but its band withheld (ensemble ESS < 100, T12 / RN3)
-                      withheld = sum(is.finite(kl) & is.na(band)),
+                      # No band: withheld below an ensemble ESS of 100 (T12 / RN3), or no
+                      # KL at all (NA below a posterior Kish ESS of 20), which counted
+                      # nowhere and left the report reading "0 largely prior, ..."
+                      withheld = sum(is.na(band)),
                       band_edges = band_edges),
     fit = fit,
     likelihood_concentration = list(ess_is_all = num(is_diag_all$ess_is),

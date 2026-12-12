@@ -34,7 +34,9 @@
 #'
 #' Parameter naming conventions expected:
 #' \itemize{
-#'   \item Scalar parameters: "param_name" (e.g., "phi_1", "gamma_2")
+#'   \item Scalar parameters: "param_name" (e.g., "phi_1", "gamma_2"); a name
+#'     that is a field of \code{config_base} is always that field, even when it
+#'     ends in a number
 #'   \item Location-specific: "param_name_LOCATION" (e.g., "beta_j0_hum_ETH")
 #'   \item Indexed parameters: "param_name_1", "param_name_2", etc.
 #' }
@@ -177,11 +179,14 @@ convert_matrix_to_config <- function(param_vector, config_base, col_params = NUL
             location_idx <- match(name_split$location[i], location_names)
         }
         
-        # Check for indexed parameters (end with "_1", "_2", etc.)
+        # Check for indexed parameters (end with "_1", "_2", etc.). A name that
+        # is itself a config field is that field: phi_1, gamma_2, zeta_1 and
+        # decay_shape_2 are scalars, not elements 1 and 2 of phi, gamma, zeta or
+        # decay_shape (which do not exist, so they used to be dropped).
         is_indexed_param <- FALSE
         element_idx <- NULL
         
-        if (!is_location_param) {
+        if (!is_location_param && !(param_name %in% names(config_updated))) {
             # Look for pattern ending with "_[number]"
             if (grepl("_\\d+$", param_name)) {
                 idx_match <- regmatches(param_name, regexpr("_\\d+$", param_name))

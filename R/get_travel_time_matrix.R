@@ -92,7 +92,7 @@ get_travel_time_matrix <- function(PATHS,
      }
      aggregate_fun <- match.arg(aggregate_fun)
      if (is.null(iso_codes)) {
-          iso_codes <- get("iso_codes_mosaic", envir = asNamespace("MOSAIC"))
+          iso_codes <- MOSAIC::iso_codes_mosaic
      }
      iso_codes <- sort(unique(toupper(iso_codes)))
 

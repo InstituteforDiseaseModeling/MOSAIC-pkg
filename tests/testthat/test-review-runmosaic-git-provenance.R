@@ -43,8 +43,27 @@ test_that("an installed package without a checkout records no MOSAIC sha", {
   g2 <- MOSAIC:::.mosaic_git_provenance(pkg_dir = lib, cwd = cwd, desc = list())
   expect_identical(g2$mosaic_source, "unknown")
   expect_identical(g$mosaic_source, "unknown")
-  expect_true(is.na(g$mosaic_sha))
+  # "unknown", never NA: environment.json is written with NA as the string
+  # "NA", which read as a commit (shelf review 2026-12, DOC-8).
+  expect_identical(g$mosaic_sha, "unknown")
+  expect_identical(g$mosaic_branch, "unknown")
   expect_identical(g$sha, cwd_sha)
+  f <- file.path(withr::local_tempdir(), "environment.json")
+  MOSAIC:::.mosaic_write_json(list(git = g), f, list())
+  expect_false(any(grepl('"NA"', readLines(f), fixed = TRUE)))
+  expect_identical(jsonlite::read_json(f)$git$mosaic_sha, "unknown")
+})
+
+test_that("without git on the PATH the MOSAIC sha and branch are unknown", {
+  skip_if(!nzchar(Sys.which("git")), "git not available")
+  cwd <- withr::local_tempdir()
+  .make_repo(cwd, "country")
+  testthat::local_mocked_bindings(Sys.which = function(names) stats::setNames("", names),
+                                  .package = "base")
+  g <- MOSAIC:::.mosaic_git_provenance(pkg_dir = "", cwd = cwd, desc = list())
+  expect_null(g$sha)   # git was never called: the early return
+  expect_identical(g[c("mosaic_sha", "mosaic_branch", "mosaic_source")],
+                   list(mosaic_sha = "unknown", mosaic_branch = "unknown", mosaic_source = "unknown"))
 })
 
 test_that("a non-git cwd omits git$sha, as before", {
@@ -63,4 +82,8 @@ test_that("a remotes/pak install uses RemoteSha for mosaic_sha", {
   expect_identical(g$mosaic_source, "remote")
   expect_identical(g$mosaic_sha, "012345678")
   expect_identical(g$mosaic_branch, "main")
+  # A remote install that recorded no ref: the branch is unknown, not NA.
+  g <- MOSAIC:::.mosaic_git_provenance(
+    pkg_dir = "", cwd = withr::local_tempdir(), desc = list(RemoteSha = "0123456789abcdef"))
+  expect_identical(g$mosaic_branch, "unknown")
 })

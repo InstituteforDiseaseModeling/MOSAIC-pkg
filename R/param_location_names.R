@@ -29,7 +29,7 @@
 # the location parameters of convert_config_to_matrix() and the location-scale parameters of
 # estimated_parameters. Used to find the locations in a set of names that comes without them.
 .mosaic_location_param_bases <- function() {
-     est <- get("estimated_parameters", envir = asNamespace("MOSAIC"))
+     est <- MOSAIC::estimated_parameters
      unique(c(.MOSAIC_CONFIG_LOCATION_PARAMS, est$parameter_name[est$scale == "location"]))
 }
 
@@ -113,12 +113,16 @@
 # Location names a calibration can use. Each name must start with a letter (any script) and hold
 # only letters, digits, "_", "." and "-", so it is safe in parameter names, file names, JSON keys
 # and data-frame columns; names must be unique, also ignoring case (per-location figure files would
-# overwrite each other on a case-insensitive file system). They need not be ISO codes. Finally the
-# set must split unambiguously: every "<parameter>_<location>" must split back to that parameter and
-# location, with the names given and with them inferred. A pair like "X" and "tot_X" fails that
-# ("beta_j0_tot_X" would read as beta_j0 at "tot_X"). Config parameters and samples bookkeeping
-# columns are never split (.mosaic_unsplit_names()), so a location such as "best" cannot turn
-# "weight_best" into a parameter. Stops naming the problem.
+# overwrite each other on a case-insensitive file system). They need not be ISO codes. "all",
+# "global" and names ending in "_all" are reserved, ignoring case: they are the names of the
+# combined and global output files (predictions_<type>_all.csv, the faceted *_cases_all.pdf, the
+# *_global_* posterior figures), which a location of that name would overwrite or be dropped from.
+# Finally the set must split unambiguously: every "<parameter>_<location>" must split back to that
+# parameter and location, with the names given and with them inferred. A pair like "X" and "tot_X"
+# fails that ("beta_j0_tot_X" would read as beta_j0 at "tot_X"). Config parameters and samples
+# bookkeeping columns are never split (.mosaic_unsplit_names()), so a location such as "best"
+# cannot turn "weight_best" into a parameter. Stops naming the problem. Warns (and goes on) when a
+# name has characters outside Latin-1: the PDF figures print those as dots.
 .mosaic_check_location_names <- function(location_names) {
      if (!is.character(location_names) || !length(location_names)) {
           stop("config$location_name must be a non-empty character vector.", call. = FALSE)
@@ -139,6 +143,18 @@
      if (length(clash)) {
           stop("config$location_name uses parameter or samples column names as locations: ",
                paste(clash, collapse = ", "), call. = FALSE)
+     }
+     reserved <- grepl("^(all|global)$|_all$", location_names, ignore.case = TRUE)
+     if (any(reserved)) {
+          stop("config$location_name uses names reserved for the combined and global output files ",
+               "(\"all\", \"global\" and names ending in \"_all\", in any case): ",
+               paste(location_names[reserved], collapse = ", "), call. = FALSE)
+     }
+     not_latin1 <- is.na(iconv(enc2utf8(location_names), "UTF-8", "latin1"))
+     if (any(not_latin1)) {
+          warning("config$location_name holds names with characters outside Latin-1, which the PDF ",
+                  "figures and the calibration report print as dots: ",
+                  paste(location_names[not_latin1], collapse = ", "), call. = FALSE)
      }
      bases <- .mosaic_location_param_bases()
      probe <- paste0(rep(bases, each = length(location_names)), "_", location_names)

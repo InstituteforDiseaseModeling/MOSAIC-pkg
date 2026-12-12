@@ -233,7 +233,7 @@ plot_mobility <- function(PATHS, suffix = "") {
           ggplot(tau_df, aes(x = mean, y = reorder(iso3, mean))) +
           geom_vline(xintercept = mean(tau_df$mean), linetype=2, color='red') +
           geom_point(size=2.5, shape=21, fill="black") +  # Black circles for the mean
-          geom_errorbarh(aes(xmin = Q2.5, xmax = Q97.5), height = 0, linewidth=0.75) +  # Error bars for CI
+          geom_errorbar(aes(xmin = Q2.5, xmax = Q97.5), width = 0, orientation = "y", linewidth=0.75) +  # Error bars for CI
           xlab("Mean daily probability of travel") +
           ylab(NULL) +
           theme_minimal() +

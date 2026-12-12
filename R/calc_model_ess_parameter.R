@@ -185,7 +185,7 @@ calc_model_ess_parameter <- function(
 
     # Only parameters estimated by the MOSAIC framework; compartment counts
     # (N_j_initial, S_j_initial, ...) are derived from the sampled proportions.
-    est_params <- get("estimated_parameters", envir = asNamespace("MOSAIC"))
+    est_params <- MOSAIC::estimated_parameters
     base_of <- .mosaic_param_base(param_names)
     param_names_filtered <- param_names[base_of %in% est_params$parameter_name]
     param_names_filtered <- param_names_filtered[!grepl("^[NSEIRV][12]?_j_initial", param_names_filtered)]

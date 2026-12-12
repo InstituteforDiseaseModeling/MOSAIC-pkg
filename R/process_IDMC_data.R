@@ -162,7 +162,7 @@ process_IDMC_data <- function(PATHS, source_dir = NULL, panel_start = "2000-01-0
      }
      message(glue::glue("  {nrow(d)} unique IDU events read"))
 
-     iso_keep <- get("iso_codes_mosaic", envir = asNamespace("MOSAIC"))
+     iso_keep <- MOSAIC::iso_codes_mosaic
      d <- d[!is.na(d$iso3) & d$iso3 %in% iso_keep, , drop = FALSE]
 
      d$start_date <- as.Date(d$displacement_start_date)

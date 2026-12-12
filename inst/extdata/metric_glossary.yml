@@ -195,8 +195,10 @@ report:
     subtitle_bands: "; bands = 50% / 95% predictive intervals"
     subtitle_unscored: ". Light grey = not scored ({n} weeks)"
     subtitle_burn_in: "; dark grey = {days}-day burn-in."
+    subtitle_burn_in_score_start: "; dark grey = {days}-day burn-in, then not scored before {date}."
+    subtitle_score_start: "; dark grey = not scored before {date}."
     subtitle_end: "."
-    subtitle_daily_sums: " Line and bands are sums of daily values (this run did not persist its ensemble arrays), so they differ slightly from what the run itself would have written."
+    subtitle_daily_sums: " Line and any bands are sums of daily values (this run did not persist its ensemble arrays), so on sparse series they can differ markedly from what the run itself would have written: a sum of daily medians stays near zero, and sums of daily bounds are not weekly intervals."
   parameters_page:
     mce_title: "Sampling precision of each posterior mean"
     mce_empty: "No per-parameter Monte Carlo error in the diagnostics file."
@@ -1075,8 +1077,9 @@ metrics:
     definition: >-
       Every complete Monday-to-Sunday week of the window: the observed weekly
       total (points) on the scored weeks, and the ensemble central line with its
-      50% and 95% predictive intervals; summed over locations (without
-      intervals) in a multi-location run.
+      50% and 95% predictive intervals; summed over locations in a
+      multi-location run (without intervals only when an older file was
+      upgraded from daily sums).
     formula: >-
       Each ensemble trajectory (member x stochastic run) is summed to the week,
       X_rw = sum of its daily values x_rt over the week, and weighted by its
@@ -1090,13 +1093,18 @@ metrics:
     how_to_read: >-
       Shows when the model is early, late, too high or too low. Light grey weeks
       were not scored (an observation is missing on at least one day); the
-      darker band at the start is the burn-in, where the model is not drawn. The
-      cases bands are the weekly negative binomial at the fitted dispersion k,
-      so they are wider than the per-day likelihood implies; since k is fitted
-      on weekly totals they are the right weekly predictive. With one member and
-      S stochastic runs the 95% band is just the range of the S draws. In a
-      multi-location run the line and bands are of the all-locations total:
-      each trajectory is summed over the locations before the week is
+      darker band at the start is the burn-in, extended to the channel's first
+      scored day when the run started scoring it later; the model is not drawn
+      there. The cases bands are the weekly negative binomial at the fitted
+      dispersion k, so they are wider than the per-day likelihood implies; since
+      k is fitted on weekly totals they are the right weekly predictive. The
+      line is engine-level and the bands observation-level, so the line can lie
+      outside them: on sparse deaths, a week in which nearly all draws are 0 has
+      a 95% band of 0, while a weighted-mean line (the deaths default) stays
+      above it. With
+      one member and S stochastic runs the 95% band is just the range of the S
+      draws. In a multi-location run the line and bands are of the all-locations
+      total: each trajectory is summed over the locations before the week is
       summarised, never the per-location lines added up. Weeks start on Monday
       plus each location's reporting-week offset (0, Monday, in production).
     threshold: none

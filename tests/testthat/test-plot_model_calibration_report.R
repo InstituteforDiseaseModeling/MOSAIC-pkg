@@ -138,20 +138,136 @@ test_that("the report refuses a JSON that is not schema 2", {
      expect_length(list.files(dir), 0L)
 })
 
-test_that("the legacy notice is returned for pre-1.4.0 runs only, worded by the glossary", {
+test_that("the legacy notice page is for pre-1.4.0 runs only, worded by the glossary", {
+     # The notice is drawn by the code the render runs (.mosaic_render_calibration_report());
+     # its verbose message names the page it drew.
+     gl <- gl_pkg()
+     for (w in c("pre140", "missing", "pre140_detail", "missing_detail", "title"))
+          expect_identical(MOSAIC:::.mosaic_calrep_legacy_text(w, gl), attr(gl, "report")$legacy[[w]], info = w)
+     expect_identical(MOSAIC:::.mosaic_calrep_legacy_text(), attr(gl, "report")$legacy$pre140)
+     page <- function(run) {
+          fig <- withr::local_tempdir()
+          msg <- testthat::capture_messages(out <- MOSAIC:::.mosaic_render_calibration_report(run, fig, verbose = TRUE))
+          expect_true(file.exists(out))
+          regmatches(msg, regexpr("(pre140|missing) notice", msg))
+     }
      run <- withr::local_tempdir()
      dir.create(file.path(run, "3_results"))
+     dir.create(file.path(run, "1_inputs"))
      f <- file.path(run, "3_results", "summary.json")
+     env <- file.path(run, "1_inputs", "environment.json")
+     # a 1.3.0 summary: no schema_version, no convergence_status
      jsonlite::write_json(list(mode = "fixed", converged = FALSE, posterior_weighting = "coarsened"), f,
                           auto_unbox = TRUE)
-     txt <- MOSAIC:::.mosaic_calrep_legacy_text()
-     expect_identical(txt, attr(gl_pkg(), "report")$legacy$pre140)
-     expect_identical(MOSAIC:::.mosaic_calibration_report_legacy_notice(run), txt)
-     expect_identical(MOSAIC:::.mosaic_calibration_report_legacy_notice(file.path(run, "3_results")), txt)
-     expect_identical(MOSAIC:::.mosaic_calibration_report_legacy_notice(f), txt)
+     expect_identical(page(run), "pre140 notice")
+     # schema 2, or a 1.4.0 summary with a status: its diagnostics file is missing
      jsonlite::write_json(list(schema_version = "2", convergence_status = "yellow"), f, auto_unbox = TRUE)
-     expect_null(MOSAIC:::.mosaic_calibration_report_legacy_notice(run))
-     expect_error(MOSAIC:::.mosaic_calibration_report_legacy_notice(withr::local_tempdir()), "no summary.json")
+     expect_identical(page(run), "missing notice")
+     jsonlite::write_json(list(convergence_status = "yellow"), f, auto_unbox = TRUE)
+     expect_identical(page(run), "missing notice")
+     # No summary.json: run_MOSAIC() renders before writing it, so a current run whose
+     # diagnostics were not written was labelled "made before 1.4.0". Only an
+     # environment.json from before 1.4.0 says so now.
+     unlink(f)
+     jsonlite::write_json(list(R = list(MOSAIC = as.character(utils::packageVersion("MOSAIC")))), env,
+                          auto_unbox = TRUE)
+     expect_identical(page(run), "missing notice")
+     jsonlite::write_json(list(R = list(MOSAIC = "1.3.0")), env, auto_unbox = TRUE)
+     expect_identical(page(run), "pre140 notice")
+     jsonlite::write_json(list(R = list(MOSAIC = "0.67.0-dev")), env, auto_unbox = TRUE)
+     expect_identical(page(run), "pre140 notice")
+     unlink(env)
+     expect_identical(page(run), "missing notice")
+     # the page is labelled with the report's run title, so a long list of names stays on it
+     seen <- list()
+     testthat::local_mocked_bindings(.mosaic_calrep_title = function(d, gl) {
+          seen[[length(seen) + 1L]] <<- d$run$locations
+          "the title"
+     }, .package = "MOSAIC")
+     jsonlite::write_json(list(location_name = c("MOZ", "MWI", "ZMB")), file.path(run, "1_inputs", "config.json"))
+     page(run)
+     jsonlite::write_json(list(schema_version = "2", location = "AGO, BDI"), f, auto_unbox = TRUE)
+     page(run)
+     expect_identical(seen, list(c("MOZ", "MWI", "ZMB"), c("AGO", "BDI")))
+})
+
+test_that("the run title stays on the page whatever the location names", {
+     gl <- gl_pkg()
+     title <- function(L) MOSAIC:::.mosaic_calrep_title(list(run = list(locations = L)), gl)
+     # four 30-character names made a 126-character title that ran off the page
+     expect_lte(nchar(title(strrep(letters[1:4], 30))), 80)
+     expect_identical(title(strrep(letters[1:4], 30)),
+                      sprintf("%s ... %s (4 locations)", strrep("a", 30), strrep("d", 30)))
+     expect_lte(nchar(title(c(strrep("a", 100), "MWI"))), 80)
+     expect_lte(nchar(title(strrep("z", 100))), 60)
+     expect_identical(title(c("MOZ", "MWI", "ZMB", "TZA")), "MOZ, MWI, ZMB, TZA")
+     expect_identical(title("MOZ_Zambezia"), "MOZ_Zambezia")
+     expect_identical(title(c("AGO", "BDI", "BEN", "BFA", "BWA")), "AGO ... BWA (5 locations)")
+})
+
+test_that("the weekly-series wording matches what the report draws", {
+     gl <- gl_pkg()
+     # Since 1.5.1 the all-locations row of every run has 50% / 95% bands
+     # (test-calibration_weekly.R); only a file upgraded from daily sums lacks them.
+     def <- gsub("\\s+", " ", gl$definition[gl$key == "fit_time_series"])
+     expect_false(grepl("(without intervals) in a multi", def, fixed = TRUE))
+     expect_match(def, "without intervals only when an older file was upgraded from daily sums", fixed = TRUE)
+     # Schema 2.2: a sum of daily medians hugs zero on sparse series and sums of
+     # daily bounds are not weekly intervals, so the difference is not slight.
+     sub <- MOSAIC:::.mosaic_gl_text(gl, "fit_page", "subtitle_daily_sums")
+     expect_false(grepl("differ slightly", sub, fixed = TRUE))
+     expect_match(sub, "not weekly intervals", fixed = TRUE)
+})
+
+test_that("page 3 shades each channel up to its first scored day (run.score_start)", {
+     gl <- gl_pkg()
+     j <- cd_list("MOZ")
+     d0 <- as.Date(j$run$date_start)
+     burn <- j$run$burn_in_days
+     # the dark band: rectangle layers filled grey88 (unscored weeks are grey95)
+     dark <- function(p) {
+          k <- which(vapply(p$layers, function(l) inherits(l$geom, "GeomRect"), logical(1)))
+          Filter(function(x) identical(x$fill[1], "grey88"), lapply(k, function(i) ggplot2::layer_data(p, i)))
+     }
+     shaded_to <- function(p) {
+          k <- which(vapply(p$layers, function(l) inherits(l$geom, "GeomRect"), logical(1)))[1]
+          x <- ggplot2::layer_data(p, k)
+          expect_identical(x$fill[1], "grey88")
+          as.Date(x$xmax[1])
+     }
+     sub <- function(p) gsub("\n", " ", p$labels$subtitle)
+     # a file without run.score_start (1.9.1 and earlier): the burn-in alone, as before
+     expect_null(j$run$score_start)
+     d <- MOSAIC:::.mosaic_calrep_read(j)
+     for (m in c("cases", "deaths")) {
+          p <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, m)
+          expect_identical(shaded_to(p), d0 + burn, info = m)
+          expect_match(sub(p), "; dark grey = 30-day burn-in.", fixed = TRUE, info = m)
+          expect_no_match(sub(p), "not scored before", fixed = TRUE)
+     }
+     # deaths scored from 8 weeks after the burn-in (control$likelihood$deaths_score_start):
+     # the deaths band runs to that day and says so; cases are unchanged
+     late <- d0 + burn + 56
+     j$run$score_start <- list(cases = format(d0 + burn), deaths = format(late))
+     d <- MOSAIC:::.mosaic_calrep_read(j)
+     pc <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, "cases")
+     pd <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, "deaths")
+     expect_identical(shaded_to(pc), d0 + burn)
+     expect_match(sub(pc), "; dark grey = 30-day burn-in.", fixed = TRUE)
+     expect_identical(shaded_to(pd), late)
+     expect_match(sub(pd), sprintf("; dark grey = 30-day burn-in, then not scored before %s.", format(late)),
+                  fixed = TRUE)
+     # no burn-in: the band is the late start alone
+     j$run$burn_in_days <- 0L
+     j$run$score_start <- list(cases = format(d0), deaths = format(late))
+     d <- MOSAIC:::.mosaic_calrep_read(j)
+     pc <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, "cases")
+     pd <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, "deaths")
+     expect_length(dark(pc), 0L)
+     expect_length(dark(pd), 1L)
+     expect_identical(shaded_to(pd), late)
+     expect_match(sub(pd), sprintf("; dark grey = not scored before %s.", format(late)), fixed = TRUE)
+     expect_no_match(sub(pc), "dark grey", fixed = TRUE)
 })
 
 test_that("every metric the report shows has a glossary entry; the appendix shows those and the retired note", {

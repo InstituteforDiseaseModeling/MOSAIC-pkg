@@ -132,7 +132,7 @@
 #' @param epidemic_threshold Isym/N point prevalence threshold that switches the case-reporting PPV
 #'        between `chi_endemic` and `chi_epidemic`. Numeric scalar or length-n vector in \[0, 1\].
 #' @param delta_reporting_cases Symptom-onset-to-surveillance reporting delay
-#'        in days (non-negative integer). *Not* infection-to-report --
+#'        in days (a single non-negative integer; required). *Not* infection-to-report --
 #'        incubation is handled separately by the E compartment and `iota`.
 #' @param delta_reporting_deaths **Deprecated and ignored.** Since v0.96.0 a death
 #'        is reported on the same lag as its case (`delta_reporting_cases`), as the
@@ -182,7 +182,9 @@
 #'        If beta_j0_tot and p_beta are provided, this will be validated against beta_j0_tot * (1 - p_beta).
 #' @param theta_j Proportion with adequate WASH (numeric vector of length(location_name) in \[0, 1\]).
 #' @param psi_jt Matrix of environmental suitability values (matrix with rows = length(location_name) and columns
-#'        equal to the daily sequence from date_start to date_stop).
+#'        equal to the daily sequence from date_start to date_stop). Values must be finite and in \[0, 1\], and
+#'        each location needs a positive value on at least one day: the engine scales environmental
+#'        transmission by suitability over its mean across time at that location.
 #' @param psi_star_a Shape/gain parameter for logit calibration of psi_jt (numeric vector of length(location_name) > 0).
 #'        Values > 1 sharpen peaks, values < 1 flatten peaks. Default 1.0 (no transformation).
 #' @param psi_star_b Scale/offset parameter for logit calibration of psi_jt (numeric vector of length(location_name)).
@@ -226,20 +228,21 @@
 #'         determined by the file extension).
 #'
 #' @examples
-#' \dontrun{
-#' make_simulation_config(
-#'      output_file_path = "parameters.json",
+#' # Two locations over 2024 (366 days). The config is returned and, because
+#' # output_file_path is given, also written as JSON.
+#' config <- make_simulation_config(
+#'      output_file_path = file.path(tempdir(), "parameters.json"),
 #'      seed = 123,
 #'      date_start = "2024-01-01",
 #'      date_stop = "2024-12-31",
-#'      location_name = c("Location A", "Location B"),
-#'      N_j_initial = c("Location A" = 1000, "Location B" = 1000),
-#'      S_j_initial = c("Location A" = 900, "Location B" = 900),
-#'      E_j_initial = c("Location A" = 0, "Location B" = 0),
-#'      I_j_initial = c("Location A" = 50, "Location B" = 50),
-#'      R_j_initial = c("Location A" = 50, "Location B" = 50),
-#'      V1_j_initial = c("Location A" = 0, "Location B" = 0),
-#'      V2_j_initial = c("Location A" = 0, "Location B" = 0),
+#'      location_name = c("Location_A", "Location_B"),
+#'      N_j_initial = c("Location_A" = 1000, "Location_B" = 1000),
+#'      S_j_initial = c("Location_A" = 900, "Location_B" = 900),
+#'      E_j_initial = c("Location_A" = 0, "Location_B" = 0),
+#'      I_j_initial = c("Location_A" = 50, "Location_B" = 50),
+#'      R_j_initial = c("Location_A" = 50, "Location_B" = 50),
+#'      V1_j_initial = c("Location_A" = 0, "Location_B" = 0),
+#'      V2_j_initial = c("Location_A" = 0, "Location_B" = 0),
 #'      b_jt = matrix(data = 0.0015, nrow = 2, ncol = 366),
 #'      d_jt = matrix(data = 0.001, nrow = 2, ncol = 366),
 #'      nu_1_jt = matrix(data = 0, nrow = 2, ncol = 366),
@@ -290,7 +293,8 @@
 #'      reported_cases    = matrix(NA, nrow=2, ncol=366),
 #'      reported_deaths   = matrix(NA, nrow=2, ncol=366)
 #' )
-#' }
+#' config$location_name
+#' dim(config$psi_jt)
 #'
 #' @export
 #'
@@ -528,10 +532,10 @@ make_simulation_config <- function(output_file_path = NULL,
           params$prop_V2_initial <- prop_V2_initial
      }
 
-     # Add optional delta parameters if provided
-     if (!is.null(delta_reporting_cases)) {
-          params$delta_reporting_cases <- delta_reporting_cases
-     }
+     # Required (run_simulation() cannot run without it), so a NULL is reported
+     # by the NULL check below. Appended here rather than in the list above to
+     # keep the field order configs have always had.
+     params <- c(params, list(delta_reporting_cases = delta_reporting_cases))
 
      # Optional epidemic peaks pass-through; NULL is allowed (see docstring +
      # the !is.null guard in the validation block below). Insert conditionally
@@ -773,11 +777,11 @@ make_simulation_config <- function(output_file_path = NULL,
           any(epidemic_threshold < 0) || any(epidemic_threshold > 1))) {
           stop("epidemic_threshold must be NULL or numeric with all values in [0, 1], either a scalar or a vector of length equal to location_name.")
      }
-     # Validate delta_reporting_cases
-     if (!is.null(delta_reporting_cases)) {
-          if (!is.numeric(delta_reporting_cases) || delta_reporting_cases < 0 || delta_reporting_cases != floor(delta_reporting_cases)) {
-               stop("delta_reporting_cases must be a non-negative integer.")
-          }
+     # The engine reads the case lag as one whole number of days.
+     if (!is.numeric(delta_reporting_cases) || length(delta_reporting_cases) != 1L ||
+         !is.finite(delta_reporting_cases) || delta_reporting_cases < 0 ||
+         delta_reporting_cases != floor(delta_reporting_cases)) {
+          stop("delta_reporting_cases must be a single non-negative integer.")
      }
 
      # Force of Infection (human-to-human).
@@ -879,6 +883,22 @@ make_simulation_config <- function(output_file_path = NULL,
      }
      if (!is.matrix(psi_jt) || nrow(psi_jt) != length(location_name) || ncol(psi_jt) != length(t)) {
           stop("psi_jt must be a matrix with rows equal to location_name and columns equal to the daily sequence from date_start to date_stop.")
+     }
+     # The suitability values the engine refuses: anything non-finite or outside
+     # [0, 1], and a location with no positive value (it scales environmental
+     # transmission by psi over its mean across time at each location).
+     if (!is.numeric(psi_jt)) stop("psi_jt must be numeric.")
+     psi_bad <- which(rowSums(!is.finite(psi_jt) | psi_jt < 0 | psi_jt > 1) > 0)
+     if (length(psi_bad)) {
+          stop("All values in psi_jt must be finite and in [0, 1]; they are not for location(s): ",
+               paste(location_name[psi_bad], collapse = ", "), ".")
+     }
+     psi_zero <- which(rowSums(psi_jt > 0) == 0)
+     if (length(psi_zero)) {
+          stop("psi_jt is 0 on every day for location(s): ", paste(location_name[psi_zero], collapse = ", "),
+               ". The engine divides suitability by its mean over time at each location, so it cannot ",
+               "run one whose mean is 0. To switch off environmental transmission at a location, set ",
+               "its beta_j0_env to 0 and keep psi_jt positive.")
      }
      if (!is.numeric(psi_star_a) || any(psi_star_a <= 0) || length(psi_star_a) != length(location_name)) {
           stop("psi_star_a must be a numeric vector of length equal to location_name with values greater than zero.")

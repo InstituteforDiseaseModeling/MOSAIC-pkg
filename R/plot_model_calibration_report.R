@@ -57,8 +57,10 @@
 #'   leaves a truncated report. The notation writes the likelihood of draw
 #'   \eqn{i} as \eqn{L_i} (no script l: the PDF fonts have no glyph for it).
 #'   A run made before MOSAIC 1.4.0 has no
-#'   \code{calibration_diagnostics.json}; its figures carry the notice from
-#'   \code{.mosaic_calibration_report_legacy_notice()} in place of a status.
+#'   \code{calibration_diagnostics.json}: \code{render_MOSAIC_figures()} draws
+#'   a one-page notice in its place, worded by the glossary's
+#'   \code{report$legacy}, as it does for a later run whose file is missing or
+#'   unreadable.
 #'
 #' @examples
 #' \dontrun{
@@ -148,29 +150,6 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
 # ---------------------------------------------------------------------------
 # Legacy runs
 # ---------------------------------------------------------------------------
-
-#' Notice for a run assessed before MOSAIC 1.4.0
-#'
-#' A pre-1.4.0 run (summary.json without \code{schema_version} "2" or a
-#' \code{convergence_status}, which includes 1.3.0 runs) has no convergence status on the 1.4.0 scale and no
-#' \code{calibration_diagnostics.json}. Its figures show this notice in place
-#' of a status (DEV_PLAN WS3.6; the run is relabelled, never backfilled).
-#' @param dir_output Run directory (holding \code{3_results/summary.json}),
-#'   its \code{3_results} directory, or the path of \code{summary.json}.
-#' @return The notice text for a pre-1.4.0 run; \code{NULL} for a run that
-#'   carries \code{convergence_status}.
-#' @noRd
-.mosaic_calibration_report_legacy_notice <- function(dir_output) {
-     if (length(dir_output) != 1L || !is.character(dir_output))
-          stop("legacy notice: dir_output must be a single path.", call. = FALSE)
-     cand <- if (grepl("\\.json$", dir_output)) dir_output
-             else c(file.path(dir_output, "3_results", "summary.json"), file.path(dir_output, "summary.json"))
-     f <- cand[file.exists(cand)][1]
-     if (is.na(f)) stop("legacy notice: no summary.json found under ", dir_output, call. = FALSE)
-     s <- jsonlite::read_json(f)
-     if (.mosaic_calrep_is_schema2(s)) return(NULL)
-     .mosaic_calrep_legacy_text()
-}
 
 #' Whether a summary.json (parsed) is a MOSAIC 1.4.0 schema-2 summary
 #'
@@ -279,6 +258,7 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
      r <- j$run %||% list(); s <- j$sampling %||% list(); st <- j$status %||% list()
      f <- j$fit %||% list(); ms <- j$mce_summary %||% list(); ks <- j$kl_summary %||% list()
      locs <- .mosaic_calrep_chrv(r$locations %||% r$location)
+     ss <- as.list(r$score_start %||% list())   # absent up to 1.9.1: NA, so only the burn-in is shaded
      run <- list(mosaic_version = ch(r$mosaic_version), locations = locs,
                  n_locations = n(r$n_locations) %|NA|% length(locs),
                  mode = ch(r$mode), posterior_weighting = ch(r$posterior_weighting),
@@ -286,7 +266,8 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
                  burn_in_days = n(r$burn_in_days), n_iterations = n(r$n_iterations),
                  n_iter_ensemble = n(r$n_iter_ensemble), n_simulations = n(r$n_simulations),
                  min_ensemble_members = n(r$min_ensemble_members), max_ensemble_members = n(r$max_ensemble_members),
-                 date_start = .mosaic_calrep_date1(r$date_start), date_stop = .mosaic_calrep_date1(r$date_stop))
+                 date_start = .mosaic_calrep_date1(r$date_start), date_stop = .mosaic_calrep_date1(r$date_stop),
+                 score_start = list(cases = .mosaic_calrep_date1(ss$cases), deaths = .mosaic_calrep_date1(ss$deaths)))
      checks <- .mosaic_calrep_df(st$checks, c("check", "key", "label", "value", "threshold_green", "threshold_yellow",
                                               "colour", "reason", "operator", "operator_yellow", "value_display",
                                               "threshold_green_display", "threshold_yellow_display",
@@ -473,11 +454,19 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
      }, character(1))
 }
 
+# The run's title (page headers and footer), at most about 80 characters so it
+# stays on the page whatever the location names: up to four names when they
+# fit in 60 characters, else "first ... last (n locations)" with each of the
+# two cut to 30 characters (a single long name to 60).
 .mosaic_calrep_title <- function(d, gl) {
      L <- d$run$locations
      if (!length(L)) return(.mosaic_gl_text(gl, "title_none"))
-     if (length(L) <= 4L) return(paste(L, collapse = ", "))
-     .mosaic_fill(.mosaic_gl_text(gl, "title_many"), first = L[1], last = L[length(L)], n = length(L))
+     joined <- paste(L, collapse = ", ")
+     if (length(L) <= 4L && nchar(joined) <= 60L) return(joined)
+     cut <- function(x, n) if (nchar(x) > n) paste0(substr(x, 1L, n - 3L), "...") else x
+     if (length(L) == 1L) return(cut(L, 60L))
+     .mosaic_fill(.mosaic_gl_text(gl, "title_many"), first = cut(L[1], 30L), last = cut(L[length(L)], 30L),
+                  n = length(L))
 }
 
 .mosaic_calrep_theme <- function(base = 9) {
@@ -1292,8 +1281,15 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
      uns <- .mosaic_calrep_week_runs(x$date[modelled], !(x$scored[modelled] %in% TRUE))
      p <- ggplot2::ggplot(x, ggplot2::aes(.data$date))
      burn <- r$burn_in_days
-     if (is.finite(burn) && burn > 0 && !is.na(r$date_start))
-          p <- p + ggplot2::annotate("rect", xmin = r$date_start, xmax = r$date_start + burn, ymin = -Inf, ymax = Inf,
+     has_burn <- is.finite(burn) && burn > 0
+     # The dark band runs to the channel's first scored day: the end of the
+     # burn-in, or a later start the run set for this channel (run.score_start).
+     shade_end <- if (has_burn && !is.na(r$date_start)) r$date_start + burn else as.Date(NA)
+     ss <- r$score_start[[m]] %||% as.Date(NA)
+     late <- !is.na(ss) && !is.na(r$date_start) && ss > (if (is.na(shade_end)) r$date_start else shade_end)
+     if (late) shade_end <- ss
+     if (!is.na(shade_end))
+          p <- p + ggplot2::annotate("rect", xmin = r$date_start, xmax = shade_end, ymin = -Inf, ymax = Inf,
                                      fill = "grey88")
      if (nrow(uns))
           p <- p + ggplot2::geom_rect(data = uns, ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax),
@@ -1315,7 +1311,10 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
                              if (identical(src, "scored_weeks")) tx$subtitle_scored_only else tx$subtitle_main,
                              if (has_bands) tx$subtitle_bands else "",
                              if (n_uns) .mosaic_fill(tx$subtitle_unscored, n = n_uns) else "",
-                             if (is.finite(burn) && burn > 0)
+                             if (late)
+                                  .mosaic_fill(if (has_burn) tx$subtitle_burn_in_score_start else tx$subtitle_score_start,
+                                               days = .mosaic_calrep_fmt(burn), date = format(ss))
+                             else if (has_burn)
                                   .mosaic_fill(tx$subtitle_burn_in, days = .mosaic_calrep_fmt(burn))
                              else tx$subtitle_end,
                              if (identical(src, "daily_sums")) tx$subtitle_daily_sums else ""), width = 190),
@@ -1386,8 +1385,6 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
           .mosaic_calrep_header(d, gl, "fit", foot)
      patchwork::patchworkGrob(p)
 }
-
-.mosaic_calrep_title_case <- function(x) paste0(toupper(substr(x, 1, 1)), substr(x, 2, nchar(x)))
 
 # A free text grob (not aligned to the plots' panel area).
 .mosaic_calrep_note <- function(txt) {
