@@ -113,11 +113,22 @@ test_that("inflate_priors(beta_j0_tot, 2) widens only that group on the full 40-
 test_that("convert_config_to_matrix / convert_matrix_to_config round-trips the full 40-loc config", {
   cfg  <- MOSAIC::config_default
   vec  <- convert_config_to_matrix(cfg)
-  back <- convert_matrix_to_config(vec, config_base = cfg)
-  # Per-location transmission vector and a global recovery rate round-trip exactly.
-  expect_equal(back$beta_j0_tot, cfg$beta_j0_tot, tolerance = 1e-10)
-  expect_equal(back$gamma_1,     cfg$gamma_1,     tolerance = 1e-10)
+  # Every value is changed before converting back: a parameter the conversion
+  # drops keeps its base value, which an unchanged round trip cannot tell from
+  # a correct one. The scalars named <name>_<digit> (phi_1, gamma_2, zeta_1,
+  # decay_shape_2, ...) were all dropped (shelf review 2026-12, E-5).
+  new_vec <- vec * 1.5 + 0.25
+  back <- convert_matrix_to_config(new_vec, config_base = cfg)
+  expect_equal(convert_config_to_matrix(back), new_vec, tolerance = 1e-12)
+  for (p in c("phi_1", "phi_2", "gamma_1", "gamma_2", "omega_1", "omega_2", "alpha_2",
+              "zeta_1", "zeta_2", "decay_shape_1", "decay_shape_2"))
+    expect_equal(back[[p]], cfg[[p]] * 1.5 + 0.25, tolerance = 1e-12, info = p)
+  expect_equal(back$alpha_1, cfg$alpha_1 * 1.5 + 0.25, tolerance = 1e-12)
+  expect_equal(back$beta_j0_tot, cfg$beta_j0_tot * 1.5 + 0.25, tolerance = 1e-12)
   expect_length(back$beta_j0_tot, length(cfg$beta_j0_tot))
+  # Unchanged values come back unchanged.
+  same <- convert_matrix_to_config(vec, config_base = cfg)
+  expect_equal(convert_config_to_matrix(same), vec, tolerance = 1e-12)
   # NOTE: convert_config_to_dataframe is NOT param-set-equivalent to the matrix
   # path (it omits per-location a_*_j/b_*_j and prop_*_initial — review item LOW-3,
   # deferred); it is unused by run_MOSAIC, so only the matrix path is asserted here.

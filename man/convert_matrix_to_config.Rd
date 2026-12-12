@@ -51,7 +51,9 @@ making them appear stochastic in downstream analyses.
 
 Parameter naming conventions expected:
 \itemize{
-\item Scalar parameters: "param_name" (e.g., "phi_1", "gamma_2")
+\item Scalar parameters: "param_name" (e.g., "phi_1", "gamma_2"); a name
+that is a field of \code{config_base} is always that field, even when it
+ends in a number
 \item Location-specific: "param_name_LOCATION" (e.g., "beta_j0_hum_ETH")
 \item Indexed parameters: "param_name_1", "param_name_2", etc.
 }
