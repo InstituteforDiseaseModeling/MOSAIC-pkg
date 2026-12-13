@@ -694,19 +694,17 @@
 #'       calibration mode (auto vs fixed) differ from those persisted in
 #'       \code{1_inputs/} (each changes the draws or likelihood, making the pool
 #'       incomparable);
-#'     \item the run directory was created before MOSAIC v0.68.0, so its shards
-#'       came from the Python \code{laser-cholera} engine rather than the R one
-#'       (the two agree statistically but not draw-for-draw, so pooling them
-#'       would give a posterior from neither simulator);
+#'     \item the shards were simulated by another version of the transmission
+#'       engine: \code{1_inputs/environment.json} lacks the current
+#'       engine-semantics stamp (every run started before MOSAIC 0.100.0) or
+#'       records another one, or the directory holds draws but no
+#'       \code{environment.json} at all (pooling draws from two engines would
+#'       mix two models);
 #'     \item the likelihood-value provenance differs -- i.e. the existing shards
-#'       were scored by a different likelihood engine or implementation than the
-#'       current session would produce (an archived Python-scored shard, or an
-#'       R likelihood-code change that altered values).
+#'       were scored by a different likelihood implementation than the current
+#'       session would produce (a likelihood change that altered values).
 #'   }
-#'   If the originating MOSAIC version cannot be determined (no
-#'   \code{1_inputs/environment.json}, or an unparseable version) the engine
-#'   check is skipped with a warning. Has no effect when no shards exist
-#'   (equivalent to a fresh run).
+#'   Has no effect when no shards exist (equivalent to a fresh run).
 #' @param cluster Optional pre-built R parallel cluster. When provided, skips
 #'   cluster creation and teardown, reusing existing workers. Useful for staged
 #'   estimation where multiple \code{run_MOSAIC} calls share a cluster. The

@@ -1965,41 +1965,6 @@
                                          results = results)
 }
 
-#' Which Transmission Engine Produced a Run Directory?
-#'
-#' Classifies a persisted MOSAIC version string as having simulated with the
-#' Python \code{laser-cholera} engine or the pure-R engine. The cutover is
-#' v0.68.0: every earlier version called Python, every later one calls
-#' \code{run_simulation()} in R.
-#'
-#' This replaced a pair of helpers that compared two \emph{laser-cholera}
-#' versions across the v0.12 -> v0.13 deaths-likelihood-scale boundary. That
-#' comparison stopped meaning anything at the v0.68.0 cutover: its "current"
-#' operand was read from \code{importlib.metadata.version("laser-cholera")},
-#' i.e. whichever wheel happened to be installed, which no longer describes what
-#' simulated anything -- and once v0.69.0 dropped the wheel from
-#' \code{environment.yml} it would have been permanently absent, firing the
-#' guard's "SKIPPED" warning on every single resume. The hazard it guarded did
-#' not go away, though; it got larger. A change of engine is a superset of a
-#' change of deaths scale, and the MOSAIC version records it exactly, with no
-#' Python needed.
-#'
-#' Tolerant of suffixes ("0.68.0.9000", "0.67.0-dev"): each dotted component is
-#' reduced to its leading run of digits. Returns NA when the version cannot be
-#' parsed to at least major.minor.
-#'
-#' @param v A MOSAIC version string as recorded in \code{1_inputs/environment.json}.
-#' @return "python", "R", or NA_character_.
-#' @noRd
-.mosaic_run_engine <- function(v) {
-  if (is.null(v) || length(v) != 1L || is.na(v) || !nzchar(v)) return(NA_character_)
-  parts <- strsplit(as.character(v), "\\.")[[1]]
-  nums  <- suppressWarnings(as.integer(sub("^([0-9]+).*$", "\\1", parts)))
-  if (length(nums) < 2L || is.na(nums[1]) || is.na(nums[2])) return(NA_character_)
-  if (nums[1] > 0L || nums[2] >= 68L) "R" else "python"
-}
-
-
 #' R-side Likelihood Implementation Version
 #'
 #' Identifies the numeric behaviour of the R \code{calc_model_likelihood()}
@@ -2078,17 +2043,8 @@
 #' that implementation, so resume can refuse to pool incomparable likelihoods.
 #' The likelihood is computed in R by \code{calc_model_likelihood()} on the
 #' orchestrator, so \code{engine} is always \code{"R"} and the version is the R
-#' implementation tag.
-#'
-#' The \code{engine} field is retained rather than dropped because shards
-#' written by the removed Dask backend recorded \code{engine = "python"} with a
-#' laser-cholera version as their \code{impl_version}. Resume must still be able
-#' to read those and refuse to pool them with R-scored draws -- deleting the
-#' field would make an old shard indistinguishable from a current one.
-#'
-#' The function took an \code{lc_version} argument until v0.69.0. It never read
-#' it: C-1 reduced the body to a constant when scoring became R-only, leaving a
-#' parameter every caller filled and nothing consumed.
+#' implementation tag. Resume compares the descriptor whole, as recorded in
+#' \code{1_inputs/environment.json}, so both fields stay in it.
 #'
 #' @return list(engine, impl_version)
 #' @noRd
@@ -2124,14 +2080,13 @@
 #' Run directories written before v0.93.1 hold 15-significant-digit JSON, so a
 #' persisted file matching the incoming object at either precision passes.
 #'
-#' Also guards the transmission engine: resuming a run directory created before
-#' MOSAIC v0.68.0 is a hard error, because its shards came from the Python
-#' laser-cholera engine and pooling them with R-engine draws would produce a
-#' posterior from neither simulator. An R-engine run directory must also carry
-#' the current \code{engine_semantics} stamp
-#' (\code{.mosaic_engine_semantics_version()}); one without it, or with another
-#' value, was simulated by an engine that produces different trajectories and is
-#' refused. When \code{control} is supplied, the
+#' Also guards the transmission engine: a run directory's
+#' \code{1_inputs/environment.json} must carry the current
+#' \code{engine_semantics} stamp (\code{.mosaic_engine_semantics_version()}).
+#' One without it, or with another value, was simulated by an engine that
+#' produces different trajectories and is refused, and so is a directory that
+#' holds draws but no \code{environment.json}, whose engine cannot be
+#' identified. When \code{control} is supplied, the
 #' likelihood target (\code{control$likelihood}) is also compared, since it is
 #' not part of config.json/priors.json but changing it re-scores draws under a
 #' different target.
@@ -2236,62 +2191,28 @@
     }
   }
 
-  # Transmission-engine check: v0.68.0 replaced the Python laser-cholera engine
-  # with the pure-R one. The two agree statistically but not draw-for-draw, so
-  # resuming a Python-engine run directory here would pool shards from two
-  # different simulators into one posterior -- a posterior from neither.
-  #
-  # The discriminator is the MOSAIC version persisted in environment.json, not
-  # a laser-cholera version: the engine no longer has a version of its own that
-  # is separable from the package's. This also removes the last reason for this
-  # function to touch Python at all.
+  # Engine check: run_MOSAIC() stamps the engine semantics into environment.json
+  # before it writes any draw, so the stamp names the engine that simulated the
+  # draws on disk. A missing stamp (every run started before MOSAIC 0.100.0) or
+  # another one means run_simulation() now gives different trajectories for the
+  # same config and seed, and pooling the existing draws with new ones would mix
+  # two models. A directory holding draws but no environment.json cannot be
+  # attributed, so it is refused too; one with neither has nothing to pool.
   env_file <- file.path(dirs$inputs, "environment.json")
   persisted_env <- NULL
-  persisted_mosaic <- NA_character_
   if (file.exists(env_file)) {
-    persisted_env <- tryCatch(
-      jsonlite::fromJSON(env_file, simplifyVector = TRUE),
-      error = function(e) NULL
-    )
-    persisted_mosaic <- tryCatch(persisted_env$R$MOSAIC, error = function(e) NA_character_)
-    if (is.null(persisted_mosaic) || length(persisted_mosaic) != 1L)
-      persisted_mosaic <- NA_character_
-  }
-  persisted_engine <- .mosaic_run_engine(persisted_mosaic)
-
-  if (identical(persisted_engine, "python")) {
-    stop(sprintf(paste0(
-      "resume: this run directory was created by MOSAIC %s, which simulated with the Python ",
-      "laser-cholera engine. MOSAIC %s simulates in R (run_simulation()). The two engines agree ",
-      "statistically but not draw-for-draw, so pooling their shards in 2_calibration/samples/ ",
-      "would produce a posterior from neither. Start a fresh run in a new directory."),
-      persisted_mosaic, as.character(utils::packageVersion("MOSAIC"))), call. = FALSE)
-  } else if (is.na(persisted_engine)) {
-    # Surface a SKIPPED guard rather than passing silently -- this is the exact
-    # condition (no environment.json, or an unparseable version) under which an
-    # undetected engine change could mix simulators.
-    reason <- if (!file.exists(env_file))
-      "no 1_inputs/environment.json in this run directory"
-    else
-      "no parseable MOSAIC version recorded in 1_inputs/environment.json"
-    warning(sprintf(paste0(
-      "resume: the transmission-engine guard was SKIPPED (%s). If this run was started before ",
-      "MOSAIC v0.68.0 its shards came from the Python engine, and the resumed posterior would ",
-      "mix two simulators."), reason), call. = FALSE)
-  }
-
-  # Engine-semantics check: within the R engine, a release that changes what
-  # run_simulation() produces for a given config and seed makes shards from
-  # before and after it incomparable, even though the MOSAIC version test above
-  # classifies both as "R". A run directory written without the stamp was
-  # simulated before it existed, and therefore before the changes it marks.
-  if (identical(persisted_engine, "R")) {
+    persisted_env <- tryCatch(jsonlite::fromJSON(env_file, simplifyVector = TRUE),
+                              error = function(e) NULL)
     cur_sem  <- .mosaic_engine_semantics_version()
     pers_sem <- tryCatch(persisted_env$engine_semantics, error = function(e) NULL)
-    if (is.null(pers_sem) || length(pers_sem) != 1L || !identical(as.character(pers_sem), cur_sem)) {
-      pers_lab <- if (is.null(pers_sem) || length(pers_sem) != 1L)
-        "none recorded (the run predates the engine-semantics stamp)" else
-        sprintf("'%s'", as.character(pers_sem))
+    if (!is.character(pers_sem) || length(pers_sem) != 1L || !identical(pers_sem, cur_sem)) {
+      pers_lab <- if (is.null(persisted_env)) {
+        "unreadable 1_inputs/environment.json"
+      } else if (!is.character(pers_sem) || length(pers_sem) != 1L) {
+        "none recorded (the run predates the engine-semantics stamp)"
+      } else {
+        sprintf("'%s'", pers_sem)
+      }
       stop(sprintf(paste0(
         "resume: this run directory was simulated under different engine semantics ",
         "(persisted: %s; current: '%s'). run_simulation() now produces different ",
@@ -2300,37 +2221,36 @@
         "would mix two models. Start a fresh run in a new directory."),
         pers_lab, cur_sem), call. = FALSE)
     }
+  } else {
+    shards <- if (!is.null(dirs$cal_samples) && dir.exists(dirs$cal_samples))
+      list.files(dirs$cal_samples, pattern = "^sim_.*\\.parquet$") else character(0)
+    pooled <- !is.null(dirs$calibration) &&
+      file.exists(file.path(dirs$calibration, "samples.parquet"))
+    if (length(shards) > 0L || pooled) {
+      stop(paste0(
+        "resume: this run directory holds draws but no 1_inputs/environment.json, so the ",
+        "engine that simulated them cannot be identified, and pooling them with new draws ",
+        "could mix two models. Start a fresh run in a new directory."), call. = FALSE)
+    }
   }
 
   # Likelihood-value provenance: refuse to pool shards scored by a different
   # likelihood implementation than the current session would produce. The shard
   # files do not record provenance, so this comparison against the persisted
-  # environment.json is the only line of defence. Absent on pre-feature runs
-  # (skipped, like above).
-  #
-  # There used to be an allow-list here permitting a resume across two
-  # laser-cholera versions whose on-worker Python likelihood values were
-  # verified byte-identical. It went with the Dask backend: scoring is now
-  # always R-side, so the condition `engine == "python"` could never be true
-  # again and the branch was dead. Any run whose shards were scored in Python
-  # now fails this check outright, which is the correct outcome -- those
-  # likelihoods cannot be reproduced by the current code path.
+  # environment.json is the only line of defence. Skipped when none is recorded
+  # (no environment.json, which the engine check allows only without draws).
   persisted_prov <- tryCatch(persisted_env$likelihood_provenance, error = function(e) NULL)
   if (!is.null(persisted_prov)) {
     cur_prov <- .mosaic_likelihood_provenance()
     a <- serialize_obj(cur_prov); b <- serialize_obj(persisted_prov)
     if (!is.na(a) && !is.na(b) && !identical(a, b)) {
-      pers_engine <- persisted_prov$engine %||% "?"
-      extra <- if (identical(pers_engine, "python")) paste0(
-        " These shards were scored on-worker by the removed Python/Dask backend;",
-        " their likelihood values are not reproducible in R.") else ""
       stop(sprintf(paste0(
         "resume: likelihood provenance differs (persisted engine '%s' / impl '%s' vs current ",
         "engine '%s' / impl '%s'). The shards on disk were scored by a different likelihood ",
         "engine or implementation, so pooling them with new draws would mix incomparable ",
-        "likelihoods.%s Start a fresh run in a new directory."),
-        pers_engine, persisted_prov$impl_version %||% "?",
-        cur_prov$engine, cur_prov$impl_version, extra), call. = FALSE)
+        "likelihoods. Start a fresh run in a new directory."),
+        persisted_prov$engine %||% "?", persisted_prov$impl_version %||% "?",
+        cur_prov$engine, cur_prov$impl_version), call. = FALSE)
     }
   }
 
