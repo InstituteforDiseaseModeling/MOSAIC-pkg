@@ -165,9 +165,9 @@
 #' @param b_2_j Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).
 #' @param p Period of the seasonal forcing function. Scalar numeric > 0. Default is 365 for daily annual seasonality.
 #' @param alpha_1 FOI mixing exponent applied to the infectious term `(I/N)`
-#'        (numeric in (0, 1\]; 1 = well-mixed contacts). Dual-mode
-#'        (laser-cholera v0.16.0+): a scalar applied uniformly across patches,
-#'        or a per-location vector of length `length(location_name)`.
+#'        (numeric in (0, 1\]; 1 = well-mixed contacts). Dual-mode: a scalar
+#'        applied uniformly across patches, or a per-location vector of length
+#'        `length(location_name)`.
 #' @param alpha_2 Exponent on `N_jt` in the FOI denominator
 #'        (numeric in \[0, 1\]). `alpha_2 = 1` is frequency-dependent
 #'        transmission (FOI proportional to `I/N`); `alpha_2 = 0` is
@@ -214,8 +214,8 @@
 #' @param reported_deaths Matrix of daily reported cholera deaths. Must be integer. NA allowed.
 #'        nrow=length(location_name), ncol=length(t).
 #' @param epidemic_peaks Optional data.frame of observed epidemic peaks consumed by the
-#'        peak-timing / peak-magnitude shape terms in \code{calc_model_likelihood()} (R and
-#'        the Python port in laser-cholera). Must contain two character columns:
+#'        peak-timing / peak-magnitude shape terms in \code{calc_model_likelihood()}.
+#'        Must contain two character columns:
 #'        \code{iso_code} (matching entries in \code{location_name}) and \code{peak_date}
 #'        (ISO \code{YYYY-MM-DD} strings parseable by \code{as.Date}). NULL allowed; when
 #'        NULL the peak shape terms contribute 0 to the likelihood.
@@ -345,7 +345,7 @@ make_simulation_config <- function(output_file_path = NULL,
 
                               # Observation Processes
                               rho = NULL,
-                              rho_deaths = NULL,  # Death detection rate (laser-cholera#49)
+                              rho_deaths = NULL,  # Death detection rate
                               sigma = NULL,
                               # Case reporting parameters (surveillance PPV, regime-dependent)
                               chi_endemic = NULL,
@@ -978,9 +978,8 @@ make_simulation_config <- function(output_file_path = NULL,
      }
 
      # epidemic_peaks: optional 2-column data.frame keyed on iso_code + peak_date.
-     # Consumed by the peak shape terms of calc_model_likelihood() (R + Python port,
-     # laser-cholera#47). Stored as character columns so the structure survives JSON
-     # round-tripping unchanged.
+     # Consumed by the peak shape terms of calc_model_likelihood(). Stored as
+     # character columns so the structure survives JSON round-tripping unchanged.
      if (!is.null(epidemic_peaks)) {
           if (!is.data.frame(epidemic_peaks)) {
                stop("epidemic_peaks must be a data.frame with columns 'iso_code' and 'peak_date'.")

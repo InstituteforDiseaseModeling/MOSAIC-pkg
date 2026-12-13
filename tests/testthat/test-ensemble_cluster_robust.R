@@ -3,9 +3,9 @@
 #
 # Background (the bug these guard against): the previous gather used a BLOCKING
 # unserialize() (parLapply / pblapply(cl=)). When a PSOCK worker PROCESS crashes
-# mid-task (a fatal C-level abort in the embedded Python/numba engine, or an OOM
-# kill -- NOT an R-level error, which the worker's tryCatch already converts to a
-# success=FALSE record), Linux can block the master forever on the dead peer's
+# mid-task (a fatal C-level abort, or an OOM kill -- NOT an R-level error,
+# which the worker's tryCatch already converts to a success=FALSE record),
+# Linux can block the master forever on the dead peer's
 # socket. That is the observed "0 CPU on master AND all workers, frozen" ensemble
 # deadlock on the production VM. The robust dispatcher waits on the worker sockets
 # with socketSelect(timeout=) and surfaces the failure instead of hanging.

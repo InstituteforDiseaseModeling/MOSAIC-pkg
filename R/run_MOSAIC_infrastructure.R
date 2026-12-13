@@ -173,13 +173,9 @@
     OPENBLAS_NUM_THREADS = n_chr,
     NUMEXPR_NUM_THREADS  = n_chr,
     TBB_NUM_THREADS      = n_chr,
-    # Retained deliberately although numba left the Python environment with
-    # laser-cholera in v0.69.0: this is a generic oversubscription guard and
-    # costs nothing to set for an absent package, so it keeps working if a
-    # future dependency pulls numba back in. Distinct from zzz.R's
-    # NUMBA_THREADING_LAYER = "workqueue", which WAS removed -- that was a
-    # workaround for a specific numba/data.table libiomp5 clash, and a
-    # workaround for a bug in an absent package is dead code, not a guard.
+    # A generic oversubscription guard: nothing in the package's Python
+    # environment uses numba, and the variable costs nothing to set for an
+    # absent package, so the guard holds if a dependency brings numba in.
     NUMBA_NUM_THREADS    = n_chr,
     ARROW_NUM_THREADS    = n_chr   # Apache Arrow CPU thread pool (parquet writer)
   )
@@ -407,8 +403,8 @@
 #'
 #' \code{sha}/\code{branch}/\code{path} describe the git repository of the
 #' working directory -- usually the country repo the run was launched from,
-#' which downstream tools read as the country-repo commit (MOSAIC-OCV
-#' \code{promote_model.R}).
+#' which downstream tools read as the country-repo commit (MOSAIC-results
+#' \code{scripts/promote_model.R}).
 #'
 #' \code{mosaic_sha}/\code{mosaic_branch}/\code{mosaic_source} describe the
 #' MOSAIC package that is running: the \code{RemoteSha} (or
@@ -529,10 +525,9 @@
       sys      <- reticulate::import("sys", delay_load = FALSE)
       py_ver   <- strsplit(as.character(sys$version), " ")[[1]][1]
       importlib <- reticulate::import("importlib.metadata", delay_load = FALSE)
-      # laser-cholera / laser-core left this list in v0.69.0 with the Python
-      # engine. The Python environment now serves the suitability model only,
-      # so what is worth snapshotting is the TensorFlow stack. The transmission
-      # engine's version is the MOSAIC version, recorded under `R` above.
+      # The Python environment serves the suitability model only, so what is
+      # worth snapshotting is the TensorFlow stack. The transmission engine's
+      # version is the MOSAIC version, recorded under `R` above.
       py_pkgs  <- c("numpy", "tensorflow", "keras", "torch",
                     "sbi", "zuko", "scikit-learn")
       pkg_versions <- lapply(py_pkgs, function(pkg) {

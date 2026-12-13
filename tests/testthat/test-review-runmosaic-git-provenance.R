@@ -79,7 +79,7 @@ test_that("a non-git cwd records git$sha as NA, read back as NULL", {
                                        desc = list())
   expect_identical(g$sha, NA_character_)
   expect_identical(g$mosaic_source, "unknown")
-  # MOSAIC-OCV promote_model.R tests !is.null(env$git$sha).
+  # MOSAIC-results scripts/promote_model.R tests !is.null(env$git$sha).
   f <- file.path(withr::local_tempdir(), "environment.json")
   MOSAIC:::.mosaic_write_json(list(git = g), f, list(), na = "null")
   expect_null(jsonlite::fromJSON(f)$git$sha)

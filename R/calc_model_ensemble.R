@@ -1125,11 +1125,9 @@ calc_model_ensemble <- function(config,
     # Workers load the same MOSAIC build as this parent (no hardcoded path).
     .parent_libs <- .libPaths()
     parallel::clusterExport(cl, ".parent_libs", envir = environment())
-    # The worker preamble is now just "load MOSAIC and pin threads". Before the
-    # R engine it also imported laser.cholera and parked the module in each
-    # worker's .GlobalEnv, which is why .mosaic_ensemble_sim_task() used to
-    # look for an `lc` binding there; the R engine is reached through
-    # run_simulation() from the loaded namespace, so there is nothing to preload.
+    # The worker preamble loads MOSAIC and pins threads; the engine is reached
+    # through run_simulation() from the loaded namespace, so there is nothing
+    # else to preload.
     parallel::clusterEvalQ(cl, {
       .libPaths(unique(c(.parent_libs, .libPaths())))
       library(MOSAIC)

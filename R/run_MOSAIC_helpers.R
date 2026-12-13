@@ -202,11 +202,9 @@
 #'
 #' Applied to every sampled parameter set before it is simulated, so that
 #' calibration scoring and post-calibration prediction (best / medoid /
-#' posterior ensemble) use IDENTICAL clamped values. Prevents the error where
-#' \code{p = -expm1(-rate) > 1} when \code{rate < 0} (originally the
-#' laser-cholera ValueError of GitHub #24; the R engine inherits the same
-#' constraint, since it is a property of the chain-binomial parameterisation
-#' rather than of the implementation) and keeps probabilities in \[0, 1\]. Idempotent -- clamping an
+#' posterior ensemble) use IDENTICAL clamped values. Prevents a negative rate,
+#' for which the chain-binomial probability \code{p = -expm1(-rate)} exceeds 1,
+#' and keeps probabilities in \[0, 1\]. Idempotent -- clamping an
 #' already-clamped config is a no-op -- so it is safe to apply at every sampling
 #' site without changing values that are already in range.
 #'
@@ -3744,10 +3742,8 @@
     # BLOCKING unserialize() that, on Linux, hangs the master FOREVER if a PSOCK
     # worker PROCESS dies mid-task -- an OOM kill, or any other fatal C-level
     # abort (an R-level error instead comes back as a try-error value, mapped
-    # to FALSE below). The embedded Python interpreter used to be the likeliest source
-    # of such an abort; the engine is pure R since v0.68.0, so OOM is now the
-    # realistic case, but a blocking gather is just as unrecoverable either way. Calibration runs 10,000s of sims
-    # per country, the highest-exposure parallel gather in the package, so route it
+    # to FALSE below). Calibration runs 10,000s of sims per country, the
+    # highest-exposure parallel gather in the package, so route it
     # through the same socketSelect()-timeout dispatch used by calc_model_ensemble()
     # (.mosaic_cluster_lapply_robust): a dead worker degrades on the survivors with
     # a warning; total silence past the idle timeout stop()s with a diagnostic

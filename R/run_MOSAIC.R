@@ -310,15 +310,10 @@
   # nothing to contribute for this sim_id).
   if (is.null(params_sim)) return(if (write_shard) FALSE else NULL)
 
-  # Guardrails: clamp transmission parameters to prevent the engine's ValueError
-  # (GitHub #24: p = -np.expm1(-rate) produces p > 1 when rate < 0). Single
+  # Guardrails: clamp transmission parameters into the engine's valid ranges (a
+  # negative rate makes the probability p = -expm1(-rate) exceed 1). Single
   # source of truth so re-sampled medoid/ensemble configs clamp identically.
   params_sim <- .mosaic_clamp_transmission_params(params_sim)
-
-  # (A `params_sim$calc_likelihood <- FALSE` stood here, stopping the Python
-  # engine from scoring internally alongside MOSAIC's own R likelihood. The
-  # R engine has no internal scoring and sim_params() does not read the
-  # field, so the assignment was a no-op from v0.68.0 onward.)
 
   # Pre-allocate simresults collector (validation mode only)
   simresults_raw <- if (!is.null(dir_cal_simresults)) vector("list", n_iterations) else NULL
@@ -402,9 +397,7 @@
       result_matrix[j, 6:(5 + n_params)] <- param_row
     }
 
-    # Run model. The engine is reached through run_simulation() and nowhere else:
-    # until the R port this worker imported and called the Python module
-    # directly, so run_simulation() was not in fact a chokepoint. It is now.
+    # Run model. The engine is reached through run_simulation() and nowhere else.
     model <- tryCatch({
       run_simulation(config = params_sim, seed = seed_ij, quiet = TRUE)
     }, error = function(e) {
@@ -587,12 +580,9 @@
     }
   }
 
-  # No per-simulation gc(). The Python full GC went with the Python engine --
-  # there is no reticulate finalizer queue or NumPy heap left to sweep -- and
-  # the R `gc()` that stayed behind was measured at 292 ms on a warm worker
-  # heap, 14.8% of the whole per-simulation worker budget across the two call
-  # sites that used to be here. A forced full collection also defeats R's
-  # generational collector. Removing it costs 44 MB of peak worker RSS
+  # No per-simulation gc(): a forced full collection costs 292 ms on a warm
+  # worker heap (14.8% of the per-simulation worker budget) and defeats R's
+  # generational collector, while leaving it out adds 44 MB of peak worker RSS
   # (913 -> 957 MB over 30 sims), which does not move the worker-count budget.
   # Measurements: v0.72.0 NEWS entry.
   if (!isTRUE(write_shard)) return(result_matrix)
@@ -967,21 +957,17 @@ run_MOSAIC <- function(config,
   # Validate sampling_args
   sampling_args <- .mosaic_validate_sampling_args(sampling_args)
 
-  # (No Python environment check: simulation and calibration are pure R since
-  # v0.68.0. check_python_env() remains available for est_suitability() users.)
-
   # ===========================================================================
   # BLAS THREAD CONTROL CHECK (Critical for cluster performance)
   # ===========================================================================
 
   .mosaic_check_blas_control()
 
-  # Pin every thread pool on THIS orchestrator process to 1 regardless of backend
-  # (local-sequential or local-PSOCK). This previously ran only inside the
-  # Dask branch, leaving the local in-process engine path (sequential calibration +
-  # calc_model_ensemble's sequential branch) able to oversubscribe numba/MKL/
-  # OpenBLAS on a multi-core host. Idempotent with the per-worker pins; PSOCK
-  # workers set their own pins separately (fresh processes).
+  # Pin every thread pool on THIS orchestrator process to 1, sequential or PSOCK:
+  # sequential calibration and calc_model_ensemble()'s sequential branch run the
+  # engine in this process, where unpinned MKL/OpenBLAS pools oversubscribe a
+  # multi-core host. Idempotent with the per-worker pins; PSOCK workers set their
+  # own pins separately (fresh processes).
   .mosaic_set_blas_threads(1L)
   try(arrow::set_cpu_count(1L), silent = TRUE)
   try(arrow::set_io_thread_count(2L), silent = TRUE)

@@ -298,9 +298,9 @@ If beta_j0_tot and p_beta are provided, this will be validated against beta_j0_t
 \item{p}{Period of the seasonal forcing function. Scalar numeric > 0. Default is 365 for daily annual seasonality.}
 
 \item{alpha_1}{FOI mixing exponent applied to the infectious term \code{(I/N)}
-(numeric in (0, 1]; 1 = well-mixed contacts). Dual-mode
-(laser-cholera v0.16.0+): a scalar applied uniformly across patches,
-or a per-location vector of length \code{length(location_name)}.}
+(numeric in (0, 1]; 1 = well-mixed contacts). Dual-mode: a scalar
+applied uniformly across patches, or a per-location vector of length
+\code{length(location_name)}.}
 
 \item{alpha_2}{Exponent on \code{N_jt} in the FOI denominator
 (numeric in [0, 1]). \code{alpha_2 = 1} is frequency-dependent
@@ -365,8 +365,8 @@ nrow=length(location_name), ncol=length(t).}
 nrow=length(location_name), ncol=length(t).}
 
 \item{epidemic_peaks}{Optional data.frame of observed epidemic peaks consumed by the
-peak-timing / peak-magnitude shape terms in \code{calc_model_likelihood()} (R and
-the Python port in laser-cholera). Must contain two character columns:
+peak-timing / peak-magnitude shape terms in \code{calc_model_likelihood()}.
+Must contain two character columns:
 \code{iso_code} (matching entries in \code{location_name}) and \code{peak_date}
 (ISO \code{YYYY-MM-DD} strings parseable by \code{as.Date}). NULL allowed; when
 NULL the peak shape terms contribute 0 to the likelihood.}

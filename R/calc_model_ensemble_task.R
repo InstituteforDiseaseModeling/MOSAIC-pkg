@@ -5,9 +5,8 @@
 # calc_model_ensemble(). This lives at package level rather than as a closure
 # inside calc_model_ensemble() for three reasons:
 #
-#   1. It is the engine invocation site for the ensemble path. The A-4 cutover
-#      to the R transmission model swapped the engine here and nowhere else in
-#      this file (see dev/migrate-laser-r.md, phase A-4).
+#   1. It is the engine invocation site for the ensemble path: run_simulation()
+#      is called here and nowhere else in calc_model_ensemble().
 #   2. PSOCK workers resolve it from the loaded MOSAIC namespace, so the task
 #      closure carries no function payload and needs no clusterExport().
 #   3. It is the seam the ensemble tests mock. Until v0.67.0 those tests fed
