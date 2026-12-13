@@ -270,6 +270,22 @@ test_that("page 3 shades each channel up to its first scored day (run.score_star
      expect_no_match(sub(pc), "dark grey", fixed = TRUE)
 })
 
+test_that("the fit page and the scored-days entries hold when a channel is scored from after the burn-in", {
+     # control$likelihood$deaths_score_start (or score_start_cases) can start a
+     # channel's scored window after the burn-in, so the fit table and the
+     # definitions speak of the scored window, not of "after the burn-in"
+     gl <- gl_pkg()
+     tx <- MOSAIC:::.mosaic_gl_text(gl, "fit_page")
+     for (s in c(tx$table_title, tx$table_title_short)) expect_no_match(s, "burn-in", fixed = TRUE)
+     expect_match(tx$note, "in its scored window, which starts after the burn-in or on the channel's later score start",
+                  fixed = TRUE)
+     sd <- gl[gl$key == "scored_days", ]
+     expect_no_match(sd$what_it_tells_you, "burn-in", fixed = TRUE)
+     expect_match(sd$definition, "scored window, whatever its surveillance tier. The window starts after the burn-in, or later",
+                  fixed = TRUE)
+     expect_match(gl$definition[gl$key == "n_obs_scored"], "in each channel's scored window", fixed = TRUE)
+})
+
 test_that("every metric the report shows has a glossary entry; the appendix shows those and the retired note", {
      gl <- gl_pkg()
      for (id in c("MOZ", "multi", "edge", "edge_pre151")) {

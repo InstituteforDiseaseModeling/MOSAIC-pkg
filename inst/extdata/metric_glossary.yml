@@ -171,11 +171,11 @@ report:
     top100: "100th best draw so far"
     empty: "No log-likelihood path in the diagnostics file."
   fit_page:
-    table_title: "Fit metrics (central line vs observed, after the burn-in)"
+    table_title: "Fit metrics (central line vs observed, scored days)"
     table_title_short: "Fit metrics (central line vs observed)"
     table_missing_title: "Fit metrics"
     table_missing: "No fit table in the diagnostics file."
-    note: "Scored days count each channel's location-days with an observation after the burn-in; page 1's scored observation cells count location-days with a cases or a deaths observation. "
+    note: "Scored days count each channel's location-days with an observation in its scored window, which starts after the burn-in or on the channel's later score start; page 1's scored observation cells count location-days with a cases or a deaths observation. "
     note_tier: "Tier 1–2 = observed and reconstructed weeks (imputed weeks left out). "
     note_end: "Bias = predicted / observed total; WIS in reported counts per location-day."
     worst_title: "Worst-fitting locations, cases ({n} of {total}, {rank})"
@@ -395,9 +395,9 @@ metrics:
     target_template: null
     units: 'location-days'
     definition: >-
-      The number of location-time cells the likelihood scores (after the burn-in,
-      finite observations only). It sets the learning rate of the coarsened
-      posterior.
+      The number of location-time cells the likelihood scores (in each
+      channel's scored window, finite observations only). It sets the learning
+      rate of the coarsened posterior.
     formula: Count of scored cells; eta = alpha / n_obs_scored.
     how_to_read: More cells means each one carries less weight at a fixed alpha.
     threshold: none
@@ -964,19 +964,21 @@ metrics:
   - key: scored_days
     label: Scored days
     short_label: 'Scored days'
-    what_it_tells_you: 'Days with an observation after the burn-in'
+    what_it_tells_you: 'Days with an observation in the scored window'
     formula_plotmath: 'n[scored]'
     formula_katex: 'n_{\mathrm{scored}}'
     target_template: null
     units: 'location-days'
     definition: >-
-      The days the likelihood scores: after the burn-in, every day with a finite
-      observation, whatever its surveillance tier. The fit metrics in summary.json
-      use the same days; the calibration report adds a separately labelled row on
-      observed and reconstructed weeks only (tiers 1-2). Days are counted per
-      channel. The scored observation cells (n_obs_scored) count location-days
-      with a cases or a deaths observation, so they can exceed either channel's
-      count of scored days.
+      The days the likelihood scores: every day with a finite observation in the
+      channel's scored window, whatever its surveillance tier. The window starts
+      after the burn-in, or later where the run starts scoring the channel later
+      (control$likelihood$score_start_cases, deaths_score_start). The fit
+      metrics in summary.json use the same days; the calibration report adds a
+      separately labelled row on observed and reconstructed weeks only (tiers
+      1-2). Days are counted per channel. The scored observation cells
+      (n_obs_scored) count location-days with a cases or a deaths observation,
+      so they can exceed either channel's count of scored days.
     formula: Location-days in the scored window with a finite observation.
     how_to_read: More scored days means more data behind the fit metrics.
     threshold: none
