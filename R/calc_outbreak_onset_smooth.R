@@ -1,11 +1,12 @@
 # Quasi-Poisson P-spline smoother for calc_outbreak_onset().
 #
 # A port of the smoother of the onset-detection handoff (18 November 2026;
-# qp_core.py): cubic B-splines on equal segments, a second-order difference
-# penalty, log link, a penalized Newton fit on the reported weeks only, the
-# smoothing parameter chosen by GCV (with a gamma inflation of the effective
-# degrees of freedom) over a fixed grid, the dispersion from the deviance, and
-# the weekly growth rate r(t) = d log mu / dt with its standard error from
+# qp_core.py; kept outside the repository): cubic B-splines on equal segments,
+# a second-order difference penalty, log link, a penalized Newton fit on the
+# reported weeks only, the smoothing parameter chosen by GCV (with a gamma
+# inflation of the effective degrees of freedom) over a fixed grid, the
+# dispersion from the deviance, and the weekly growth rate
+# r(t) = d log mu / dt with its standard error from
 # phi * (B'WB + lambda S)^-1. Week t of the analysed series sits at x = t - 1,
 # so r is per week.
 #

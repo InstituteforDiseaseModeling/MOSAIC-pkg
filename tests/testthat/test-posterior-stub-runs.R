@@ -22,7 +22,7 @@ test_that("posterior_weighting = 'saturated' reproduces v1.2.1: posterior, ensem
   skip_if_not_installed("arrow")
   local_test_root()
   # Produced by this exact run on MOSAIC 1.2.1 (ba71c4e7d), where "saturated"
-  # was the default: claude/weights_investigation/scripts/19_golden_stub_fixture.R.
+  # was the default, by a one-off script that is not in the repository.
   golden <- readRDS(test_path("fixtures", "stub_posterior_golden_v121.rds"))
   # Both ways of asking for "saturated": through mosaic_control_defaults(targets =)
   # and by assignment into the full defaults (lesson #13, red team round 2 CN1).
@@ -51,8 +51,8 @@ test_that("posterior_weighting = 'coarsened' reproduces v1.3.0: posterior, ensem
   local_test_root()
   # Produced by this run on MOSAIC 1.3.0 (7ccdb0caf), where "coarsened" was the
   # default and K = clamp(round(ESS), min_best_subset 10, min(max_best_subset 60,
-  # max_ensemble_members 300)): claude/plan_convergence/ws2_golden_v130.R. In
-  # 1.4.0 K is bounded by min/max_ensemble_members only.
+  # max_ensemble_members 300)), by a one-off script that is not in the
+  # repository. In 1.4.0 K is bounded by min/max_ensemble_members only.
   golden <- readRDS(test_path("fixtures", "stub_posterior_golden_v130.rds"))
   d <- withr::local_tempdir()
   .stub_run_mosaic(d, weighting = "coarsened", mode = "fixed",
@@ -165,7 +165,7 @@ test_that("the default best-fit ensemble runs end to end, coherent, schema 2 (fi
   # the pre-1.4.0 status table is no longer written (calibration report instead)
   expect_false(file.exists(file.path(d, "3_results", "figures", "diagnostics", "convergence_status.csv")))
 
-  # calibration_diagnostics.json (written with plots = FALSE), SCHEMA_v2 section 2
+  # calibration_diagnostics.json (written with plots = FALSE), dev/specs/SCHEMA_v2.md section 2
   cd <- jsonlite::read_json(file.path(d, "3_results", "calibration_diagnostics.json"))
   expect_identical(names(cd), c("schema_version", "schema_revision", "run", "status", "sampling", "info",
                                 "parameters", "mce_summary", "kl_summary", "fit", "likelihood_concentration"))

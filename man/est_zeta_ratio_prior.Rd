@@ -43,7 +43,7 @@ remains \code{NULL}.}
 \value{
 Invisibly returns a list with elements:
 \itemize{
-\item \code{data}: direct-literature anchor table (Table 7.A).
+\item \code{data}: direct-literature anchor table.
 \item \code{fit}: the shipped direct-channel (A) prior: \code{meanlog} and
 \code{sdlog} of the untruncated lognormal, the truncation bound \code{lower}
 (= 1), the \code{median}, \code{mode}, \code{mean}, \code{ci_lower} and \code{ci_upper} of

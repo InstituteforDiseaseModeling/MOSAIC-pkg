@@ -4,6 +4,12 @@ Plan of record for removing the **LASER transmission engine and its associated d
 
 All paths are on the **local laptop** unless stated otherwise.
 
+> **Note (added for MOSAIC 2.0.0).** The `claude/` paths cited below were the author's working
+> files, in an untracked scratch folder. They are not in the repository, and some no longer
+> exist; this plan is kept as written. The oracle scripts it describes were not kept: the frozen
+> fixtures they produced, their format and what rebuilding them would take are documented in
+> `tests/testthat/fixtures/ORACLE.md`.
+
 ## 1. Goal
 
 **After this work, the simulation and calibration path is pure R.** `laser-cholera`, `laser-core`, `numba`, `llvmlite`, `dask`, `coiled` and the `inst/python/mosaic_dask_worker.py` plumbing all leave the package. `run_MOSAIC()` has no `dask_spec` branch and no per-worker Python import. A user installs the R package and runs a calibration with no Python involved.

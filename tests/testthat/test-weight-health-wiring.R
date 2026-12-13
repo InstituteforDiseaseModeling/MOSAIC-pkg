@@ -6,8 +6,8 @@
 
 test_that("best-subset weights and posterior quantiles reproduce v1.2.1 (ba71c4e7d)", {
   # The golden file was produced by this exact fixture with MOSAIC at
-  # ba71c4e7d (v1.2.1), before the weight-health change, via
-  # claude/weights_investigation/scripts/13_golden_posterior.R.
+  # ba71c4e7d (v1.2.1), before the weight-health change, by a one-off script (not
+  # in the repository) that ran the code below against a load_all() of that commit.
   golden <- readRDS(test_path("fixtures", "weights_posterior_golden_ba71c4e.rds"))
   set.seed(20261012)
   n <- 2000
@@ -147,7 +147,7 @@ test_that("summary.json carries the 1.4.0 convergence fields and no eta = 1 fiel
   expect_true(all(want %in% names(s)))
   for (gone in c("ess_is_all", "ess_is_all_prop", "khat_all", "khat_all_status",
                  "ess_is_best", "ess_is_optimized", "n_positive_ratios_all",
-                 # removed in schema 2 (SCHEMA_v2.md section 1)
+                 # removed in schema 2 (dev/specs/SCHEMA_v2.md section 1)
                  "weights_used_ess_kish", "weights_used_column", "batch_ratio_coarsened_max",
                  "batch_ratio_coarsened_median", "ess_coarsened_prop", "eta_ref",
                  "weight_health_reasons", "likelihood_concentration_note", "resample_K"))
@@ -157,7 +157,7 @@ test_that("summary.json carries the 1.4.0 convergence fields and no eta = 1 fiel
   expect_identical(s$convergence_status, wh$status)
   expect_identical(s$posthoc_criteria_met, identical(wh$status, "green"))
   expect_identical(s$posterior_weighting, "saturated")
-  # every SCHEMA_v2 section 1 field and alias is present
+  # every dev/specs/SCHEMA_v2.md section 1 field and alias is present
   schema2 <- c("schema_version", "posterior_weighting", "convergence_status", "convergence_label",
                "convergence_reasons", "convergence_reasons_text", "convergence_flags",
                "convergence_flags_text", "check_ess_status", "check_mce_status", "check_khat_status",

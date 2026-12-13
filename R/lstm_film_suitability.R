@@ -19,7 +19,8 @@
 #   (partial_pool_lambda) shrinks data-sparse countries back toward their region.
 #
 # This tanh hierarchical-FiLM configuration is the empirically-selected B4 path
-# (it dominates the alternatives on amplitude/bias — see plan_v034_RECOMMENDED).
+# (it dominates the alternatives on amplitude/bias in the v0.34 lstm_v2 plan's
+# comparison, a working note that is not in the repository).
 # When n_regions == 1 the region branch is skipped (a frozen zero "tap" keeps
 # input_region in the graph) and the model degrades to country-only FiLM.
 #

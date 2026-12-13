@@ -1,6 +1,9 @@
-# MOSAIC 1.4.0 red team round 1: pipeline, reporting and consumer fixes
-# (claude/redteam/ROUND1_DECISIONS.md, the "swe" items). The stub runs use
-# helper-stub-run.R and skip on CRAN.
+# MOSAIC 1.4.0 red team round 1: pipeline, reporting and consumer fixes (the
+# "swe" items of the round-1 decision record, a working file that is not in the
+# repository; NEWS.md summarises them under MOSAIC 1.4.0, "Red team round 1").
+# C2, C14, D11, P10 and R14 in test names are that record's finding numbers;
+# SWE-3 is a later (2.0.0) review finding. The stub runs use helper-stub-run.R
+# and skip on CRAN.
 
 test_that("a run with fewer than two valid draws gets a RED status and both diagnostics JSONs (C2)", {
   skip_on_cran()

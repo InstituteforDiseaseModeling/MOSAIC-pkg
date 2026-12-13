@@ -8,7 +8,8 @@
 # SPEC + package version reproduces the experiment (psi is FROZEN to a
 # cache so the stochastic LSTM fit is fixed once; see TWO-PHASE below).
 #
-# WHAT IT DOES (red-teamed dev plan: claude/plan_forecast_cv/PLAN.md)
+# WHAT IT DOES (from a red-teamed development plan that is not in the
+# repository; its locked decisions are listed below)
 #   TWO-PHASE, contention-free:
 #     PREFIT   : fit psi ONCE per cutoff (global, all ISOs), SERIALLY, each fit
 #                using the whole box; freeze each to a cache CSV (no TF race).
@@ -17,7 +18,7 @@
 #                cells run fully parallel (no global-psi-CSV race).
 #     SCORE    : per-unit out-of-sample scoring vs climatology + manifest + plots.
 #
-# LOCKED DECISIONS (PLAN.md):
+# LOCKED DECISIONS (from that plan):
 #   D1 per-country INDEPENDENT (a unit may be a coupled ISO vector).
 #   D2 psi pooled over >=10 seeds (logit-median). parallel_seeds is execution-
 #      only and is NOT a determinism lever: the POOLED psi is statistically
@@ -89,7 +90,8 @@ SPEC <- list(
 
      # --- units (per-country INDEPENDENT; a vector element = coupled metapop) ---
      # NGA is EXPLORATORY-ONLY (surveillance data-quality confound voids its
-     # climatology baseline) -- never pooled / never the headline (PLAN D3).
+     # climatology baseline) -- never pooled / never the headline (decision D3 of
+     # the development plan).
      units = list("NGA", "MOZ", "ETH"),
 
      # --- in-sample start (= base_config$date_start; NULL uses config_default) --

@@ -91,10 +91,9 @@
 #' literature-derived prior. The new prior's 95% CI extends to ~10^13,
 #' well above the stale Uniform upper bound.
 #'
-#' Primary source notes are stored in
-#' `claude/zeta_priors_update/zeta_sources/` (14 PDFs + 32 source notes).
-#' See `claude/zeta_priors_update/plan_zeta_priors_implementation.md` for
-#' the full provenance.
+#' Each row of the literature table names its source, and the papers are
+#' listed under References. The reading notes and implementation plan behind
+#' this prior (2026-04) were working files and are not in the repository.
 #'
 #' @references
 #' \itemize{
@@ -164,14 +163,13 @@ est_zeta_1_prior <- function(PATHS,
      #
      # Each row is one per-person-per-day shedding anchor constructed as
      # stool concentration * time-averaged daily stool volume. Central
-     # working volumes: V_sev = 8, V_mod = 4, V_mild = 0.5 L/day
-     # (see plan_zeta_priors_implementation.md Section 4.3 for clinical
-     # sources - Harris 2012, Fung 2014, WHO guidelines).
+     # working volumes: V_sev = 8, V_mod = 4, V_mild = 0.5 L/day (clinical
+     # sources: Harris et al. 2012, Fung 2014 and Nelson et al. 2009, listed
+     # under References, and the WHO clinical guidelines).
      #--------------------------------------------------------------------------
 
      # Severity-weighted pool (row 9) computed from severity_mix argument.
-     # v0.29.1 bias-corrected values (per plan_zeta_priors_implementation.md
-     # §4.3 revision):
+     # v0.29.1 bias-corrected values (a revision of those working volumes):
      #   - V_sev lowered from 8 L/day to 4 L/day (time-averaged over the
      #     1-2 week clinical course rather than first-24-h peak rate)
      #   - V_mod lowered from 4 L/day to 2 L/day (same rationale)

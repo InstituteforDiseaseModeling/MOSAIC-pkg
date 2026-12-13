@@ -3,6 +3,10 @@
 Plan of record for speeding up the calibration pipeline **after** the engine migration
 (PR #122) and the engine optimisation (PR #123) have landed. Written 2026-09-15.
 
+> **Note (added for MOSAIC 2.0.0).** The `claude/` paths cited below were the author's working
+> files, in an untracked scratch folder. They are not in the repository; this plan is kept as
+> written.
+
 Scope: everything in `run_MOSAIC()` that is **not** the transmission engine. PR #123
 already took the engine 2.2–2.5x; this document is about the work that now dominates
 around it.

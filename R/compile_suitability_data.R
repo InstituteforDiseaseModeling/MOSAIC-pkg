@@ -462,7 +462,8 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      # Leakage note: the global/per-country p99 anchors are full-window
      # statistics. For retrospective rolling-CV validation this is leakage; for
      # real-time forecasting there is no future to leak from. User has explicitly
-     # accepted this trade-off (see plan_data_pipeline_part_a.md).
+     # accepted this trade-off (recorded in a planning note that is not in this
+     # repository).
      # ========================================================================
      message("  - Adding per-capita rate and candidate response variables...")
 

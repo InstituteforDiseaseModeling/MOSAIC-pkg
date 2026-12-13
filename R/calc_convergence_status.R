@@ -598,16 +598,16 @@ calc_convergence_status <- function(ess_best, ess_best_target = 200, mce_p90, kh
 
 #' Defaults of the 1.4.0 best-fit ensemble and convergence status
 #'
-#' The single source of the SPEC defaults (SPEC_CONVERGENCE.md sections 3 and
-#' 5). \code{calc_weight_health()}'s formals carry the same values (pinned by a
-#' test), and control defaults should be read from here.
+#' The single source of the SPEC defaults (dev/specs/SPEC_CONVERGENCE.md
+#' sections 3 and 5). \code{calc_weight_health()}'s formals carry the same
+#' values (pinned by a test), and control defaults should be read from here.
 #'
 #' \code{flat_ess_frac = 0.01} (red-team round 1, D1): on sim-order prefixes of
 #' the 28 national production pools at 7k, 15k, 30k and 50k draws, the
 #' untempered-ESS share is 0.052-0.054 for BFA (flat) and at most 2.7e-4 for
 #' the other 27 (about 1/N), so 0.01 flags BFA at every size with a 5x margin
-#' and none of the others with a 37x margin
-#' (claude/redteam/theory/r1/12_flat_frac.R).
+#' and none of the others with a 37x margin (a one-off red-team analysis whose
+#' script is not in the repository).
 #' @return A list: \code{best_subset_ratio}, \code{ESS_best},
 #'   \code{min_ensemble_members}, \code{max_ensemble_members} and
 #'   \code{thresholds}.

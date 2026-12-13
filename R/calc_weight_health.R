@@ -555,7 +555,7 @@ calc_run_weight_health <- function(dir_output, write = TRUE, coarsening_alpha = 
      out(exp(lo), ess_at(exp(lo)), "ess")
 }
 
-# Flat summary.json schema 2 fields (claude/plan_convergence/SCHEMA_v2.md
+# Flat summary.json schema 2 fields (dev/specs/SCHEMA_v2.md
 # section 1, with the round-1 additions sims_projected_for_green,
 # projection_reliable, ess_untempered_frac, n_locations and
 # alpha_per_location) that the weight health supplies, plus the two aliases it can fill

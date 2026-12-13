@@ -49,7 +49,8 @@
 # info row's target_value_display; {min} / {max} are run.min_ensemble_members /
 # run.max_ensemble_members. The report strings name their own placeholders.
 #
-# Design: claude/reporting_audit/SPEC_CONVERGENCE.md (sections 2 and 5);
+# Design: dev/specs/SPEC_CONVERGENCE.md in the source repository (sections 2
+# and 5; not installed);
 # output contract (versioned with the package):
 # inst/extdata/calibration_diagnostics_schema.md.
 

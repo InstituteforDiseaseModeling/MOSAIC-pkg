@@ -155,7 +155,8 @@ plot_model_calibration_report <- function(diagnostics, dir_output = NULL,
 #'
 #' Decided from \code{schema_version} (R8), with a 1.4.0 summary that lacks it
 #' but carries a convergence status also counted. A 1.3.0 summary (it has
-#' \code{posterior_weighting} but neither) is legacy (SCHEMA_v2 section 5.9).
+#' \code{posterior_weighting} but neither) is legacy (dev/specs/SCHEMA_v2.md
+#' section 5.9).
 #' @param s Parsed summary.json.
 #' @return Logical scalar.
 #' @noRd

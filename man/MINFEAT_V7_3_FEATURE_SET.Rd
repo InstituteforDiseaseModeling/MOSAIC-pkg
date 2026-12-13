@@ -18,9 +18,10 @@ hazard-covariate redesign; \code{"default"} is the full production candidate
 set (no restriction).
 }
 \details{
-Provenance: \code{MOSAIC-Mozambique/claude/minfeat_v7_iterations.md} and the
-multi-discipline covariate-screening review. The v7.3 set was selected by the
-est_suitability ablation sweep (9 variations x 6 cutoffs x 22 countries).
+Provenance: the multi-discipline covariate-screening review and the
+est_suitability ablation sweep (9 variations x 6 cutoffs x 22 countries)
+that selected the v7.3 set. Their working notes (MOSAIC-Mozambique project,
+2026-06) are not in this repository.
 }
 \seealso{
 \code{\link{get_feature_set}}, \code{\link{est_suitability}}

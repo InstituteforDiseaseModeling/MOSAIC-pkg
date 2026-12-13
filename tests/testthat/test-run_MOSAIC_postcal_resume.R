@@ -7,8 +7,8 @@
 # uninterrupted run. A kill is simulated by mocking an internal function that
 # run_MOSAIC() calls at the chosen point so that it signals a non-error
 # condition, which none of the pipeline's tryCatch(error = ) blocks absorbs.
-# (Real SIGKILLs at the same points are exercised by the review harness,
-# claude/redteam/v150/real_run.R.)
+# (Real SIGKILLs at the same points were exercised by the 1.5.0 review harness,
+# which is not in the repository.)
 #
 # The runs are the stubbed single-location calibration of helper-stub-run.R
 # (sequential, ~10 s each in fixed mode).

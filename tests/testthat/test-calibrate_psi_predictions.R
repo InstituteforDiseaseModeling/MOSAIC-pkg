@@ -1,6 +1,7 @@
 # calibrate_psi_predictions(): v0.34 logit-scale, outbreak-weeks-only bias
 # correction. (Rewritten from the v0.33 raw-scale lm(obs~pred) tests — the
-# method legitimately changed per plan_v034_RECOMMENDED §9.4.)
+# method legitimately changed per section 9.4 of the v0.34 lstm_v2 plan, a
+# working note that is not in the repository.)
 
 test_that("logit-scale affine is recovered from outbreak weeks in the train window only", {
   dates    <- seq(as.Date("2024-01-01"), by = "week", length.out = 40)

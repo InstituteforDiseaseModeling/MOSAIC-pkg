@@ -1,8 +1,8 @@
 # A deterministic two-location engine for the R_eff capture and ensemble-object
 # tests (test-postcal-speed-v150.R). Route incidences, decay rates and stocks
-# depend on the seed and on beta_j0_tot, so members differ. Also sourced by
-# claude/v150/fixture/make_ens_v142.R, which built fixtures/ensemble_v142_mock.rds
-# with MOSAIC 1.4.2.
+# depend on the seed and on beta_j0_tot, so members differ. fixtures/ensemble_v142_mock.rds
+# was built with MOSAIC 1.4.2 (fa1844754) by a one-off script, not in the repository,
+# that sourced this file and ran the calc_model_ensemble() call of that test.
 .reff_fake_engine <- function(config, seed = NULL, quiet = TRUE, ...) {
   nL <- 2L; Tn <- 60L
   s <- as.numeric(seed); b <- as.numeric(config$beta_j0_tot)[1]

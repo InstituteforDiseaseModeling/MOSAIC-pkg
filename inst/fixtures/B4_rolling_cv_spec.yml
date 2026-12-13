@@ -22,7 +22,7 @@
 # (psi = pred_bias_corrected) and is NOT the B4-comparable series.
 #
 # Provenance — this file merges three sources that were previously split
-# (plan_v034_RECOMMENDED.md §6.2):
+# (section 6.2 of the v0.34 lstm_v2 plan, a working note not in the repository):
 #   (a) Orchestrator/CSV  : sweep_round2_v7_primary.csv row B4
 #   (b) Architecture      : MOSAIC-Mozambique .../archs/arch_lstm.R modifyList defaults
 #   (c) Loss              : MOSAIC-Mozambique .../lstm_sandbox/loss.R defaults

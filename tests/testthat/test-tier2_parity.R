@@ -9,19 +9,20 @@
 #    not rest on the fixture.
 #  * Tests #1+#2b and #2b compare optimize_ensemble_subset() / calc_model_ensemble()
 #    against the golden fixture (fixtures/parity_tier2.rds). The fixture was captured
-#    via devtools::load_all() of the package (claude/capture_parity_tier2.R), so it
+#    via devtools::load_all() of the package (by a one-off script that is not in
+#    the repository), so it
 #    reflects the code AT CAPTURE TIME and cannot independently prove a pre-refactor
 #    snapshot. It is therefore a REGRESSION guard against drift from a
 #    continuously-verified baseline, not proof of the original bit-identical claim.
 #  * That baseline is kept verified: the optimized-ensemble MEAN fields were
 #    surgically refreshed with all other fields asserted bit-identical in v0.36.2
-#    (R-5, claude/update_parity_tier2_means.R) when optimize_ensemble_subset() began
+#    (R-5, by a one-off script not in the repository) when optimize_ensemble_subset() began
 #    renormalizing the mean over surviving sims (a ~1e-14 divide-by-sum(w) change on
 #    this no-failed-sim fixture; the NA behavior is covered by
 #    test-optimize_ensemble_subset.R), and the optimize path was re-confirmed
 #    bit-identical at tolerance = 0 after the v0.36.9 (R-7) presort-memory refactor.
 #  * Re-baselined in v0.71.1 for the weighted_quantiles() plotting-position fix
-#    (claude/parity/rebaseline_parity_tier2.R). That fix moved the interpolation
+#    (by a one-off script not in the repository). That fix moved the interpolation
 #    from each observation's upper weight-block edge to its midpoint, so every
 #    quantile-derived reference field legitimately changed; the INPUTS (ens, lls,
 #    seeds, ce_inputs) were asserted byte-identical and only the reference
@@ -31,7 +32,7 @@
 #    is unaffected; (ii) calc_model_ensemble()'s weighted MEANS came back
 #    bit-identical (max rel 4.4e-16) and the means for the two objectives whose
 #    optimal subset did not change likewise (~6e-16) -- a quantile fix must not
-#    touch a mean, and the re-baseline script aborts if one moves; (iii) every
+#    touch a mean, and the re-baseline script aborted if one moved; (iii) every
 #    changed cell moved UP and none moved down (cases_median 8 up / 0 down;
 #    ci_bounds 47 up / 0 down), which is the only direction correcting a
 #    downward bias can produce. The `mae` objective's optimal subset changed

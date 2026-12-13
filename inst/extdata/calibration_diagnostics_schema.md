@@ -2,9 +2,13 @@
 
 Versioned with the package (MOSAIC 1.10.0; installed at
 `system.file("extdata", "calibration_diagnostics_schema.md", package = "MOSAIC")`).
-It is sections 1-2 of the project's contract (`claude/plan_convergence/SCHEMA_v2.md`),
-including the 1.5.1 additions and the optional 1.10.0 ones (`schema_revision` stays
-`"1.5.1"`: a file without them renders as before). Words, formulas, target templates and the
+It is sections 1-2 of the project's contract, `dev/specs/SCHEMA_v2.md` in the source
+repository (not installed; its sections 3-5 cover `run_state.json`, the control keys and
+clarifications for consumers), including the 1.5.1 additions and the optional 1.10.0 ones
+(`schema_revision` stays `"1.5.1"`: a file without them renders as before). "SPEC" is the
+convergence design, `dev/specs/SPEC_CONVERGENCE.md` in the source repository; "round 1",
+"round 2" and "round 3" mark changes made in the MOSAIC 1.4.0 red-team rounds (NEWS.md,
+MOSAIC 1.4.0). Words, formulas, target templates and the
 rich-text tokens of the `*_display` strings are defined in
 `inst/extdata/metric_glossary.yml` (its header documents its schema).
 A test checks that every field of a real calibration_diagnostics.json is named here.

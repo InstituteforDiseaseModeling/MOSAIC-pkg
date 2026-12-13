@@ -621,22 +621,31 @@ priors_default$parameters_global$rho <- list(
 # and the deaths likelihood carries no information about it. (The same
 # cancellation held under the retired B2 derivation, v15.15-v15.20: empirically
 # the parameter beat a 400x resampling null in 1 of 27 production countries with
-# posterior/prior variance ratio 1.09; claude/cfr_review/05_run_empirics.md.)
+# posterior/prior variance ratio 1.09, in the 2026-09-23 review of the CFR
+# submodel, whose working notes are not in the repository.)
 # Pinning removes an inert sampled dimension and changes nothing else.
 #
 # Prior choice (unchanged from v15.7): the informative variant fit to the 95% CI
 # of the pooled MEAN, not the wider prediction interval Beta(6.30, 8.52)
-# (SYNTHESIS_REPORT sec 3.2). All three anchor studies are SSA outbreak settings
+# (the variant the synthesis recommended). All three anchor studies are SSA outbreak settings
 # - the regime MOSAIC calibrates - so the pooled-mean centre is the right point
 # value to pin at. The wide variant remains the sensitivity-analysis alternative,
 # but note that widening it only adds an inert dimension (it cancels from reported
 # deaths).
 #
 # Methodology parallels R/get_rho_care_seeking_params.R (cases-side rho).
-# Full provenance: MOSAIC-pkg/claude/rho_deaths_research/SYNTHESIS_REPORT.md
-# (sec 3.3 documents this informative variant; sec 3.2 documents the wider
-# variant; sec 3.4 documents the production-vs-sensitivity tradeoff).
-# Figure: MOSAIC-pkg/claude/rho_deaths_prior_comparison_v6.png.
+# References:
+#   Routh JA et al. (2017) Rapid mortality surveillance during a cholera
+#     outbreak - Dar es Salaam, Tanzania, 2015-2016. Emerg Infect Dis 23(13).
+#     doi:10.3201/eid2313.170529
+#   Shikanga OT et al. (2009) High mortality in a cholera outbreak in western
+#     Kenya after post-election violence in 2008. Am J Trop Med Hyg 81:1085-90.
+#     doi:10.4269/ajtmh.2009.09-0400
+#   Bwire G et al. (2013) The burden of cholera in Uganda. PLoS Negl Trop Dis
+#     7:e2545. doi:10.1371/journal.pntd.0002545
+# The synthesis report behind this block (which also derived the wider variant
+# and set both against the earlier Beta(3, 2), mean 0.60, whose citation was
+# wrong) and its comparison figure were working files, not in the repository.
 # The engine thins true deaths by rho_deaths into reported_deaths in
 # sim_phase_infectious() (R/sim_components.R).
 priors_default$parameters_global$rho_deaths <- list(
@@ -679,8 +688,8 @@ priors_default$parameters_global$sigma <- list(
 # UPDATED v0.29.0: Derived from est_zeta_1_prior() weighted-MLE meta-analysis of
 # stool concentration x time-averaged daily stool volume anchors (Nelson 2009,
 # Merrell 2002, Harris 2012, Kaper 1995, etc.) plus severity-weighted pool
-# (endemic mix 0.2/0.4/0.4) and volume-sensitivity rows. See
-# plan_zeta_priors_implementation.md Section 5.
+# (endemic mix 0.2/0.4/0.4) and volume-sensitivity rows. The anchor table and
+# its references are documented in est_zeta_1_prior().
 zeta_1_res <- MOSAIC::est_zeta_1_prior(PATHS)
 priors_default$parameters_global$zeta_1 <- list(
      description = "Symptomatic shedding rate (V. cholerae cells per infected person per day); literature meta-analysis",
@@ -695,7 +704,8 @@ priors_default$parameters_global$zeta_1 <- list(
 # Stored as a first-class prior; sample_parameters() derives zeta_2 at
 # sampling time as zeta_2 = zeta_1 / zeta_ratio, and the zeta_ratio prior's
 # truncation at 1 (below) keeps zeta_2 <= zeta_1. This prior is the
-# literature-derived *reference* distribution for validation. See plan_zeta_priors_implementation.md Section 6.
+# literature-derived *reference* distribution for validation. The anchors and
+# their references are documented in est_zeta_2_prior().
 zeta_2_res <- MOSAIC::est_zeta_2_prior(PATHS)
 priors_default$parameters_global$zeta_2 <- list(
      description = "Asymptomatic shedding rate (V. cholerae cells per infected person per day); derived at sampling time as zeta_1/zeta_ratio, this prior is the literature-derived reference for validation",
@@ -712,7 +722,8 @@ priors_default$parameters_global$zeta_2 <- list(
 # takes Smith 2026, Nelson 2009 paired, Chao 2011, Finger 2018, Sugimoto
 # 2014, etc. as literature anchors (priors v16.1: meanlog 4.31 = median ~74,
 # sdlog 4.39; the fitted values are in model/input/param_zeta_ratio_prior.csv).
-# See plan_zeta_priors_implementation.md Section 7.2 (Table 7.A).
+# The anchor table is est_zeta_ratio_prior()$data; its references are
+# documented in est_zeta_ratio_prior().
 # est_zeta_ratio_prior()$fit IS the direct channel (since v0.100.0; before that
 # $fit and the CSV carried the combined channel while this block shipped A).
 # zeta_2 is derived: zeta_2 = zeta_1 / zeta_ratio, so zeta_1 >= zeta_2 needs
@@ -761,8 +772,9 @@ priors_default$parameters_global$delta_reporting_cases <- list(
 # death is now drawn at symptom onset and reported on the case lag,
 # delta_reporting_cases, as the surveillance record it is scored against does
 # (deaths and cases share the same WHO bulletin row; the weekly cross-correlation
-# of the observed series peaks at lag 0 in 11 of 15 countries,
-# claude/cfr_review/05_run_empirics.md). The separate post-mortem lag and its
+# of the observed series peaks at lag 0 in 11 of 15 countries, in the
+# 2026-09-23 review of the CFR submodel, whose working notes are not in the
+# repository). The separate post-mortem lag and its
 # TruncNorm(4, 3, [1, 14]) prior have no engine term left to feed.
 
 #---------------------------------------------------
@@ -818,7 +830,7 @@ for (iso in j) {
 # reported_cases (laser-cholera v0.14.0, issue #67; the R engine keeps that
 # definition) from a beta*mu magnitude sweep under that engine
 # (single-simulation bias->1 against surveillance under config_default
-# defaults; see MOSAIC-pkg/claude/beta_percountry_sweep.R). These were the 14
+# defaults; the sweep script was a one-off, not in the repository). These were the 14
 # cases-data countries with a solved beta* (NAM excluded: beta-insensitive, an
 # IC/suitability issue not a transmission one). The 26 no-data countries keep the
 # global default (2e-5): the sweep found NO transferable beta shift (geomean ~1.2x,
@@ -848,10 +860,10 @@ for (iso in j) {
 # (1724 cases over 1107 nonzero days, max 4/day, no epidemic structure, r2_corr ~0
 # at every beta scale, 1 death); its posterior carries no transmission signal, so
 # it stays at the 2e-5 global default (flagged as a data limitation). Source:
-# Stage-1 single-location fits at (relative to the MOSAIC root)
-# output/full_metapop/stage1_individual/<ISO>/2_calibration/
-# posterior/posterior_quantiles.csv; statistician spec
-# MOSAIC-pkg/claude/prior_fix_spec/SPEC_prior_fixes.md sec 3.3.
+# Stage-1 single-location fits at (relative to the MOSAIC root, outside this
+# repository) output/full_metapop/stage1_individual/<ISO>/2_calibration/
+# posterior/posterior_quantiles.csv, applied as section 3.3 of the statistician's
+# prior-fix spec (a working note, not in the repository).
 beta_j0_tot_v0140 <- c(
      AGO = 2.008e-05, BDI = 1.599e-05, CMR = 1.884e-05, COD = 3.525e-05,
      ETH = 1.411e-05, KEN = 1.308e-05, MOZ = 4.041e-05, MWI = 4.515e-05,
@@ -2000,7 +2012,7 @@ for (iso in j) {
                # only moves each country ALONG the [days_short, days_long] curve -- it CANNOT push
                # survival past the biological envelope, so the larger forcing is structurally safe.
                #
-               # SPEC-ENVELOPE VALIDATION (claude/validate_psi_star_b_delta_survival.R, 2026-06-19).
+               # SPEC-ENVELOPE VALIDATION (2026-06-19, a one-off check whose script is not in the repository).
                # Evaluated at the decay PRIOR MEANS (days_short=16, days_long=196, s1=s2=3; eq:decay-
                # priors, 04-model-description.Rmd L213-223) over the actual per-country D-psi time series:
                # post-shift survival lies entirely within the spec's ~16-196 day V. cholerae survival
