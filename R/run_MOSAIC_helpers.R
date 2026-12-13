@@ -1737,7 +1737,7 @@
 #' A calling handler that copies R warnings into run.log
 #'
 #' run_MOSAIC() installs it over its post-calibration phase: each warning
-#' becomes one "[WARN]" line, timestamped like log_msg(), in the run's log file
+#' becomes one \code{[WARN]} line, timestamped like log_msg(), in the run's log file
 #' (\code{getOption("MOSAIC.log_file")}), with the function that raised it when
 #' the warning carries a call. It writes the file only and never muffles: the
 #' warning goes on to R's own handling, so it still reaches the console, once.
