@@ -453,7 +453,11 @@ sim_phase_human_to_human <- function(state, par, ctl, tick) {
 
      # The engine clamps a negative rate and logs at DEBUG rather than failing
      # (humantohuman.py:159-161); a negative rate would make `-expm1(-rate)`
-     # exceed 1 and the binomial reject it.
+     # exceed 1 and the binomial reject it. It binds exactly where
+     # beta_jt_human < 0, i.e. a prior draw whose seasonal envelope dips below
+     # zero: no human-to-human transmission on those days. Outside replay the
+     # exported beta_jt_human and the spatial hazard carry the same floored
+     # rate (.sim_beta_human_applied()).
      rate <- pmax(rate, 0)
      rn$Lambda <- rate
 

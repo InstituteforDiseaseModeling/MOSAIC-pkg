@@ -50,10 +50,14 @@
 #'     \item sample_p_beta: Proportion of human-to-human transmission (default TRUE)
 #'     \item sample_tau_i: Diffusion (default TRUE)
 #'     \item sample_theta_j: WASH coverage (default TRUE)
-#'     \item sample_a_1_j: Seasonality (default TRUE)
-#'     \item sample_a_2_j: Seasonality (default TRUE)
-#'     \item sample_b_1_j: Seasonality (default TRUE)
-#'     \item sample_b_2_j: Seasonality (default TRUE)
+#'     \item sample_a_1_j: Seasonality, cosine coefficient of the first
+#'       harmonic (default TRUE). See Seasonal envelope below.
+#'     \item sample_a_2_j: Seasonality, cosine coefficient of the second
+#'       harmonic (default TRUE)
+#'     \item sample_b_1_j: Seasonality, sine coefficient of the first
+#'       harmonic (default TRUE)
+#'     \item sample_b_2_j: Seasonality, sine coefficient of the second
+#'       harmonic (default TRUE)
 #'     \item sample_epidemic_threshold: Location-specific case-reporting PPV switch threshold (default TRUE)
 #'     \item sample_delta_reporting_cases: Symptom-onset-to-case reporting delay in days (default TRUE)
 #'     \item sample_psi_star_a: Suitability calibration shape/gain (default TRUE)
@@ -101,6 +105,29 @@
 #'
 #' @param verbose Logical indicating whether to print progress messages. Default TRUE.
 #' @param validate Logical indicating whether to run post-sampling validation. Default TRUE.
+#'
+#' @section Seasonal envelope:
+#' The four seasonal coefficients set the human transmission rate
+#' \code{beta_jt_human = beta_j0_hum * (1 + f(t))}, with
+#' \code{f(t) = a_1 cos(2 pi t/p) + b_1 sin(2 pi t/p) + a_2 cos(4 pi t/p) +
+#' b_2 sin(4 pi t/p)} and t the calendar day of the year. Each coefficient is
+#' drawn independently from its per-location Normal prior and the draw is not
+#' constrained. At the prior means the envelope \code{1 + f(t)} is at least 0.1
+#' all year (\code{est_seasonal_dynamics()}), but a draw can take it below zero
+#' for part of the year: with \code{priors_default} v19.0 this happens in about
+#' a third of draws averaged over the 40 locations (0 to 72 percent by
+#' location; Mozambique 22, Malawi 38), for 33 days of the year in the median
+#' such draw (61 at the 90th percentile). The model specification accepts this
+#' rather than narrowing the priors (\code{04-model-description.Rmd},
+#' Seasonality). The engine clamps the human force of infection at zero on
+#' those days, so the draw has no human-to-human transmission there while
+#' environmental transmission continues, and the run's \code{beta_jt_human}
+#' result channel is zero there. The clamp raises the year's mean human rate
+#' above \code{beta_j0_hum} by 0.6 percent in the median such draw (3.4 percent
+#' at the 90th percentile). Calibration neither favours nor avoids these
+#' draws: in the v2026-11.30 national calibrations their share among the
+#' ensemble members (26 percent averaged over 28 countries) equals their share
+#' among all draws (26 percent).
 #'
 #' @return A MOSAIC config list with sampled parameter values.
 #'

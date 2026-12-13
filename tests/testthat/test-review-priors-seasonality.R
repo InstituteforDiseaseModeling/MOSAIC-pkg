@@ -58,10 +58,13 @@ test_that("run_simulation() evaluates the seasonal envelope at calendar day-of-y
      b_jan <- run(cfg)
      expect_equal(as.vector(b_jan[1, ]), envelope(seq_len(ncol(b_jan))), tolerance = 1e-12)
 
+     # This envelope is negative on 46 of the 60 July-August days; the run
+     # exports the rate the engine applied, floored at zero
+     # (.sim_beta_human_applied()).
      cfg_jul <- cfg
      cfg_jul$date_start <- as.character(as.Date(cfg$date_start) + 181)
      cfg_jul$date_stop <- as.character(as.Date(cfg$date_stop) + 181)
      b_jul <- run(cfg_jul)
-     expect_equal(as.vector(b_jul[1, ]), envelope(181 + seq_len(ncol(b_jul))), tolerance = 1e-12)
+     expect_equal(as.vector(b_jul[1, ]), pmax(envelope(181 + seq_len(ncol(b_jul))), 0), tolerance = 1e-12)
      expect_false(isTRUE(all.equal(as.vector(b_jan[1, ]), as.vector(b_jul[1, ]))))
 })

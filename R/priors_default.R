@@ -151,7 +151,16 @@
 #'   \item \code{a_1_j}, \code{a_2_j}, \code{b_1_j}, \code{b_2_j} -- Annual +
 #'     semi-annual Fourier coefficients (Normal). Earlier doc versions
 #'     erroneously labelled `b_1`/`b_2` as "for deaths" -- all four are
-#'     fitted to cases.
+#'     fitted to cases. `a` multiplies the cosine and `b` the sine of each
+#'     harmonic in the human transmission envelope `1 + f(t)`. The means keep
+#'     the envelope at or above 0.1 all year (`est_seasonal_dynamics()`), and
+#'     each sd is the fit's standard error times `sqrt(2)`. The four are drawn
+#'     independently, so a draw can take the envelope below zero for part of
+#'     the year: about a third of draws averaged over the 40 locations (0 to
+#'     72 percent by location), most often where the fitted trough sits at
+#'     the 0.1 floor. The engine then has no human-to-human transmission on
+#'     those days (it clamps the force of infection at zero); see
+#'     \code{sample_parameters()}, section Seasonal envelope.
 #' }
 #'
 #' Initial conditions (per-compartment proportions of population at t=0):

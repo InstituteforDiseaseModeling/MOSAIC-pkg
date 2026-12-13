@@ -121,21 +121,23 @@ test_that("the end-of-run diagnostics obey their own shape rules", {
   varied <- !apply(is.nan(cpl), 1L, all)
   expect_equal(diag(cpl)[varied], rep(1, sum(varied)))
 
-  # spatial_hazard is finite everywhere and bounded above by 1.
+  # spatial_hazard is a probability: finite and in [0, 1].
   #
-  # It is NOT bounded below by 0, and that is the engine's behaviour rather
-  # than a port artefact: the unconstrained two-harmonic seasonal envelope
+  # This config's two-harmonic seasonal envelope
   # `1 + a1 cos + b1 sin + a2 cos 2 + b2 sin 2` dips below zero for some
-  # patches in the low season, so `beta_jt_human` goes negative and the hazard
-  # follows it. `HumanToHuman` clamps its own rate with `pmax(..., 0)`;
-  # `derivedvalues.py` has no such clamp, and the oracle produces negative
-  # cells in exactly the same places (Tier B pins the values). Clamping here
-  # would be a silent model change, so the sign is asserted as observed and
-  # the underlying quirk is an upstream issue.
+  # patches in the low season. `HumanToHuman` clamps its rate with
+  # `pmax(..., 0)`, so the rate it applies is the envelope floored at zero, and
+  # an ordinary run exports that rate as `beta_jt_human` and builds the hazard
+  # from it (.sim_beta_human_applied()). `derivedvalues.py` has no clamp, so
+  # the oracle's hazard and `beta_jt_human` go negative there; replay keeps
+  # those values and Tier B pins them (test-sim_beta_human_floor.R covers the
+  # floor itself).
   h <- out$results$spatial_hazard
   expect_true(all(is.finite(h)))
-  expect_true(all(h <= 1))
-  expect_true(any(out$results$beta_jt_human < 0))
+  expect_true(all(h >= 0 & h <= 1))
+  expect_gte(min(out$results$beta_jt_human), 0)
+  raw <- suppressWarnings(MOSAIC:::sim_beta_jt_human(MOSAIC:::sim_params(out$params)))
+  expect_true(any(raw < 0))
 })
 
 test_that("the engine does not disturb the caller's RNG stream", {
