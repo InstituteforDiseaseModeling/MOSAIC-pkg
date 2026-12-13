@@ -26,5 +26,9 @@ decision" is often stale on arrival.
   said "BLOCKER" while its note said "RESOLVED"). Diff each hook against the note's description.
 - Numbers "measured on config_default vN" go stale at the next data-object rebuild, so annotate them with the
   shipped values.
+- Deletions strand old notes too: an audit's "kept deliberately" or "live example" goes false when a later
+  release deletes the thing. Build the grep list from the deletion diffs (functions, internal helpers,
+  arguments), not from the exported names alone: at 2.0.0 a 24-function list missed the argument
+  `capture_in_gather` and `.mosaic_parse_sim_ids()` (gone since 0.99.10).
 
 Related: [[feedback-skill-constants-rot-despite-hedge]], [[feedback_measured_numbers_need_one_home]].
