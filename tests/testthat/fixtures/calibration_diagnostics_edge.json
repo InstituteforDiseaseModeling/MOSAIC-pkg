@@ -2,7 +2,7 @@
   "schema_version": "2",
   "schema_revision": "1.5.1",
   "run": {
-    "mosaic_version": "1.10.0",
+    "mosaic_version": "2.0.0",
     "locations": ["MOZ"],
     "n_locations": 1,
     "mode": "fixed",
@@ -28,7 +28,7 @@
       "cases": "median",
       "deaths": "mean"
     },
-    "glossary_version": "1.10.0"
+    "glossary_version": "2.0.0"
   },
   "status": {
     "convergence_status": "yellow",

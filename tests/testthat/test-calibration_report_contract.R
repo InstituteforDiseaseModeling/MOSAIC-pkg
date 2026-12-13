@@ -152,7 +152,7 @@ test_that("page 1 changes when the glossary changes (it reads the glossary, not 
 
 test_that("the glossary: 1.5.1 fields, parseable formulas, defined tokens, readable by a 1.4.0 reader", {
   g <- MOSAIC:::.mosaic_glossary()
-  expect_identical(attr(g, "version"), "1.10.0")
+  expect_identical(attr(g, "version"), "2.0.0")
   raw <- yaml::read_yaml(system.file("extdata", "metric_glossary.yml", package = "MOSAIC"))
   # the 1.4.0 structure: version + metrics[] with the seven 1.4.0 fields, non-empty
   old <- c("key", "label", "definition", "formula", "how_to_read", "threshold", "not_a_measure_of")
