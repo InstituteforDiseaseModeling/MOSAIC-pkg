@@ -27,7 +27,7 @@ test_that("the Dask/Coiled helpers are gone entirely", {
 })
 
 test_that("functions removed outright are gone from the namespace", {
-  # Deleted after MOSAIC 1.10.0 with no caller left in the package or any
+  # Deleted in MOSAIC 2.0.0 with no caller left in the package or any
   # sibling repository: the 1.4.0 deprecations, unused utilities, plot_shedding_rate()
   # (it always errored), the four stubs that only said "renamed", and the two
   # oracle-dump converters, whose only input came from development scripts that

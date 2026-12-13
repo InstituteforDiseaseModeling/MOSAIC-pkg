@@ -1,9 +1,26 @@
-# MOSAIC 1.10.0
+# MOSAIC 2.0.0
 
-Fixes from the December 2026 red-team review, made before the package is shelved. The default data objects are unchanged except `epidemic_peaks`, which drops two Nepal rows; `config_default` v8.0, `priors_default` v19.0 and the shipped psi (psi E) are the same. Caches of psi fits built before 1.10.0 are no longer reused (see Environmental suitability). Two changes can stop code that ran before: the location names "all", "global" and any name ending in "_all" are reserved, and `make_simulation_config()` refuses lag and suitability inputs that `run_simulation()` would refuse anyway.
+Fixes from the December 2026 red-team review, made before the package is shelved. This is a major release because 26 exported functions that nothing used any more are removed (see Removed functions). The default data objects are unchanged except `epidemic_peaks`, which drops two Nepal rows; `config_default` v8.0, `priors_default` v19.0 and the shipped psi (psi E) are the same. Caches of psi fits built before 2.0.0 are no longer reused (see Environmental suitability).
+
+Changes that can stop code that ran before:
+- the removed functions, and `plot_model_ensemble()`'s removed `mask_final_deaths_step` argument;
+- the location names "all", "global" and any name ending in "_all" are reserved;
+- `make_simulation_config()` refuses every value `run_simulation()` would refuse anyway;
+- `run_MOSAIC(resume = TRUE)` refuses a directory whose `environment.json` lacks the current engine-semantics stamp.
+
+## Removed functions
+- The 1.4.0 deprecations `calc_model_convergence_status()`, `plot_model_convergence_status()` and `calc_bookend_batch_size()`: use `calc_convergence_status()` and the calibration report.
+- `calculate_kl_divergence()`: use `calc_kl_divergence()`.
+- `plot_model_parameters()`.
+- `plot_shedding_rate()`, which always failed with "object 'delta_max' not found".
+- `run_LASER()`, `run_laser()`, `make_LASER_config()` and `get_default_LASER_config()`. Since 0.70.0 they only raised an error naming `run_simulation()`, `make_simulation_config()` and `get_default_config()`.
+- Utilities with no remaining use: `load_or_install_packages()`, `batch_clean_json()`, `detect_sampled_parameters_from_configs()`, `store_sampling_metadata()`, `extract_sampling_metadata()`, `pgompertz()`, `make_lagged_data()`, `generate_country_grid_dist()`, `read_hdf5_to_list()`, `read_yaml_to_list()`, `inv_logit()` (use `stats::plogis()`), `get_greek_unicode()`, `plot_effective_range()` and `get_effective_aic_range()`.
+- `sim_convert_oracle_dump()` and `sim_convert_tier_a_dump()`, which turned raw dumps of the Python laser-cholera oracle into the replay fixtures. Their only input came from development scripts that were not kept, so they could not run from a clone. `tests/testthat/fixtures/ORACLE.md` documents the frozen fixtures, their binary format and what rebuilding one would take; `sim_read_fixture()` and the draw-site map stay.
 
 ## Calibration (`run_MOSAIC()`)
 - A run in which no simulation has a finite likelihood now completes with a RED `summary.json` ("Run failed: no usable draws") and `calibration_diagnostics.json`, instead of stopping with "No rows found in quantiles file". This holds for fresh and resumed runs. Such a run logs 0 ensemble members instead of "NA members".
+- An adaptive run (`n_simulations = NULL`) in which every draw fails now stops after `min_batches_adaptive` batches instead of running to `max_simulations_total`. The log and the "no finite likelihood" message quote the first worker error, which used to be lost on parallel workers.
+- The log's batch line now separates the outcomes, e.g. "Batch 3 complete in 2.3 minutes: 987/1000 simulations with a finite likelihood (98.7%), 11 with a non-finite likelihood, 2 failed". It used to call every simulation whose row was written "successful", including rows with an NA or -Inf likelihood, so a run in which every engine run failed reported 100% success. `summary.json`'s `n_simulations_successful` and `run_state.json`'s `sims_completed` still count the simulations with a row on disk.
 - A PSOCK worker that dies is never sent more work in later batches, and its task goes to the remaining workers. Previously the run aborted with "error writing to connection", and macOS sessions could crash. Shutting down a cluster with a dead worker now also stops the workers after it.
 - `run_MOSAIC(cluster = )`: workers of the supplied cluster that have died (e.g. in an earlier run) are left out with a warning, instead of the run stopping with "error reading from connection". If every worker has died, the run stops with an error that says so.
 - `run_MOSAIC(resume = FALSE)` into a directory holding an earlier run now moves that run's `samples.parquet` to `2_calibration/samples_stale_<time>/` and removes its outputs, resume checkpoint and `run_state.json` before sampling. A run interrupted while sampling therefore no longer looks finished, `resume = TRUE` can continue it, and a resume after a kill in the new run's first batch no longer restores the earlier run's batch count and convergence history.
@@ -12,6 +29,8 @@ Fixes from the December 2026 red-team review, made before the package is shelved
 - `make_mosaic_cluster()` stops its workers when their setup fails.
 - `run_MOSAIC()` and the other functions that read the package datasets work when MOSAIC is loaded but not attached: `MOSAIC::run_MOSAIC()` without `library(MOSAIC)` used to stop with "object 'estimated_parameters' not found".
 - `run_MOSAIC()` rejects removed (`dask_spec`) and unknown arguments before it reads the config.
+- `run_MOSAIC(resume = TRUE)` checks a run directory by the engine-semantics stamp in its `environment.json`. A directory without the current stamp, or with draws but no `environment.json`, is refused with a message saying why; this covers every run made before 0.100.0. The "engine guard was SKIPPED" warning is gone.
+- `environment.json` writes missing values as JSON `null` instead of the string "NA", and its git block always lists every field (`null` when a value cannot be read).
 - Location names "all", "global" and any name ending in "_all" (any case) are reserved: they collided with output file names, so files were overwritten and locations dropped from the posterior predictive checks. Names that cannot be encoded in Latin-1 raise a warning, because they print as dots in the PDFs.
 - `run.log` records the post-calibration warnings (they used to reach only the console) and names the figure groups that could not be drawn. The reported runtime now includes post-calibration and the figures, and is the same number in `run.log`, `summary.json` and the returned object.
 
@@ -22,14 +41,22 @@ Fixes from the December 2026 red-team review, made before the package is shelved
 - When the KL divergence cannot be computed (posterior Kish ESS below 20), the posterior detail figures cover every sampled parameter and say why the KL is missing, and `kl_summary.withheld` counts every parameter without a band. Before, only the fixed parameters got (empty) figures and the report read "0 / 0 / 0".
 - `render_MOSAIC_figures()` returns the figures that could not be drawn in a `"failures"` attribute of its usual result. By-design skips (the mobility figures of a one-location run, trajectories when they were not captured) are messages, not failures.
 - Prediction captions and the glossary explain that the central line is engine-level and the bands observation-level, so on sparse deaths the line can lie above a band of 0. `?run_MOSAIC` lists every file a run writes.
-- The windowed-metrics panel shows R² on its axis and "n/a" where it is undefined; the trajectory subtitle fits the page; the ggplot2 4.0 `geom_errorbarh()` deprecation messages are gone. `environment.json` reports "unknown" instead of "NA" for the MOSAIC git SHA and branch.
+- The windowed-metrics panel shows R² on its axis and "n/a" where it is undefined; the trajectory subtitle fits the page; the ggplot2 4.0 `geom_errorbarh()` deprecation messages are gone.
+- The posterior detail pages draw parameters whose values are all negative (their panels were empty) and keep the histogram bins within the axis limits, so re-rendering a run no longer prints "Removed rows" warnings.
+- The report describes the fit metrics as computed on each channel's scored days, not "after the burn-in". The metric glossary is version 2.0.0.
+- `plot_model_ensemble()` loses `mask_final_deaths_step`, which only mattered for laser-cholera output. An ensemble without an `artifact_mask` is now scored with its final deaths step, which is what `calc_model_ensemble()` records by default, so `optimize_ensemble_subset()` on such a hand-built object reports slightly different deaths metrics. Every ensemble `run_MOSAIC()` builds carries its own mask, so runs do not change.
+- `plot_ENSO_data()` no longer warns about a numeric value on a Date axis. Its help page describes the one panel it draws (it described facets) and says it returns the plot invisibly.
 
 ## Statistics
 - `parameter_sensitivity.csv`: HSIC is computed on distinct posterior draws (at most the ensemble's Kish ESS) instead of a with-replacement resample. That resample flagged nearly every parameter as significant. Expect far fewer significant parameters; `n_used` reports the draws actually used.
 - `calc_outbreak_onset()` returns the empty table with a warning when a series has too few reported weeks to smooth, instead of stopping. `est_outbreak_onsets()` therefore completes for the other locations.
-- The deprecated convergence-status table shows the informativeness target as "< 0.01", not "< 1".
 - `calc_weight_health()` and the calibration_diagnostics schema describe the flat-likelihood rule as applied: the untempered ESS share is at least `flat_ess_frac` and the untempered ESS is at least 20. It is null only with fewer than two valid draws.
 - `calc_model_ess_parameter()` documentation: the per-parameter ESS is a diagnostic and has gated nothing since 1.4.0.
+- Every effective sample size now goes through `calc_model_ess()` (#81): the KL-divergence check, the parameter ESS cap, the posterior-quantile ESS warning and the Gibbs-weights message. The best-fit member selection keeps its running-sum ESS, which is the same quantity in O(n).
+- `calc_model_ess()` divides the weights by the largest before summing, so weights of any size (1e200, 1e-200, unnormalised exponentiated log-likelihoods) no longer give NaN or an error, the perplexity ESS no longer returns NaN when some weights are tiny next to the others, and n equal weights give exactly n. With `na_rm = FALSE` a missing weight gives NA instead of an error. On real runs values change only beyond the tenth significant digit.
+- The KL-divergence checks treat an effective sample size of 20 up to rounding as 20 everywhere: the posterior KL, the posterior-quantiles warning and the posterior detail subtitle use the same tolerance as `calc_kl_divergence()`. Exactly 20 equal weights could give an NA KL before.
+- The medoid documentation says what the medoid distance measures: every day from the scored start to the end of the simulation. Forecast days and days without observations count on purpose, because the medoid stands in for the ensemble in scenario projections.
+- A new test pins the orientation of the mobility matrix `pi_ij` (rows are origins, columns destinations) in the engine and in `calc_spatial_hazard()`, with a three-location example worked by hand (#15). The orientation was already correct.
 
 ## Priors and initial conditions
 - `sample_parameters()` with `ic_moment_match = TRUE` now seeds E and the total I at the stocks the engine holds in balance with the first case week. Previously E = λ/ι and I counted only the symptomatic arm. The anchor week must start within the first 28 days; a location with no case by then keeps its prior E and I. Seeds are about 1.4x (E) and 1.5x (I) larger. The option is off by default.
@@ -37,14 +64,19 @@ Fixes from the December 2026 red-team review, made before the package is shelved
 - `sample_parameters()` now warns, once per parameter and location, when a location prior returns NA and the config value is kept. Previously this was a message shown only with `verbose = TRUE`.
 - `check_sampled_parameter()` now reports `expected_mean` for lognormal priors given as (mean, sd), location lognormal priors and truncated-normal priors, truncation included. These were NA.
 - `sample_parameters()` no longer needs a MOSAIC root directory.
+- `sample_parameters()`, `priors_default` and `est_seasonal_dynamics()` document how often a sampled seasonal pattern dips below zero (about a third of prior draws; 0 to 72% by location) and what the model does then: no human-to-human transmission on those days. Sampling is unchanged.
+- The `est_initial_R()` example runs in about a second (one location, 50 draws) instead of about 2.7 hours. The `est_initial_V1_V2()` documentation describes how doses given before the start date are scaled, without engine history.
 - Documentation: `config_default` no longer says `nu_2_jt` is zero after 2022 (v8.0 has 4.83M second-round doses then: Zambia, DRC, Mozambique); `est_vaccination_rate()` and `nu_1_jt`/`nu_2_jt` are described as OCV doses per day (#49).
 
-## Simulation configuration
-- `make_simulation_config()` requires `delta_reporting_cases` (a missing value used to be dropped, and `run_simulation()` then stopped) and rejects an NA, vector or character value by name. `psi_jt` must be finite and within [0, 1], and a location whose `psi_jt` is 0 on every day stops with advice to set its `beta_j0_env` to 0 instead. The shipped configs are unaffected. Its example now runs.
+## Simulation and configuration
+- `run_simulation()`'s `beta_jt_human` output and the spatial hazard now carry the human transmission rate the engine actually applied, never below zero. Where a sampled seasonal pattern dips below zero the engine already had no human-to-human transmission, but the exported rate was negative there and the spatial hazard negative or several times too large. Dynamics, random draws and likelihoods are unchanged; replay mode keeps the laser-cholera values. `spatial_hazard_ensemble.rds` files from earlier runs carry the old values where members had a negative seasonal pattern.
+- `make_simulation_config()` requires `delta_reporting_cases` (a missing value used to be dropped, and `run_simulation()` then stopped). `psi_jt` must be finite and within [0, 1], and a location whose `psi_jt` is 0 on every day stops with advice to set its `beta_j0_env` to 0 instead. It now refuses every value the engine refuses, naming the field: non-finite `b_jt`/`d_jt`, negative or non-finite `nu_1_jt`/`nu_2_jt`, duplicate `nu_jt_sources`, out-of-range coordinates, non-finite rates and harmonics, and `date_stop` before `date_start`; an NA or a vector given for a scalar names the field too. Valid configurations, the shipped ones included, are unchanged. Its example now runs.
+- Documentation: `a_1_j`/`a_2_j` are the cosine and `b_1_j`/`b_2_j` the sine coefficients of the seasonal term.
 - `convert_matrix_to_config()` no longer drops the scalars whose names end in `_<digit>` (`phi_1`, `gamma_2`, `zeta_1`, ...).
 
 ## Data ingestion
-- `get_elevation()` returns the elevation table it writes (invisibly); it returned NULL.
+- `get_elevation()` returns the elevation table it writes (invisibly); it returned NULL. A country with no DEM values is skipped instead of being written as NaN or NA.
+- The country shapefile writers (`download_africa_shapefile()`) save attributes as UTF-8 and whole-number columns as integers. Non-Latin names (17 of the 168 columns) were written as "?", and GDAL printed 58 field-width warnings. Existing files are rewritten at the next refresh.
 - `process_enso_data()` warns when a compile's Niño 3/3.4/4 rows are BOM's relative indices (labelled observed with no NMME model, about 1 °C below NOAA), naming the indices and dates. The values are still written unchanged. A missing compiled file is now an error and nothing is written.
 - `process_cholera_surveillance_data()`: the current year's WHO annual total now covers only the weeks up to its `last_epiwk` (WHO's last weekly report if that is missing). A year-to-date total no longer cuts imputed weeks reported after it. The shipped combined files do not change.
 - `process_WHO_annual_data()`: a failed dashboard download that falls back to earlier snapshots is now a warning.
@@ -55,22 +87,22 @@ Fixes from the December 2026 red-team review, made before the package is shelved
 
 ## Environmental suitability
 - `est_suitability()`: a seed now reproduces its psi fit. Keras 3 draws its weight-initializer and dropout seeds from Python's `random` module, which was not seeded, so seeds controlled nothing; the earlier explanation, non-deterministic recurrent dropout, was wrong. The fit now calls `keras3::set_random_seed()`. The same seed gives the same fit within and across processes with the same TensorFlow thread configuration. Shipped psi (psi E) is unchanged.
-- The psi-cache algorithm version is now 1.10.0. It stayed at 0.100.0 through the psi changes of v0.100.0-v0.102.0. Caches built before 1.10.0 are no longer reused by `run_rolling_cv(psi_cache =)`; rebuild them with `prefit_rolling_cv_psi()`.
+- The psi-cache algorithm version is now 2.0.0. It stayed at 0.100.0 through the psi changes of v0.100.0-v0.102.0. Caches built before 2.0.0 are no longer reused by `run_rolling_cv(psi_cache =)`; rebuild them with `prefit_rolling_cv_psi()`.
 - `est_suitability()` stops at the start, with an install hint, when Python TensorFlow cannot be imported. When every seed fails, the error names the first seed's error.
 - `est_suitability()` (both architectures), its internal keras fitting helpers and `impute_flood_probability()`, `impute_cyclone_probability()` and `impute_drought_probability()` stop at once with an install hint when keras3 or mgcv is missing. The `lstm_v2_hierarchical_film` message now names `install.packages('keras3')`; `install_dependencies()` sets up only the Python side.
 - psi output files: unobserved weeks are NA, not 0, in `cases` and `cases_binary` (`data_psi_suitability.csv`, day and week files). psi is unchanged.
 - `check_psi_amplitude()` no longer flags the amplitude ceiling's documented overshoot (≤ 0.03 above `amp_range[2]`) as "inflated". It reports countries whose model output is already flat (pinned at the ensemble's 0.01 clamp) as flat model output, not as a bias-correction problem.
 - `compile_suitability_data()` warns about MOSAIC locations with no climate data, and `data-raw/make_config_default.R` stops when a modeled location has no psi.
 - Docs: `est_suitability()` `@return` corrected; `model/README_psi_provenance.md` now documents psi E.
+- The psi manifest (`psi_suitability_config.json`) records a source panel under the user's home directory as `~/...`, so a refit no longer writes the user name into it. The panel's md5, size and mtime are still read from the file.
 
 ## Documentation and examples
 - Help-page examples now run as written on 53 pages: undefined inputs are defined and the removed `est_epidemic_peaks(method=)` argument is gone; `plot_ENSO_data()` gets the missing `frequency = "weekly"` and `get_elevation()`'s argument order is fixed; `make_simulation_config()` gets every required field; location parameters carry their location suffix (e.g. `tau_i_ETH`); run-output examples read from the `run_MOSAIC()` output layout (`1_inputs/`, `2_calibration/`, `3_results/`) and write to `tempdir()`.
-- `batch_clean_json()`: `pattern` is documented as a regular expression; the example used a glob, which errors.
 - `?run_MOSAIC`: the draws are listed as `2_calibration/samples.parquet`, and the example no longer sets a nonexistent `config$population_size`.
 - Installation: a Basic setup is told to set a project root (any directory) before `run_MOSAIC()`. The developer setup now clones enso-data, open-meteo-pipeline and ai-cholera-data-mining, and the article says which repositories are private.
 - Deployment: describes what `setup_mosaic_minimal.sh` skips and installs, warns that both VM scripts delete `~/.virtualenvs`, `~/.conda` and `~/.local/share/r-miniconda`, and the parallel example sets the root.
 - Running simulations: the multi-location figure is re-rendered for the 2018-2027 `config_default`.
-- `inst/examples/simulate_outbreak_settings.R` warns when a setting has no cases after its first 90 days.
+- `inst/examples/simulate_outbreak_settings.R` warns when a setting has no cases after its first 90 days. Its sporadic and rare settings are re-tuned for the per-capita environmental dose: they now show small clusters at each flood, and years of near-silence followed by one large outbreak, instead of dying out in their first days. `build_regime_config()` gains `kappa` and `decay_shape_1` arguments; the other three settings are unchanged.
 - The examples of 26 more help pages run under R CMD check instead of sitting in `\dontrun{}`. They write only under `tempdir()` and remove what they write.
 - `plot_model_parameter_sensitivity()`: the `n_samples` documentation describes the current draw rule.
 - VM setup scripts: `setup_mosaic_minimal.sh` installs `remotes` before using it, and the step labels of both scripts are corrected.
@@ -78,10 +110,16 @@ Fixes from the December 2026 red-team review, made before the package is shelved
 ## Package maintenance
 - `read_json_to_list()` reads gzipped JSON again. Every `.json.gz` had failed since v0.70.0 with "can only read from a binary connection".
 - The `process_AI_cholera_data()` help page no longer trips the escaped-percent guard that failed CI on 1.9.1.
-- Suggests: dropped shinyWidgets, tensorflow, ggExtra and gtools, which nothing uses.
+- Dependencies: `remotes` is no longer imported; Suggests drops shinyWidgets, tensorflow, ggExtra and gtools, which nothing used. 62 `requireNamespace()` calls whose result was never checked are gone (all on Imports packages).
+- `attach_mosaic_env()`, `use_mosaic_env()` and `install_dependencies()` no longer print reticulate's "RETICULATE_PYTHON ... will be ignored" warning.
+- The package no longer ships the benchmark suite (`inst/bench`; run it from a source checkout) or the finished one-off trajectory backfill script, so the tarball is about 1.1 MB smaller. `inst/bench/run_matrix.sh` takes its arms as arguments (or from `BENCH_ARMS`) instead of hard-coded paths, and measures the installed MOSAIC when given none.
+- The VM documents and the psi run manifest no longer contain VM user names, host names or IP addresses; they use the `dugong` and `hedgehog` ssh aliases.
+- Comments and help pages no longer describe the removed Python engine as current; the engine's provenance (a port of laser-cholera 0.16.1, checked draw for draw by replay mode) and the migration record in `dev/` are kept.
 - Development notes moved to `dev/` (`migrate-laser-r.md`, `pipeline-performance-plan.md`); `plan-review.md` and `claude/v0101_gate/PLAN.md` are removed, and `.Rbuildignore` and `.gitignore` are tidied. The built package's contents are unchanged.
+- The calibration-report test fixtures can be regenerated from the repository: `Rscript dev/fixtures/make_calibration_report_fixtures.R <output_dir>`, run from the package root, writes `calibration_diagnostics_{MOZ,multi,edge}.json` with the package's stub-run test helpers.
+- The output contract and the convergence design are in the repository as `dev/specs/SCHEMA_v2.md` and `dev/specs/SPEC_CONVERGENCE.md`, and the code, tests and `inst/extdata/` files that cite them point there. Every other pointer into the author's untracked working folder now states the finding, number or published reference in place, or says the file is not in the repository.
 - `data-raw/make_config_default.R` and `data-raw/make_region_maps.R` resolve the project root as `~/MOSAIC` rather than one author's path.
-- CI: `actions/checkout` v5 and the gh-pages deploy action v4 (Node 24); dead macOS environment exports removed; the rjags/JAGS 5 gap is documented in the workflow.
+- CI: no nightly run. Starting the R-CMD-check workflow by hand runs the slow tier, the integration test and the Python-environment check. `actions/checkout` v5, the gh-pages deploy action v4 and `setup-miniconda` v4 (Node 24); dead macOS environment exports removed; the rjags/JAGS 5 gap is documented in the workflow.
 - Tests: the cluster timing checks no longer fail on slow or loaded machines, and the teardown tests wait for workers to exit instead of sleeping a fixed time. The `run_MOSAIC()` "nothing scorable" guard and the PSOCK closure-payload guard now run instead of always skipping, and skips that could never fire are gone. 72 test warnings are silenced or asserted, rprojroot is no longer used, and there are new tests for the Suggests guards, the CFR fit and `.gz` reading.
 
 # MOSAIC 1.9.1

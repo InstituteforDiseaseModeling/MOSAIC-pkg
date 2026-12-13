@@ -69,7 +69,7 @@ est_suitability(PATHS,
   TensorFlow and NumPy but not Python's `random` module, from which Keras 3 draws its
   initializer and dropout seeds, so a seed did not reproduce its fit. The explanation given
   before, that keras recurrent dropout is non-deterministic, was wrong, and the EB replicate
-  measures run-to-run variation as well as seed variation. Since MOSAIC 1.10.0 the fit seeds
+  measures run-to-run variation as well as seed variation. Since MOSAIC 2.0.0 the fit seeds
   through `keras3::set_random_seed()`, and a seed reproduces its fit, within a process and
   across processes, for the same TensorFlow thread configuration (bitwise identity across
   different thread counts is not guaranteed).

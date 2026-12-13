@@ -1,7 +1,7 @@
 # MOSAIC 1.4.0 output contract: summary.json schema 2 and calibration_diagnostics.json
 
 > **About this copy (added for MOSAIC 2.0.0).** The contract was written for MOSAIC 1.4.0 and last revised for 1.5.1 in the author's working files; it was copied here unchanged so the citations in the package resolve.
-> - Sections 1-2 (summary.json and calibration_diagnostics.json) are maintained in the installed file `inst/extdata/calibration_diagnostics_schema.md`, which adds the 1.10.0 fields. Where the two differ, that file is current.
+> - Sections 1-2 (summary.json and calibration_diagnostics.json) are maintained in the installed file `inst/extdata/calibration_diagnostics_schema.md`, which adds the 2.0.0 fields. Where the two differ, that file is current.
 > - Sections 3-5 (run_state.json, the control keys, the consumer clarifications) exist only here.
 > - "SPEC" is `dev/specs/SPEC_CONVERGENCE.md`. "Round 1/2/3" are the 1.4.0 red-team rounds, summarised in the MOSAIC 1.4.0 entry of `NEWS.md`. WS1-WS6 were the 1.4.0 workstreams. "The main session" (next paragraph) coordinated that work.
 

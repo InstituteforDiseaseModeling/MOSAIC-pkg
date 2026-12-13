@@ -5,8 +5,9 @@ metadata:
   type: project
 ---
 
-Review-only package-health pass before MOSAIC was shelved. Its fixes went into 1.10.0 and 2.0.0
-(the fix/shelf-* and fix/shelf2-* branches).
+Review-only package-health pass before MOSAIC was shelved. Its fixes went into 2.0.0
+(the fix/shelf-* and fix/shelf2-* branches; the first round was labelled 1.10.0 on the
+integration branch, which was never released).
 
 **Check baseline at v1.9.1** (git-archive export; `R CMD check --no-manual --ignore-vignettes
 --no-tests`, 2:44): 0E/0W/1N. NOTE = `:::` own namespace, 15 names (4 needless top-level ones in

@@ -10,7 +10,7 @@
 # plan). Each seed's fit is reproducible: .psi_fit_predict_lstm() seeds R,
 # Python `random`, NumPy and TF through keras3::set_random_seed(), so a seed
 # gives the same fit twice in one process and in separate processes with the
-# same TF thread configuration (before v1.10.0 Python `random` was unseeded and
+# same TF thread configuration (before v2.0.0 Python `random` was unseeded and
 # a seed reproduced nothing). Bitwise identity across different TF thread
 # counts (e.g. the serial re-run of a failed parallel fit) is not guaranteed,
 # because the float reduction order can change; the pooled psi (logit-median

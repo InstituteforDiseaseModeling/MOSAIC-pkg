@@ -1,10 +1,10 @@
 # MOSAIC output contract: summary.json schema 2 and calibration_diagnostics.json
 
-Versioned with the package (MOSAIC 1.10.0; installed at
+Versioned with the package (MOSAIC 2.0.0; installed at
 `system.file("extdata", "calibration_diagnostics_schema.md", package = "MOSAIC")`).
 It is sections 1-2 of the project's contract, `dev/specs/SCHEMA_v2.md` in the source
 repository (not installed; its sections 3-5 cover `run_state.json`, the control keys and
-clarifications for consumers), including the 1.5.1 additions and the optional 1.10.0 ones
+clarifications for consumers), including the 1.5.1 additions and the optional 2.0.0 ones
 (`schema_revision` stays `"1.5.1"`: a file without them renders as before). "SPEC" is the
 convergence design, `dev/specs/SPEC_CONVERGENCE.md` in the source repository; "round 1",
 "round 2" and "round 3" mark changes made in the MOSAIC 1.4.0 red-team rounds (NEWS.md,
@@ -86,7 +86,7 @@ A test checks that every field of a real calibration_diagnostics.json is named h
           n_obs_scored, burn_in_days, n_iterations, n_iter_ensemble, date_start, date_stop,
           n_simulations_requested, max_simulations_total, min_ensemble_members, max_ensemble_members,   # 1.5.1
           central_method: {cases, deaths}, glossary_version,                                          # 1.5.1
-          score_start: {cases, deaths}},                                                              # 1.10.0, optional
+          score_start: {cases, deaths}},                                                              # 2.0.0, optional
   "status": {convergence_status, convergence_label, reasons[], flags[], flags_text, stopping_rule_met,
              checks: [{check, label, value, threshold_green, threshold_yellow, colour, reason,
                        key, operator, operator_yellow, value_display, threshold_green_display,          # 1.5.1
@@ -128,7 +128,7 @@ Field notes (added 2026-10-20 from the WS3 renderer):
 - `status.checks[].label` is the human-readable check name (e.g. "Ensemble ESS"); `check` is the id (`ess`, `mce`, `khat`, `informativeness`).
 - `status.flags_text` and `status.stopping_rule_met` mirror the summary.json fields of the same names (`stopping_rule_met` null in fixed mode).
 - `run.n_simulations` is the simulations attempted (valid draws are `sampling.sims_used`); round 2.
-- `run.score_start` (written since MOSAIC 1.10.0; optional): each channel's first scored day, `YYYY-MM-DD` (`.mosaic_resolve_score_window()`): `date_start` plus `burn_in_days`, or later when the run set `control$likelihood$score_start_cases` or `deaths_score_start`. The weekly rows before it have no model values. Page 3 of the report shades each channel's series up to it and says "not scored before" that date when it is later than the burn-in. A file without it (MOSAIC 1.9.1 and earlier, and upgraded files, which do not reconstruct it) is shaded over the burn-in alone.
+- `run.score_start` (written since MOSAIC 2.0.0; optional): each channel's first scored day, `YYYY-MM-DD` (`.mosaic_resolve_score_window()`): `date_start` plus `burn_in_days`, or later when the run set `control$likelihood$score_start_cases` or `deaths_score_start`. The weekly rows before it have no model values. Page 3 of the report shades each channel's series up to it and says "not scored before" that date when it is later than the burn-in. A file without it (MOSAIC 1.9.1 and earlier, and upgraded files, which do not reconstruct it) is shaded over the burn-in alone.
 - `kl_summary.withheld` counts parameters without a KL band: the ensemble ESS is below 100, or the KL could not be computed (`kl` null, as for every parameter when the posterior weights' Kish ESS is below 20); round 2. Up to MOSAIC 1.9.1 it counted only the first, so a run whose KL could not be computed at all wrote 0.
 - `flat_likelihood` additionally requires an untempered Kish ESS >= 20 (round 2).
 - `kl_summary.band_edges` are the KL cut points (nats on the PIT scale) separating largely prior / partly informed / data informed.
@@ -162,4 +162,4 @@ The report (`plot_model_calibration_report()`) reads only this file and `inst/ex
 
 ### 2.3 Older files
 
-`render_MOSAIC_figures()` (group `"convergence"`) upgrades a file without `schema_revision` before drawing (`.mosaic_upgrade_calibration_diagnostics()`): the run fields and thresholds from `1_inputs/control.json`, `fit.weekly` from `3_results/predictions/predictions_ensemble_*.csv` and the persisted ensemble (`2_calibration/ensemble_optimized.rds`, else `ensemble_candidate.rds`; trajectories when its arrays were persisted, as production sets `persist_ensemble_arrays = TRUE`), then the display fields by the same function the writer uses, so an upgraded 1.5.0 file equals what 1.5.1 writes for that run (tested; `run.score_start`, written since 1.10.0, is not reconstructed). It **replaces** `calibration_diagnostics.json` (atomically), keeps the original byte for byte as `calibration_diagnostics.pre151.json` (never overwritten), leaves `run.mosaic_version` as the version that ran the calibration, and adds the `upgrade` block. `plot_model_calibration_report()` given an older file completes the display fields in memory (package-default thresholds when the file has none; the weekly series it holds, scored weeks only, labelled as such). Pre-1.4.0 runs keep the legacy notice.
+`render_MOSAIC_figures()` (group `"convergence"`) upgrades a file without `schema_revision` before drawing (`.mosaic_upgrade_calibration_diagnostics()`): the run fields and thresholds from `1_inputs/control.json`, `fit.weekly` from `3_results/predictions/predictions_ensemble_*.csv` and the persisted ensemble (`2_calibration/ensemble_optimized.rds`, else `ensemble_candidate.rds`; trajectories when its arrays were persisted, as production sets `persist_ensemble_arrays = TRUE`), then the display fields by the same function the writer uses, so an upgraded 1.5.0 file equals what 1.5.1 writes for that run (tested; `run.score_start`, written since 2.0.0, is not reconstructed). It **replaces** `calibration_diagnostics.json` (atomically), keeps the original byte for byte as `calibration_diagnostics.pre151.json` (never overwritten), leaves `run.mosaic_version` as the version that ran the calibration, and adds the `upgrade` block. `plot_model_calibration_report()` given an older file completes the display fields in memory (package-default thresholds when the file has none; the weekly series it holds, scored weeks only, labelled as such). Pre-1.4.0 runs keep the legacy notice.

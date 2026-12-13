@@ -318,10 +318,10 @@ test_that("the psi cache key changes with the psi-algorithm version", {
   expect_false(identical(h_now, h_old))
 })
 
-test_that("the psi-algorithm version postdates the psi changes of v0.100.0-v1.10.0", {
+test_that("the psi-algorithm version postdates the psi changes of v0.100.0-v2.0.0", {
   # Red team 2026-12, ML-2: the backfill/anchor (v0.101.0), collapsed-fit identity
-  # (v0.102.0) and Keras-seeding (v1.10.0) changes all alter psi under an unchanged
+  # (v0.102.0) and Keras-seeding (v2.0.0) changes all alter psi under an unchanged
   # spec, but the key stayed "0.100.0", so older caches were silently reused.
   expect_true(package_version(MOSAIC:::.MOSAIC_PSI_ALGORITHM_VERSION) >=
-                package_version("1.10.0"))
+                package_version("2.0.0"))
 })
