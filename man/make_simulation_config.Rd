@@ -287,13 +287,13 @@ length(location_name). If provided with beta_j0_tot, used to derive beta_j0_hum 
 \item{beta_j0_hum}{Baseline human-to-human transmission rate (numeric vector of length(location_name)).
 If beta_j0_tot and p_beta are provided, this will be validated against beta_j0_tot * p_beta.}
 
-\item{a_1_j}{Vector of sine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).}
+\item{a_1_j}{Vector of cosine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).}
 
-\item{a_2_j}{Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).}
+\item{a_2_j}{Vector of cosine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).}
 
-\item{b_1_j}{Vector of cosine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).}
+\item{b_1_j}{Vector of sine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).}
 
-\item{b_2_j}{Vector of cosine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).}
+\item{b_2_j}{Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).}
 
 \item{p}{Period of the seasonal forcing function. Scalar numeric > 0. Default is 365 for daily annual seasonality.}
 

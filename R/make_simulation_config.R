@@ -159,10 +159,10 @@
 #'        length(location_name). If provided with beta_j0_tot, used to derive beta_j0_hum and beta_j0_env.
 #' @param beta_j0_hum Baseline human-to-human transmission rate (numeric vector of length(location_name)).
 #'        If beta_j0_tot and p_beta are provided, this will be validated against beta_j0_tot * p_beta.
-#' @param a_1_j Vector of sine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).
-#' @param a_2_j Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).
-#' @param b_1_j Vector of cosine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).
-#' @param b_2_j Vector of cosine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).
+#' @param a_1_j Vector of cosine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).
+#' @param a_2_j Vector of cosine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).
+#' @param b_1_j Vector of sine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).
+#' @param b_2_j Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).
 #' @param p Period of the seasonal forcing function. Scalar numeric > 0. Default is 365 for daily annual seasonality.
 #' @param alpha_1 FOI mixing exponent applied to the infectious term `(I/N)`
 #'        (numeric in (0, 1\]; 1 = well-mixed contacts). Dual-mode
