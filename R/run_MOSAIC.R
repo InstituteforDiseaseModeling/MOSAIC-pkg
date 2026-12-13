@@ -3525,7 +3525,8 @@ run_MOSAIC <- function(config,
       paste0(r2s, bs)
     }
     fmt_n <- function(x) if (length(x) == 1L && is.finite(x)) format(round(x), big.mark = ",") else "NA"
-    status_str_h <- if (is.na(summary_obj$convergence_status)) "not assessed" else toupper(summary_obj$convergence_status)
+    status_str_h <- if (is.na(summary_obj$convergence_status)) "not assessed"
+                    else toupper(summary_obj$convergence_status)
     log_msg("=== Run Summary ===")
     log_msg("  Location: %s (%s to %s)", summary_obj$location, summary_obj$date_start, summary_obj$date_stop)
     log_msg("  Simulation convergence: %s%s%s", status_str_h,
@@ -3552,7 +3553,8 @@ run_MOSAIC <- function(config,
     if (!is.null(summary_obj$sims_projected_for_green) && is.finite(summary_obj$sims_projected_for_green))
       log_msg("  Simulations projected for green: about %s%s",
               fmt_n(signif(summary_obj$sims_projected_for_green, 2)),
-              if (isFALSE(summary_obj$projection_reliable)) " (indicative: ESS growth stalled or not yet known)" else "")
+              if (isFALSE(summary_obj$projection_reliable))
+                " (indicative: ESS growth stalled or not yet known)" else "")
     log_msg("  R2 ensemble:   cases = %s | deaths = %s",
             fmt_r2b(summary_obj$r2_cases_ensemble, summary_obj$bias_ratio_cases_ensemble),
             fmt_r2b(summary_obj$r2_deaths_ensemble, summary_obj$bias_ratio_deaths_ensemble))
