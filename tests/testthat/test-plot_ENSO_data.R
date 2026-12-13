@@ -13,7 +13,13 @@ test_that("plot_ENSO_data draws the present-day line on the date axis without a 
   grDevices::pdf(NULL)
   dev <- grDevices::dev.cur()
   on.exit(grDevices::dev.off(dev), add = TRUE)
-  expect_no_warning(suppressMessages(
-    plot_ENSO_data(list(DATA_ENSO = data_dir, DOCS_FIGURES = fig_dir), frequency = "weekly")))
+  expect_no_warning(res <- withVisible(suppressMessages(
+    plot_ENSO_data(list(DATA_ENSO = data_dir, DOCS_FIGURES = fig_dir), frequency = "weekly"))))
   expect_true(file.exists(file.path(fig_dir, "climate_data_ENSO_weekly.png")))
+  # What the documentation says it returns and draws: the plot, invisibly, on
+  # one panel (no facets), one line per series.
+  expect_false(res$visible)
+  expect_s3_class(res$value, "ggplot")
+  expect_s3_class(res$value$facet, "FacetNull")
+  expect_length(unique(ggplot2::layer_data(res$value, 2L)$colour), 4L)   # layer 2: the lines
 })

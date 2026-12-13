@@ -17,18 +17,24 @@ plot_ENSO_data(PATHS, frequency)
 plot. One of \code{"daily"}, \code{"weekly"}, or \code{"monthly"}.}
 }
 \value{
-A ggplot facet plot showing the time series of IOD, ENSO3, ENSO34, and ENSO4 over time. The plot includes:
-\itemize{
-\item A horizontal solid line at zero to indicate the neutral sea surface temperature anomaly.
-\item A vertical solid line to indicate the current date, with the current date displayed as vertical text.
-\item Facets for each variable, allowing for easy comparison of IOD and ENSO regions.
-}
+The ggplot object, invisibly. The figure is also printed and saved as
+\code{climate_data_ENSO_<frequency>.png} (9 x 6 in, 300 dpi) in
+\code{PATHS$DOCS_FIGURES}.
 }
 \description{
-This function creates a facet plot to visualize ENSO and IOD data over time, with separate panels for each variable (IOD, ENSO3, ENSO34, ENSO4). A horizontal line at zero is included to indicate the neutral value, and a vertical line marks the current date, with the date displayed vertically on the left side of the line.
+Draws the compiled ENSO and IOD sea surface temperature anomalies (IOD,
+ENSO3, ENSO34 and ENSO4) on one panel, one coloured line per series, from
+2015-01-01 to the last date in the file. A horizontal line marks zero (the
+neutral value) and a vertical line marks today's date, labelled with the
+date in vertical text. The compiled series runs past today where it holds a
+forecast, so the lines continue beyond the vertical line.
 }
 \details{
-This function uses \code{ggplot2} to create a line plot with facets for each variable (IOD, ENSO3, ENSO34, and ENSO4). It adds a horizontal reference line at zero and a vertical line representing the current date. The current date is displayed as vertical text aligned to the left of the vertical line. The data is expected to be in a \code{date}, \code{variable}, and \code{value} format.
+Reads \code{enso_<frequency>.csv} from \code{PATHS$DATA_ENSO}, with
+columns \code{variable}, \code{value} and \code{date_start} (the daily
+file's \code{date} column is used when \code{date_start} is absent). The
+four series take one colour each from a fixed palette, the legend sits
+below the panel, and the date axis is labelled every six months.
 }
 \examples{
 \dontrun{
