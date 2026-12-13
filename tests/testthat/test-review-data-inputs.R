@@ -127,6 +127,39 @@ test_that("an unchanged shapefile is not rewritten", {
      expect_true(MOSAIC:::.write_shapefile_if_changed(x, shp))
 })
 
+test_that("the shapefile writer keeps every value and name, without a GDAL warning", {
+     tmp <- withr::local_tempdir()
+     pts <- sf::st_sfc(lapply(1:3, function(i) sf::st_point(c(i, i))), crs = 4326)
+     # the attribute shapes of Natural Earth's Africa: a 10-digit id, a population
+     # with one fractional value, and names outside ISO-8859-1
+     x <- sf::st_sf(ne_id = c(1159321441, 1159321439, 2147483647),
+                    pop_est = c(200963599, 10192317.3, 5),
+                    name = c("C\u00f4te d\u2019Ivoire",
+                             "\u0396\u03b9\u03bc\u03c0\u03ac\u03bc\u03c0\u03bf\u03c5\u03b5",
+                             "S\u00e3o Tom\u00e9"),
+                    share = c(0.5, -1.25, NA),
+                    geometry = pts)
+     shp <- file.path(tmp, "AFRICA_ADM0.shp")
+     expect_no_warning(expect_true(MOSAIC:::.write_shapefile_if_changed(x, shp)))
+     expect_true(file.exists(file.path(tmp, "AFRICA_ADM0.cpg")))
+     y <- sf::st_drop_geometry(sf::st_read(shp, quiet = TRUE))
+     expect_identical(as.numeric(y$ne_id), x$ne_id)
+     expect_identical(y$pop_est, x$pop_est)
+     expect_identical(y$name, x$name)
+     expect_identical(y$share, x$share)
+     expect_false(MOSAIC:::.write_shapefile_if_changed(x, shp))
+     # a number the 24-character double field cannot hold is still reported
+     x$pop_est[3] <- 1e25
+     ws <- character(0)
+     withCallingHandlers(MOSAIC:::.write_shapefile_if_changed(x, file.path(tmp, "BIG_ADM0.shp")),
+                         warning = function(w) {
+                              ws <<- c(ws, conditionMessage(w))
+                              invokeRestart("muffleWarning")
+                         })
+     expect_true(any(grepl("e+25 of field pop_est", ws, fixed = TRUE) &
+                     grepl("not successfully written", ws, fixed = TRUE)))
+})
+
 test_that("get_WHO_vaccination_data leaves an identical file untouched", {
      tmp <- withr::local_tempdir()
      PATHS <- list(DATA_SCRAPE_WHO_VACCINATION = tmp)

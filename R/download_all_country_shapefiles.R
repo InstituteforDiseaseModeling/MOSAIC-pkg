@@ -72,6 +72,19 @@ download_all_country_shapefiles <- function(PATHS) {
 #' bytes are ignored. When nothing else differs the existing files are left
 #' untouched, so a refresh does not dirty the data repository.
 #'
+#' The attributes are written as UTF-8 (declared in a \code{.cpg} file): the
+#' driver's default, ISO-8859-1, turns every character it lacks into
+#' \code{"?"} (the Arabic, Greek or Japanese country names of Natural Earth).
+#' A double column holding only whole numbers within the 32-bit integer range
+#' is written as an integer field: a double field is 24 characters wide with
+#' 15 decimals, too narrow for a 9- or 10-digit value such as Natural Earth's
+#' \code{ne_id}, and GDAL warns on each one. A double column that keeps a
+#' fraction (Natural Earth's \code{pop_est}: Somalia's 10192317.3) has no
+#' wider field to go to, so for its values of 1e8 or more GDAL cuts decimals
+#' beyond a double's precision and still warns; those warnings are dropped
+#' once the written file reads back with every number unchanged, and raised
+#' when it does not.
+#'
 #' @param x An \code{sf} object.
 #' @param shp_path Destination \code{.shp} path.
 #' @return Invisibly, \code{TRUE} if files were (re)written, \code{FALSE} if unchanged.
@@ -82,7 +95,31 @@ download_all_country_shapefiles <- function(PATHS) {
      dir.create(tmp_dir)
      on.exit(unlink(tmp_dir, recursive = TRUE), add = TRUE)
      tmp_shp <- file.path(tmp_dir, basename(shp_path))
-     sf::st_write(x, tmp_shp, quiet = TRUE)
+     geom <- attr(x, "sf_column")
+     for (nm in setdiff(names(x), geom)) {
+          v <- x[[nm]]
+          if (!identical(class(v), "numeric") || all(is.na(v))) next
+          whole <- is.na(v) | (is.finite(v) & v == round(v) & abs(v) <= .Machine$integer.max)
+          if (all(whole)) x[[nm]] <- as.integer(v)
+     }
+     overflow <- character(0)
+     withCallingHandlers(
+          sf::st_write(x, tmp_shp, quiet = TRUE, layer_options = "ENCODING=UTF-8"),
+          warning = function(w) {
+               if (grepl("not successfully written", conditionMessage(w), fixed = TRUE)) {
+                    overflow <<- c(overflow, conditionMessage(w))
+                    invokeRestart("muffleWarning")
+               }
+          })
+     if (length(overflow)) {
+          wrote <- sf::st_drop_geometry(x)
+          back <- sf::st_drop_geometry(sf::st_read(tmp_shp, quiet = TRUE))
+          exact <- ncol(back) == ncol(wrote) && all(vapply(seq_along(wrote), function(i)
+               !is.numeric(wrote[[i]]) ||
+                    isTRUE(all.equal(as.numeric(wrote[[i]]), as.numeric(back[[i]]), tolerance = 0)),
+               logical(1)))
+          if (!exact) for (m in unique(overflow)) warning(m, call. = FALSE)
+     }
 
      stem <- tools::file_path_sans_ext(basename(shp_path))
      new_files <- list.files(tmp_dir, pattern = paste0("^", stem, "\\."), full.names = TRUE)
