@@ -18,7 +18,10 @@ Executes the full MOSAIC calibration workflow:
     stop when the sampling checks of the simulation-convergence status
     ([`calc_convergence_status`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_convergence_status.md);
     ensemble ESS, Monte Carlo error, k-hat) are green at two consecutive
-    checks, or at `max_simulations_total`
+    checks, or at `max_simulations_total`, or once
+    `min_batches_adaptive` batches have run without a single draw with a
+    finite likelihood (the status is then RED, "Run failed: no usable
+    draws", and the run log quotes the first error a worker recorded)
 
 2.  The coarsened posterior over all draws and the ensemble members
     (`targets$posterior_weighting`; default `"bestfit"`), with the
@@ -107,9 +110,11 @@ run_mosaic(
   *not* backfill interior gaps (a lost/quarantined shard reduces the
   pool); in fixed mode any missing id within the target is re-run so the
   exact target is met. With `resume = FALSE`, shards already in the
-  samples directory are moved to `2_calibration/samples_stale_<time>/`
-  (never pooled), and the post-calibration artifacts of an earlier run
-  into the same directory are removed before they are rebuilt.
+  samples directory and an earlier run's `2_calibration/samples.parquet`
+  are moved to `2_calibration/samples_stale_<time>/` (never pooled), and
+  the post-calibration artifacts of an earlier run into the same
+  directory (`summary.json`, the ensembles, ...) and its resume
+  checkpoint are removed, before sampling starts.
 
   **Post-calibration resume (MOSAIC 1.5.0).** Once sampling has
   finished, the shards are combined into `2_calibration/samples.parquet`
@@ -141,20 +146,19 @@ run_mosaic(
     `1_inputs/` (each changes the draws or likelihood, making the pool
     incomparable);
 
-  - the run directory was created before MOSAIC v0.68.0, so its shards
-    came from the Python `laser-cholera` engine rather than the R one
-    (the two agree statistically but not draw-for-draw, so pooling them
-    would give a posterior from neither simulator);
+  - the shards were simulated by another version of the transmission
+    engine: `1_inputs/environment.json` lacks the current
+    engine-semantics stamp (every run started before MOSAIC 0.100.0) or
+    records another one, or the directory holds draws but no
+    `environment.json` at all (pooling draws from two engines would mix
+    two models);
 
   - the likelihood-value provenance differs – i.e. the existing shards
-    were scored by a different likelihood engine or implementation than
-    the current session would produce (an archived Python-scored shard,
-    or an R likelihood-code change that altered values).
+    were scored by a different likelihood implementation than the
+    current session would produce (a likelihood change that altered
+    values).
 
-  If the originating MOSAIC version cannot be determined (no
-  `1_inputs/environment.json`, or an unparseable version) the engine
-  check is skipped with a warning. Has no effect when no shards exist
-  (equivalent to a fresh run).
+  Has no effect when no shards exist (equivalent to a fresh run).
 
 - cluster:
 
@@ -162,7 +166,9 @@ run_mosaic(
   creation and teardown, reusing existing workers. Useful for staged
   estimation where multiple `run_MOSAIC` calls share a cluster. The
   caller retains ownership of any cluster passed and is responsible for
-  stopping it after `run_MOSAIC` returns.
+  stopping it after `run_MOSAIC` returns. A worker that has died (in an
+  earlier run, say) is left out of the run with a warning; if every
+  worker has died, the run stops.
 
 - ...:
 
@@ -224,19 +230,70 @@ for complete documentation. The control structure contains:
 
 ## Output Files
 
-Results are organized in a structured directory tree:
+Results are organized in a structured directory tree under `dir_output`,
+with `run.log` and `_README.md` at its root:
 
-- `1_inputs/`: Configuration files (JSON format)
+- `1_inputs/`: the inputs as the run used them: `config.json`,
+  `priors.json`, `control.json`, `environment.json` (package, R and
+  system versions, and git provenance; a value that could not be read is
+  JSON null) and, when the travel-probability fit is in the model
+  inputs, `mobility_tau_ci.csv`
 
-- `2_calibration/samples/`: Simulation results (Parquet format)
+- `2_calibration/samples.parquet`: every draw, with its parameters,
+  likelihood, weights and ensemble flags (the per-batch shards under
+  `2_calibration/samples/` are deleted once combined)
 
-- `2_calibration/diagnostics/`: ESS metrics, convergence results
+- `2_calibration/posterior/`: `posterior_quantiles.csv`,
+  `posteriors.json`
 
-- `2_calibration/posterior/`: Posterior quantiles and distributions
+- `2_calibration/diagnostics/`: `convergence_diagnostics.json`,
+  `convergence_results.parquet`, `parameter_ess.csv`,
+  `nb_dispersion.csv`
 
-- `3_results/figures/`: Diagnostic, parameter, and prediction plots
+- `2_calibration/best_model/config_medoid.json`: the medoid member's
+  configuration (no `config_best.json` is written)
 
-- `3_results/`: Final combined results
+- `2_calibration/ensemble_candidate.rds`, `ensemble_optimized.rds` (the
+  optimized subset, else the candidate ensemble again),
+  `medoid_ensemble.rds` and, when subset optimization ran,
+  `subset_opt.rds`: `mosaic_ensemble` objects, saved without their
+  per-draw arrays unless `control$io$persist_ensemble_arrays = TRUE`
+
+- `2_calibration/trajectories_ensemble.rds` (when
+  `control$predictions$capture_trajectories`),
+  `spatial_hazard_ensemble.rds`, `coupling_ensemble.rds`,
+  `pi_ij_ensemble.rds`: what the trajectory and spatial figures are
+  drawn from; `deaths_integration.rds`: the reported-CFR fit the
+  ensemble deaths are redrawn from
+
+- `2_calibration/state/`: `run_state.json` and the state a resume
+  continues from
+
+- `3_results/summary.json`: the machine-readable run summary
+  (convergence status, ensemble metrics, wall time)
+
+- `3_results/calibration_diagnostics.json`: every number and display
+  string of the calibration report, written whatever `plots` is
+
+- `3_results/posterior/`: `parameter_estimates.csv`, `cfr_posterior.csv`
+
+- `3_results/predictions/`: `predictions_ensemble_<LOC>.csv` and
+  `predictions_medoid_<LOC>.csv` with their combined `*_all.csv`, and
+  `trajectories_<LOC>.csv` (when trajectories are captured).
+  `predicted_central` is the engine-level central line (before
+  observation noise; by default the weighted median for cases and the
+  weighted mean for deaths), while `predicted_median` and the `ci_*`
+  columns are quantiles of the observation-level posterior predictive
+  draws. `predicted_median` always lies within the intervals, but
+  `predicted_central` need not: on a day when nearly all deaths draws
+  are 0 the 95% bounds are 0 while the mean is not. Days before the
+  scoring window (the burn-in) are `NA`.
+
+- `3_results/figures/`: the diagnostic, posterior, prediction, spatial
+  and trajectory figures and `diagnostics/calibration_report.pdf`, when
+  `plots = TRUE`; `diagnostics/model_fit_windows.csv` and
+  `diagnostics/parameter_sensitivity.csv` are written whatever `plots`
+  is
 
 ## See also
 
@@ -247,12 +304,10 @@ for building control structures
 
 ``` r
 if (FALSE) { # \dontrun{
-# === BASIC CUSTOM CONFIG ===
+# === BASIC RUN ===
 
-# Load and modify default config
+# Config and priors for one country, from the package defaults
 config <- get_location_config(iso = "ETH")
-config$population_size <- 1000000
-
 priors <- get_location_priors(iso = "ETH")
 
 run_MOSAIC(
@@ -291,19 +346,10 @@ run_MOSAIC(config, priors, "./output")
 
 # === COMPLETELY CUSTOM CONFIG ===
 
-# Non-standard location names
-custom_config <- list(
-  location_name = c("Region1", "Region2"),
-  reported_cases = my_cases_data,
-  reported_deaths = my_deaths_data,
-  # ... all other simulation parameters
-)
-
-custom_priors <- list(
-  # ... custom prior specifications
-)
-
-run_MOSAIC(custom_config, custom_priors, "./output")
+# A config can also be built from scratch with make_simulation_config(), and
+# location names need not be ISO codes (e.g. "MOZ_Cabo_Delgado"). The priors
+# must then use the same location names: every location-specific prior is
+# keyed by name under priors$parameters_location$<parameter>$location.
 
 # === RESUME AN INTERRUPTED RUN ===
 

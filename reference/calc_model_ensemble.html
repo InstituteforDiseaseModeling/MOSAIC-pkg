@@ -53,7 +53,7 @@ plot_model_ensemble to render plots from the returned object."><meta property="o
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -202,11 +202,9 @@ element so downstream scoring (R2/bias) can exclude these positions. Set to
 
 <dt id="arg-mask-final-deaths-step">mask_final_deaths_step<a class="anchor" aria-label="anchor" href="#arg-mask-final-deaths-step"></a></dt>
 <dd><p>Logical. If <code>TRUE</code>, record that the FINAL
-deaths timestep is a structural zero to exclude from scoring. That was true
-of the laser-cholera engine (<code>reported_deaths</code> written at tick and
-leading-trimmed, so the last slot was never written; laser-cholera issue #82).
-Since v0.96.0 the R engine reports deaths on the same row as cases, and the
-post-hoc death redraw fills the final column, so the default is <code>FALSE</code>.
+deaths timestep is to be excluded from scoring. Default <code>FALSE</code>: the
+engine reports deaths on the same row as cases, and the post-hoc death
+redraw fills the final column, so the final step is a real value.
 This value is NOT applied to any returned series here; it is recorded in the
 returned <code>artifact_mask</code> element for downstream scoring.</p></dd>
 

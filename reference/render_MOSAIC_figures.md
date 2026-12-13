@@ -71,7 +71,14 @@ render_MOSAIC_figures(
 ## Value
 
 Invisibly, a named logical vector indicating which figure groups were
-attempted (`TRUE`) vs skipped (`FALSE`).
+attempted (`TRUE`) vs skipped (`FALSE`), with attribute `"failures"`: a
+data frame (`group`, `message`) with one row per figure, or set of
+figures, that an attempted group could not produce (a plot that failed,
+or an input artifact that is missing or unreadable). Each is also raised
+as a warning; zero rows when every figure was drawn. Figures a run has
+no data for by design (mobility figures of a single-location run,
+trajectories of a run with `capture_trajectories = FALSE`) are skipped
+with a message and are not failures.
 
 ## Pure read-render (no re-simulation)
 

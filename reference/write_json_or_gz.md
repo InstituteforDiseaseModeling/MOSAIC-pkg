@@ -60,14 +60,20 @@ nothing).
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-  # Plain JSON only (default)
-  write_json_or_gz(my_config, "config.json")
+my_config <- get_location_config(iso = "ETH")
+config_file <- file.path(tempdir(), "config.json")
 
-  # gzip only
-  write_json_or_gz(my_config, "config.json", write_json = FALSE, write_gz = TRUE)
+# Plain JSON only (default)
+write_json_or_gz(my_config, config_file)
+#> JSON file successfully written to: /tmp/RtmpWwZVSD/config.json
 
-  # Both, guaranteed byte-equal
-  write_json_or_gz(my_config, "config.json", write_json = TRUE, write_gz = TRUE)
-} # }
+# gzip only
+write_json_or_gz(my_config, config_file, write_json = FALSE, write_gz = TRUE)
+#> Gzipped JSON file successfully written to: /tmp/RtmpWwZVSD/config.json.gz
+
+# Both, guaranteed byte-equal
+write_json_or_gz(my_config, config_file, write_json = TRUE, write_gz = TRUE)
+#> JSON file successfully written to: /tmp/RtmpWwZVSD/config.json
+#> Gzipped JSON file successfully written to: /tmp/RtmpWwZVSD/config.json.gz
+unlink(c(config_file, paste0(config_file, ".gz")))
 ```

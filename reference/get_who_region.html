@@ -9,7 +9,7 @@ Uses the pre-loaded regional ISO code vectors available in the MOSAIC package da
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,17 +79,18 @@ Uses the pre-loaded regional ISO code vectors available in the MOSAIC package da
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="co"># Single country</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Single country</span></span></span>
 <span class="r-in"><span><span class="fu">get_who_region</span><span class="op">(</span><span class="st">"NGA"</span><span class="op">)</span>  <span class="co"># Returns "West Africa"</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "West Africa"</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Multiple countries</span></span></span>
 <span class="r-in"><span><span class="va">countries</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"NGA"</span>, <span class="st">"KEN"</span>, <span class="st">"COD"</span>, <span class="st">"ZAF"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">get_who_region</span><span class="op">(</span><span class="va">countries</span><span class="op">)</span>  <span class="co"># Returns regional classifications</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "West Africa"     "East Africa"     "Central Africa"  "Southern Africa"</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Handle missing/unknown codes</span></span></span>
 <span class="r-in"><span><span class="fu">get_who_region</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"NGA"</span>, <span class="st">"XXX"</span><span class="op">)</span><span class="op">)</span>  <span class="co"># Returns c("West Africa", "Unknown")</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "West Africa" "Unknown"    </span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

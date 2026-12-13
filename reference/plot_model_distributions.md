@@ -60,18 +60,21 @@ Invisibly returns a list of generated plot objects
 
 ``` r
 if (FALSE) { # \dontrun{
-# Compare prior and posterior
+# Compare prior and posterior of a run_MOSAIC() output directory
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
+json_files <- c(file.path(dir_output, "1_inputs", "priors.json"),
+                file.path(dir_output, "2_calibration", "posterior", "posteriors.json"))
 plot_model_distributions(
-  json_files = c("priors.json", "posteriors.json"),
+  json_files = json_files,
   method_names = c("Prior", "Posterior"),
-  output_dir = "plots"
+  output_dir = file.path(tempdir(), "plots")
 )
 
 # Use custom colors
 plot_model_distributions(
-  json_files = c("priors.json", "posteriors.json"),
+  json_files = json_files,
   method_names = c("Prior", "Posterior"),
-  output_dir = "plots",
+  output_dir = file.path(tempdir(), "plots"),
   custom_colors = c(
     "Prior" = "#4a4a4a",     # Dark gray
     "Posterior" = "#1f77b4"  # Blue

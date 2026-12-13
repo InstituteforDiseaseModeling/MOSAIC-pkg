@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/InstituteforDiseaseModeling/MOSAIC-
 
 **Option 2: From local MOSAIC repository**
 
-If you have MOSAIC-pkg cloned locally (from Standard Setup in
+If you have MOSAIC-pkg cloned locally (from the Developer Setup in the
 Installation vignette):
 
 ``` sh
@@ -74,7 +74,7 @@ fi
 echo ""
 
 # Clean up previous failed installations
-echo "[0/7] Cleaning up previous installation attempts..."
+echo "[0/8] Cleaning up previous installation attempts..."
 rm -rf ~/.local/share/r-miniconda 2>/dev/null || true
 rm -rf ~/.virtualenvs 2>/dev/null || true
 rm -rf ~/.conda 2>/dev/null || true
@@ -84,12 +84,12 @@ echo "Cleanup complete"
 echo ""
 
 # Update system
-echo "[1/7] Updating system packages..."
+echo "[1/8] Updating system packages..."
 sudo apt-get update
 sudo apt-get upgrade -y
 
 # Install essential build tools
-echo "[2/7] Installing essential build tools..."
+echo "[2/8] Installing essential build tools..."
 sudo apt-get install -y \
   git \
   ca-certificates \
@@ -98,7 +98,7 @@ sudo apt-get install -y \
   cmake
 
 # Install R and dependencies
-echo "[3/7] Installing R (>= 4.1.1)..."
+echo "[3/8] Installing R (>= 4.1.1)..."
 sudo apt-get install -y software-properties-common dirmngr
 wget -qO- https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc | sudo tee -a /etc/apt/trusted.gpg.d/cran_ubuntu_key.asc
 sudo add-apt-repository "deb https://cloud.r-project.org/bin/linux/ubuntu $(lsb_release -cs)-cran40/"
@@ -106,7 +106,7 @@ sudo apt-get update
 sudo apt-get install -y r-base r-base-dev
 
 # Install system dependencies for geospatial operations and R packages
-echo "[4/7] Installing system libraries (GDAL, PROJ, GEOS, HDF5)..."
+echo "[4/8] Installing system libraries (GDAL, PROJ, GEOS, HDF5)..."
 sudo apt-get install -y \
   gdal-bin libgdal-dev \
   libproj-dev proj-bin \
@@ -130,7 +130,7 @@ sudo apt-get install -y \
 # This takes longer but avoids repository configuration issues
 
 # Install Python 3.9+
-echo "[5/7] Installing Python 3.9+..."
+echo "[5/8] Installing Python 3.9+..."
 sudo apt-get install -y \
   python3 \
   python3-pip \
@@ -155,7 +155,7 @@ else
 fi
 
 # Install critical geospatial R packages first (these often fail)
-echo "[6/7] Installing critical geospatial R packages..."
+echo "[6/8] Installing critical geospatial R packages..."
 sudo Rscript -e "
 options(repos = c(CRAN = 'https://cloud.r-project.org'))
 
@@ -197,12 +197,12 @@ cat('Geospatial packages installed successfully\n')
 "
 
 # Now install MOSAIC with all dependencies
-echo "[7/7] Installing MOSAIC R package..."
+echo "[7/8] Installing MOSAIC R package..."
 sudo Rscript -e "options(repos = c(CRAN = 'https://cloud.r-project.org')); \
   remotes::install_github('InstituteforDiseaseModeling/MOSAIC-pkg', dependencies = TRUE, upgrade = 'never')"
 
 # Install Python dependencies (run as user, not root)
-echo "[7/7] Installing Python dependencies..."
+echo "[8/8] Installing Python dependencies..."
 Rscript -e "MOSAIC::install_dependencies(force = TRUE)"
 
 # Configure R wrapper for Ubuntu 20.04 GLIBCXX compatibility
@@ -359,15 +359,21 @@ ssh user@host 'bash -s' < ~/MOSAIC/MOSAIC-pkg/vm/setup_mosaic_minimal.sh
 
 ### What it does
 
-This script is identical to the complete setup but skips R installation
-(step 2/6). It installs:
+This script follows the complete setup but skips the system upgrade, the
+R installation and the pinned geospatial R packages (steps 1, 3 and 6 of
+`setup_mosaic.sh`). It needs the `remotes` package already installed. It
+installs:
 
 - System libraries (GDAL, PROJ, GEOS, UDUNITS, Python)
-- MOSAIC R package from GitHub
+- MOSAIC R package from GitHub, into `~/R/library`
 - Python dependencies (TensorFlow, for the suitability model only –
   simulation and calibration are pure R and need no Python)
 - Verifies installation with
   [`check_dependencies()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/check_dependencies.md)
+
+Both scripts start by deleting `~/.virtualenvs`, `~/.conda` and
+`~/.local/share/r-miniconda` left by earlier attempts, so run them only
+on a VM where those directories hold nothing you need.
 
 ------------------------------------------------------------------------
 
@@ -388,7 +394,10 @@ control$parallel$n_cores <- parallel::detectCores() - 1
 control$calibration$n_simulations <- 500
 control$calibration$n_iterations  <- 1
 
+# run_MOSAIC() needs a root directory (see the Installation vignette)
 dir_output <- path.expand("~/MOSAIC/output/ETH_parallel")
+dir.create(dir_output, recursive = TRUE, showWarnings = FALSE)
+set_root_directory("~/MOSAIC")
 
 result <- run_MOSAIC(
   config     = get_location_config(iso = "ETH"),

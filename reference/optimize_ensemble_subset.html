@@ -65,7 +65,7 @@ weighting scheme."><meta property="og:image" content="https://institutefordiseas
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -216,9 +216,9 @@ changes which N's are evaluated and may select a slightly different
 <code><a href="make_mosaic_cluster.html">make_mosaic_cluster</a></code> or <code><a href="https://rdrr.io/r/parallel/makeCluster.html" class="external-link">parallel::makeCluster</a></code>) used to
 split the per-cell evaluation kernel across workers. <code>NULL</code> (default)
 runs serially. When supplied, the result is bit-for-bit identical to the
-serial path. Must be a <code>"PSOCK"</code> cluster (FORK is unsafe at this point
-in the pipeline). For trivially small problems the function falls back to
-serial regardless of <code>cl</code>.</p></dd>
+serial path. Must be a <code>"PSOCK"</code> cluster (a FORK cluster is unsafe; see
+Details). For trivially small problems the function falls back to serial
+regardless of <code>cl</code>.</p></dd>
 
 
 <dt id="arg-weighting">weighting<a class="anchor" aria-label="anchor" href="#arg-weighting"></a></dt>
@@ -301,8 +301,10 @@ identical to the historical implementation (Tier-2 parity).</p>
 result is bit-for-bit identical to the serial path (each worker runs the
 same kernel on a disjoint block of cells; the master scatters the per-cell
 central/quantile values back into the same <code>[i, j]</code> positions). FORK
-clusters are unsafe here (native reticulate/numba threads are loaded by
-this post-calibration point); pass a <code>"PSOCK"</code> cluster.</p></li>
+clusters are unsafe here: a forked worker copies the master process,
+including any thread pools its native libraries have started
+(data.table's OpenMP, Arrow, TensorFlow after a suitability fit), but
+none of their threads. Pass a <code>"PSOCK"</code> cluster.</p></li>
 <li><p><strong>Stride-then-refine</strong> (<code>stride</code>): with <code>stride &gt; 1L</code>,
 a coarse grid <code>seq(min_n, max_n, by = stride)</code> is evaluated first to
 locate the best N*, then a refinement bracket

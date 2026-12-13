@@ -183,13 +183,16 @@ Four cross-source rules keep one outbreak from being counted twice:
     the WHO annual total (`DATA_WHO_ANNUAL/who_afro_annual.csv`) or, for
     a country-year without an AFRO annual row, the positive year-to-date
     total of its WHO weekly rows, which accounts only for the weeks up
-    to WHO's last report of the year: it reconciles those weeks and any
-    imputed AI run that touches a WHO-reported week (Somalia 2026 in the
-    2026-09-18 AI snapshot: the AI spread the WHO epidemiological
-    update's 233 cases, which the three WHO weekly rows already report),
-    and leaves alone an imputed run that starts after WHO's last report
-    (Somalia's Africa CDC weeks of February-September 2026). AI
-    `inferred_zero` weeks are never emptied.
+    to WHO's last report of the year. The current year's annual total is
+    provisional and likewise accounts only for the weeks up to its
+    `last_epiwk` (without one, WHO's last weekly report of the year).
+    Such an account reconciles those weeks and any imputed AI run that
+    touches a WHO-reported week (Somalia 2026 in the 2026-09-18 AI
+    snapshot: the AI spread the WHO epidemiological update's 233 cases,
+    which the three WHO weekly rows already report), and leaves alone an
+    imputed run that starts after WHO's last report (Somalia's Africa
+    CDC weeks of February-September 2026). AI `inferred_zero` weeks are
+    never emptied.
 
 5.  **Inferred zeros next to a positive count.** An AI `inferred_zero`
     week within 28 days of another row of the country that reports cases

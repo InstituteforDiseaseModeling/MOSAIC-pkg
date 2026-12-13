@@ -21,7 +21,7 @@ The file extension determines which output format is used:
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -253,12 +253,12 @@ of individuals in vaccine compartment V2 for each location. Values must be in <c
 
 <dt id="arg-b-jt">b_jt<a class="anchor" aria-label="anchor" href="#arg-b-jt"></a></dt>
 <dd><p>A matrix of birth rates with rows equal to length(location_name) and columns equal to the daily
-sequence from date_start to date_stop.</p></dd>
+sequence from date_start to date_stop. Values must be finite.</p></dd>
 
 
 <dt id="arg-d-jt">d_jt<a class="anchor" aria-label="anchor" href="#arg-d-jt"></a></dt>
 <dd><p>A matrix of mortality rates with rows equal to length(location_name) and columns equal to the daily
-sequence from date_start to date_stop.</p><div class="section">
+sequence from date_start to date_stop. Values must be finite.</p><div class="section">
 <h3 id="vaccination">Vaccination<a class="anchor" aria-label="anchor" href="#vaccination"></a></h3>
 
 
@@ -268,11 +268,11 @@ source compartments.</p>
 
 
 <dt id="arg-nu-jt">nu_1_jt<a class="anchor" aria-label="anchor" href="#arg-nu-jt"></a></dt>
-<dd><p>A matrix of first-dose OCV vaccinations for each location and time step.</p></dd>
+<dd><p>A matrix of first-dose OCV vaccinations for each location and time step (finite, non-negative).</p></dd>
 
 
 <dt id="arg-nu-jt">nu_2_jt<a class="anchor" aria-label="anchor" href="#arg-nu-jt"></a></dt>
-<dd><p>A matrix of second-dose OCV vaccinations for each location and time step.</p></dd>
+<dd><p>A matrix of second-dose OCV vaccinations for each location and time step (finite, non-negative).</p></dd>
 
 
 <dt id="arg-phi-">phi_1<a class="anchor" aria-label="anchor" href="#arg-phi-"></a></dt>
@@ -294,8 +294,8 @@ source compartments.</p>
 <dt id="arg-nu-jt-sources">nu_jt_sources<a class="anchor" aria-label="anchor" href="#arg-nu-jt-sources"></a></dt>
 <dd><p>Character vector of compartment names eligible for first-dose vaccination
 (default <code>c("S", "E", "Isym", "Iasym", "R")</code>). Must be a non-empty subset of
-<code>c("S", "E", "Isym", "Iasym", "R")</code>. Passed to laser-cholera v0.12+ which draws
-first doses proportionally from all listed compartments.</p><div class="section">
+<code>c("S", "E", "Isym", "Iasym", "R")</code>, each named at most once. The engine draws
+first doses proportionally from all listed compartments, in the order given.</p><div class="section">
 <h3 id="infection-dynamics">Infection dynamics<a class="anchor" aria-label="anchor" href="#infection-dynamics"></a></h3>
 
 
@@ -401,7 +401,7 @@ between <code>chi_endemic</code> and <code>chi_epidemic</code>. Numeric scalar o
 
 <dt id="arg-delta-reporting-cases">delta_reporting_cases<a class="anchor" aria-label="anchor" href="#arg-delta-reporting-cases"></a></dt>
 <dd><p>Symptom-onset-to-surveillance reporting delay
-in days (non-negative integer). <em>Not</em> infection-to-report –
+in days (a single non-negative integer; required). <em>Not</em> infection-to-report –
 incubation is handled separately by the E compartment and <code>iota</code>.</p></dd>
 
 
@@ -419,11 +419,11 @@ between-location movement.</p>
 
 
 <dt id="arg-longitude">longitude<a class="anchor" aria-label="anchor" href="#arg-longitude"></a></dt>
-<dd><p>A numeric vector of longitudes for each location. Must be same length as location_name.</p></dd>
+<dd><p>A numeric vector of longitudes for each location, in [-180, 180]. Must be same length as location_name.</p></dd>
 
 
 <dt id="arg-latitude">latitude<a class="anchor" aria-label="anchor" href="#arg-latitude"></a></dt>
-<dd><p>A numeric vector of latitudes for each location. Must be same length as location_name.</p></dd>
+<dd><p>A numeric vector of latitudes for each location, in [-90, 90]. Must be same length as location_name.</p></dd>
 
 
 <dt id="arg-mobility-omega">mobility_omega<a class="anchor" aria-label="anchor" href="#arg-mobility-omega"></a></dt>
@@ -460,19 +460,19 @@ If beta_j0_tot and p_beta are provided, this will be validated against beta_j0_t
 
 
 <dt id="arg-a-j">a_1_j<a class="anchor" aria-label="anchor" href="#arg-a-j"></a></dt>
-<dd><p>Vector of sine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).</p></dd>
-
-
-<dt id="arg-a-j">a_2_j<a class="anchor" aria-label="anchor" href="#arg-a-j"></a></dt>
-<dd><p>Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).</p></dd>
-
-
-<dt id="arg-b-j">b_1_j<a class="anchor" aria-label="anchor" href="#arg-b-j"></a></dt>
 <dd><p>Vector of cosine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).</p></dd>
 
 
-<dt id="arg-b-j">b_2_j<a class="anchor" aria-label="anchor" href="#arg-b-j"></a></dt>
+<dt id="arg-a-j">a_2_j<a class="anchor" aria-label="anchor" href="#arg-a-j"></a></dt>
 <dd><p>Vector of cosine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).</p></dd>
+
+
+<dt id="arg-b-j">b_1_j<a class="anchor" aria-label="anchor" href="#arg-b-j"></a></dt>
+<dd><p>Vector of sine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).</p></dd>
+
+
+<dt id="arg-b-j">b_2_j<a class="anchor" aria-label="anchor" href="#arg-b-j"></a></dt>
+<dd><p>Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).</p></dd>
 
 
 <dt id="arg-p">p<a class="anchor" aria-label="anchor" href="#arg-p"></a></dt>
@@ -481,9 +481,9 @@ If beta_j0_tot and p_beta are provided, this will be validated against beta_j0_t
 
 <dt id="arg-alpha-">alpha_1<a class="anchor" aria-label="anchor" href="#arg-alpha-"></a></dt>
 <dd><p>FOI mixing exponent applied to the infectious term <code>(I/N)</code>
-(numeric in (0, 1]; 1 = well-mixed contacts). Dual-mode
-(laser-cholera v0.16.0+): a scalar applied uniformly across patches,
-or a per-location vector of length <code>length(location_name)</code>.</p></dd>
+(numeric in (0, 1]; 1 = well-mixed contacts). Dual-mode: a scalar
+applied uniformly across patches, or a per-location vector of length
+<code>length(location_name)</code>.</p></dd>
 
 
 <dt id="arg-alpha-">alpha_2<a class="anchor" aria-label="anchor" href="#arg-alpha-"></a></dt>
@@ -511,7 +511,9 @@ If beta_j0_tot and p_beta are provided, this will be validated against beta_j0_t
 
 <dt id="arg-psi-jt">psi_jt<a class="anchor" aria-label="anchor" href="#arg-psi-jt"></a></dt>
 <dd><p>Matrix of environmental suitability values (matrix with rows = length(location_name) and columns
-equal to the daily sequence from date_start to date_stop).</p></dd>
+equal to the daily sequence from date_start to date_stop). Values must be finite and in [0, 1], and
+each location needs a positive value on at least one day: the engine scales environmental
+transmission by suitability over its mean across time at that location.</p></dd>
 
 
 <dt id="arg-psi-star-a">psi_star_a<a class="anchor" aria-label="anchor" href="#arg-psi-star-a"></a></dt>
@@ -584,8 +586,8 @@ nrow=length(location_name), ncol=length(t).</p></dd>
 
 <dt id="arg-epidemic-peaks">epidemic_peaks<a class="anchor" aria-label="anchor" href="#arg-epidemic-peaks"></a></dt>
 <dd><p>Optional data.frame of observed epidemic peaks consumed by the
-peak-timing / peak-magnitude shape terms in <code><a href="calc_model_likelihood.html">calc_model_likelihood()</a></code> (R and
-the Python port in laser-cholera). Must contain two character columns:
+peak-timing / peak-magnitude shape terms in <code><a href="calc_model_likelihood.html">calc_model_likelihood()</a></code>.
+Must contain two character columns:
 <code>iso_code</code> (matching entries in <code>location_name</code>) and <code>peak_date</code>
 (ISO <code>YYYY-MM-DD</code> strings parseable by <code>as.Date</code>). NULL allowed; when
 NULL the peak shape terms contribute 0 to the likelihood.</p></dd>
@@ -604,20 +606,21 @@ determined by the file extension).</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="fu">make_simulation_config</span><span class="op">(</span></span></span>
-<span class="r-in"><span>     output_file_path <span class="op">=</span> <span class="st">"parameters.json"</span>,</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Two locations over 2024 (366 days). The config is returned and, because</span></span></span>
+<span class="r-in"><span><span class="co"># output_file_path is given, also written as JSON.</span></span></span>
+<span class="r-in"><span><span class="va">config</span> <span class="op">&lt;-</span> <span class="fu">make_simulation_config</span><span class="op">(</span></span></span>
+<span class="r-in"><span>     output_file_path <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"parameters.json"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>     seed <span class="op">=</span> <span class="fl">123</span>,</span></span>
-<span class="r-in"><span>     date_start <span class="op">=</span> <span class="st">"2024-12-01"</span>,</span></span>
+<span class="r-in"><span>     date_start <span class="op">=</span> <span class="st">"2024-01-01"</span>,</span></span>
 <span class="r-in"><span>     date_stop <span class="op">=</span> <span class="st">"2024-12-31"</span>,</span></span>
-<span class="r-in"><span>     location_name <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location A"</span>, <span class="st">"Location B"</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>     N_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location A"</span> <span class="op">=</span> <span class="fl">1000</span>, <span class="st">"Location B"</span> <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>     S_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location A"</span> <span class="op">=</span> <span class="fl">900</span>, <span class="st">"Location B"</span> <span class="op">=</span> <span class="fl">900</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>     E_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location A"</span> <span class="op">=</span> <span class="fl">0</span>, <span class="st">"Location B"</span> <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>     I_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location A"</span> <span class="op">=</span> <span class="fl">50</span>, <span class="st">"Location B"</span> <span class="op">=</span> <span class="fl">50</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>     R_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location A"</span> <span class="op">=</span> <span class="fl">50</span>, <span class="st">"Location B"</span> <span class="op">=</span> <span class="fl">50</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>     V1_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location A"</span> <span class="op">=</span> <span class="fl">0</span>, <span class="st">"Location B"</span> <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>     V2_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location A"</span> <span class="op">=</span> <span class="fl">0</span>, <span class="st">"Location B"</span> <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     location_name <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location_A"</span>, <span class="st">"Location_B"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     N_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location_A"</span> <span class="op">=</span> <span class="fl">1000</span>, <span class="st">"Location_B"</span> <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     S_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location_A"</span> <span class="op">=</span> <span class="fl">900</span>, <span class="st">"Location_B"</span> <span class="op">=</span> <span class="fl">900</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     E_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location_A"</span> <span class="op">=</span> <span class="fl">0</span>, <span class="st">"Location_B"</span> <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     I_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location_A"</span> <span class="op">=</span> <span class="fl">50</span>, <span class="st">"Location_B"</span> <span class="op">=</span> <span class="fl">50</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     R_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location_A"</span> <span class="op">=</span> <span class="fl">50</span>, <span class="st">"Location_B"</span> <span class="op">=</span> <span class="fl">50</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     V1_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location_A"</span> <span class="op">=</span> <span class="fl">0</span>, <span class="st">"Location_B"</span> <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     V2_j_initial <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Location_A"</span> <span class="op">=</span> <span class="fl">0</span>, <span class="st">"Location_B"</span> <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>     b_jt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span>data <span class="op">=</span> <span class="fl">0.0015</span>, nrow <span class="op">=</span> <span class="fl">2</span>, ncol <span class="op">=</span> <span class="fl">366</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>     d_jt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span>data <span class="op">=</span> <span class="fl">0.001</span>, nrow <span class="op">=</span> <span class="fl">2</span>, ncol <span class="op">=</span> <span class="fl">366</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>     nu_1_jt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span>data <span class="op">=</span> <span class="fl">0</span>, nrow <span class="op">=</span> <span class="fl">2</span>, ncol <span class="op">=</span> <span class="fl">366</span><span class="op">)</span>,</span></span>
@@ -632,7 +635,12 @@ determined by the file extension).</p>
 <span class="r-in"><span>     epsilon <span class="op">=</span> <span class="fl">0.05</span>,</span></span>
 <span class="r-in"><span>     mu_jt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.02</span>, <span class="fl">0.015</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>     rho <span class="op">=</span> <span class="fl">0.9</span>,</span></span>
+<span class="r-in"><span>     rho_deaths <span class="op">=</span> <span class="fl">0.4</span>,</span></span>
 <span class="r-in"><span>     sigma <span class="op">=</span> <span class="fl">0.5</span>,</span></span>
+<span class="r-in"><span>     chi_endemic <span class="op">=</span> <span class="fl">0.5</span>,</span></span>
+<span class="r-in"><span>     chi_epidemic <span class="op">=</span> <span class="fl">0.75</span>,</span></span>
+<span class="r-in"><span>     epidemic_threshold <span class="op">=</span> <span class="fl">1e-4</span>,</span></span>
+<span class="r-in"><span>     delta_reporting_cases <span class="op">=</span> <span class="fl">0</span>,</span></span>
 <span class="r-in"><span>     beta_j0_hum <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.05</span>, <span class="fl">0.03</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>     a_1_j <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.02</span>, <span class="fl">0.02</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>     a_2_j <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.01</span>, <span class="fl">0.01</span><span class="op">)</span>,</span></span>
@@ -648,7 +656,11 @@ determined by the file extension).</p>
 <span class="r-in"><span>     alpha_2 <span class="op">=</span> <span class="fl">1</span>,</span></span>
 <span class="r-in"><span>     beta_j0_env <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.02</span>, <span class="fl">0.04</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>     theta_j <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.6</span>, <span class="fl">0.7</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>     psi_jt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span>data <span class="op">=</span> <span class="fl">0</span>, nrow <span class="op">=</span> <span class="fl">2</span>, ncol <span class="op">=</span> <span class="fl">366</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     psi_jt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span>data <span class="op">=</span> <span class="fl">0.5</span>, nrow <span class="op">=</span> <span class="fl">2</span>, ncol <span class="op">=</span> <span class="fl">366</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     psi_star_a <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     psi_star_b <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     psi_star_z <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>     psi_star_k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>     zeta_1 <span class="op">=</span> <span class="fl">0.5</span>,</span></span>
 <span class="r-in"><span>     zeta_2 <span class="op">=</span> <span class="fl">0.4</span>,</span></span>
 <span class="r-in"><span>     kappa <span class="op">=</span> <span class="fl">10</span><span class="op">^</span><span class="fl">5</span>,</span></span>
@@ -659,7 +671,14 @@ determined by the file extension).</p>
 <span class="r-in"><span>     reported_cases    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="cn">NA</span>, nrow<span class="op">=</span><span class="fl">2</span>, ncol<span class="op">=</span><span class="fl">366</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>     reported_deaths   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="cn">NA</span>, nrow<span class="op">=</span><span class="fl">2</span>, ncol<span class="op">=</span><span class="fl">366</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Validating parameter values...</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> All parameters have passed config checks.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Cleaning parameter list for output...</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> JSON file successfully written to: /tmp/RtmpWwZVSD/parameters.json</span>
+<span class="r-in"><span><span class="va">config</span><span class="op">$</span><span class="va">location_name</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Location_A" "Location_B"</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">config</span><span class="op">$</span><span class="va">psi_jt</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1]   2 366</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

@@ -1,5 +1,529 @@
 # Changelog
 
+## MOSAIC 2.0.0
+
+Fixes from the December 2026 red-team review, made before the package is
+shelved. This is a major release because 26 exported functions that
+nothing used any more are removed (see Removed functions). The default
+data objects are unchanged except `epidemic_peaks`, which drops two
+Nepal rows; `config_default` v8.0, `priors_default` v19.0 and the
+shipped psi (psi E) are the same. Caches of psi fits built before 2.0.0
+are no longer reused (see Environmental suitability).
+
+Changes that can stop code that ran before: - the removed functions, and
+[`plot_model_ensemble()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_ensemble.md)’s
+removed `mask_final_deaths_step` argument; - the location names “all”,
+“global” and any name ending in “\_all” are reserved; -
+[`make_simulation_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_simulation_config.md)
+refuses every value
+[`run_simulation()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_simulation.md)
+would refuse anyway; - `run_MOSAIC(resume = TRUE)` refuses a directory
+whose `environment.json` lacks the current engine-semantics stamp.
+
+### Removed functions
+
+- The 1.4.0 deprecations `calc_model_convergence_status()`,
+  `plot_model_convergence_status()` and `calc_bookend_batch_size()`: use
+  [`calc_convergence_status()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_convergence_status.md)
+  and the calibration report.
+- `calculate_kl_divergence()`: use
+  [`calc_kl_divergence()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_kl_divergence.md).
+- `plot_model_parameters()`.
+- `plot_shedding_rate()`, which always failed with “object ‘delta_max’
+  not found”.
+- `run_LASER()`, `run_laser()`, `make_LASER_config()` and
+  `get_default_LASER_config()`. Since 0.70.0 they only raised an error
+  naming
+  [`run_simulation()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_simulation.md),
+  [`make_simulation_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_simulation_config.md)
+  and
+  [`get_default_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_default_config.md).
+- Utilities with no remaining use: `load_or_install_packages()`,
+  `batch_clean_json()`, `detect_sampled_parameters_from_configs()`,
+  `store_sampling_metadata()`, `extract_sampling_metadata()`,
+  `pgompertz()`, `make_lagged_data()`, `generate_country_grid_dist()`,
+  `read_hdf5_to_list()`, `read_yaml_to_list()`, `inv_logit()` (use
+  [`stats::plogis()`](https://rdrr.io/r/stats/Logistic.html)),
+  `get_greek_unicode()`, `plot_effective_range()` and
+  `get_effective_aic_range()`.
+- `sim_convert_oracle_dump()` and `sim_convert_tier_a_dump()`, which
+  turned raw dumps of the Python laser-cholera oracle into the replay
+  fixtures. Their only input came from development scripts that were not
+  kept, so they could not run from a clone.
+  `tests/testthat/fixtures/ORACLE.md` documents the frozen fixtures,
+  their binary format and what rebuilding one would take;
+  [`sim_read_fixture()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sim_fixture.md)
+  and the draw-site map stay.
+
+### Calibration (`run_MOSAIC()`)
+
+- A run in which no simulation has a finite likelihood now completes
+  with a RED `summary.json` (“Run failed: no usable draws”) and
+  `calibration_diagnostics.json`, instead of stopping with “No rows
+  found in quantiles file”. This holds for fresh and resumed runs. Such
+  a run logs 0 ensemble members instead of “NA members”.
+- An adaptive run (`n_simulations = NULL`) in which every draw fails now
+  stops after `min_batches_adaptive` batches instead of running to
+  `max_simulations_total`. The log and the “no finite likelihood”
+  message quote the first worker error, which used to be lost on
+  parallel workers.
+- The log’s batch line now separates the outcomes, e.g. “Batch 3
+  complete in 2.3 minutes: 987/1000 simulations with a finite likelihood
+  (98.7%), 11 with a non-finite likelihood, 2 failed”. It used to call
+  every simulation whose row was written “successful”, including rows
+  with an NA or -Inf likelihood, so a run in which every engine run
+  failed reported 100% success. `summary.json`’s
+  `n_simulations_successful` and `run_state.json`’s `sims_completed`
+  still count the simulations with a row on disk.
+- A PSOCK worker that dies is never sent more work in later batches, and
+  its task goes to the remaining workers. Previously the run aborted
+  with “error writing to connection”, and macOS sessions could crash.
+  Shutting down a cluster with a dead worker now also stops the workers
+  after it.
+- `run_MOSAIC(cluster = )`: workers of the supplied cluster that have
+  died (e.g. in an earlier run) are left out with a warning, instead of
+  the run stopping with “error reading from connection”. If every worker
+  has died, the run stops with an error that says so.
+- `run_MOSAIC(resume = FALSE)` into a directory holding an earlier run
+  now moves that run’s `samples.parquet` to
+  `2_calibration/samples_stale_<time>/` and removes its outputs, resume
+  checkpoint and `run_state.json` before sampling. A run interrupted
+  while sampling therefore no longer looks finished, `resume = TRUE` can
+  continue it, and a resume after a kill in the new run’s first batch no
+  longer restores the earlier run’s batch count and convergence history.
+- VM launch scripts resume an interrupted run instead of wiping it;
+  `launch_mosaic_individual.R` prints the “Country i/n” header again.
+- [`get_location_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_location_config.md)
+  and
+  [`get_location_priors()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_location_priors.md)
+  accept non-ISO location names (e.g. “MOZ_Cabo_Delgado”); ISO3 codes
+  still work in any case.
+  [`get_location_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_location_config.md)
+  subsets `beta_jt_multiplier`, and keeps a location parameter given as
+  one value for all locations as that one value
+  (e.g. `epidemic_threshold` in
+  `config_simulation_epidemic`/`_endemic`); it used to become NA at
+  every selected location but the first, which made
+  [`run_simulation()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_simulation.md)
+  fail.
+- [`make_mosaic_cluster()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_mosaic_cluster.md)
+  stops its workers when their setup fails.
+- [`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
+  and the other functions that read the package datasets work when
+  MOSAIC is loaded but not attached:
+  [`MOSAIC::run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
+  without
+  [`library(MOSAIC)`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/)
+  used to stop with “object ‘estimated_parameters’ not found”.
+- [`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
+  rejects removed (`dask_spec`) and unknown arguments before it reads
+  the config.
+- `run_MOSAIC(resume = TRUE)` checks a run directory by the
+  engine-semantics stamp in its `environment.json`. A directory without
+  the current stamp, or with draws but no `environment.json`, is refused
+  with a message saying why; this covers every run made before 0.100.0.
+  The “engine guard was SKIPPED” warning is gone.
+- `environment.json` writes missing values as JSON `null` instead of the
+  string “NA”, and its git block always lists every field (`null` when a
+  value cannot be read).
+- Location names “all”, “global” and any name ending in “\_all” (any
+  case) are reserved: they collided with output file names, so files
+  were overwritten and locations dropped from the posterior predictive
+  checks. Names that cannot be encoded in Latin-1 raise a warning,
+  because they print as dots in the PDFs.
+- `run.log` records the post-calibration warnings (they used to reach
+  only the console) and names the figure groups that could not be drawn.
+  The reported runtime now includes post-calibration and the figures,
+  and is the same number in `run.log`, `summary.json` and the returned
+  object.
+
+### Calibration report and figures
+
+- The report title stays within 80 characters for long location lists.
+- Report page 3 shades each channel up to its first scored day, so a
+  deaths panel scored from a later date is no longer blank without
+  explanation. `calibration_diagnostics.json` gains the optional field
+  `run.score_start`; files without it render as before.
+- A current run whose diagnostics file is missing is no longer labelled
+  “made before MOSAIC 1.4.0”.
+- When the KL divergence cannot be computed (posterior Kish ESS below
+  20), the posterior detail figures cover every sampled parameter and
+  say why the KL is missing, and `kl_summary.withheld` counts every
+  parameter without a band. Before, only the fixed parameters got
+  (empty) figures and the report read “0 / 0 / 0”.
+- [`render_MOSAIC_figures()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/render_MOSAIC_figures.md)
+  returns the figures that could not be drawn in a `"failures"`
+  attribute of its usual result. By-design skips (the mobility figures
+  of a one-location run, trajectories when they were not captured) are
+  messages, not failures.
+- Prediction captions and the glossary explain that the central line is
+  engine-level and the bands observation-level, so on sparse deaths the
+  line can lie above a band of 0.
+  [`?run_MOSAIC`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
+  lists every file a run writes.
+- The windowed-metrics panel shows R² on its axis and “n/a” where it is
+  undefined; the trajectory subtitle fits the page; the ggplot2 4.0
+  [`geom_errorbarh()`](https://ggplot2.tidyverse.org/reference/geom_linerange.html)
+  deprecation messages are gone.
+- The posterior detail pages draw parameters whose values are all
+  negative (their panels were empty) and keep the histogram bins within
+  the axis limits, so re-rendering a run no longer prints “Removed rows”
+  warnings.
+- The report describes the fit metrics as computed on each channel’s
+  scored days, not “after the burn-in”. The metric glossary is version
+  2.0.0.
+- [`plot_model_ensemble()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_ensemble.md)
+  loses `mask_final_deaths_step`, which only mattered for laser-cholera
+  output. An ensemble without an `artifact_mask` is now scored with its
+  final deaths step, which is what
+  [`calc_model_ensemble()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_ensemble.md)
+  records by default, so
+  [`optimize_ensemble_subset()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/optimize_ensemble_subset.md)
+  on such a hand-built object reports slightly different deaths metrics.
+  Every ensemble
+  [`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
+  builds carries its own mask, so runs do not change.
+- [`plot_ENSO_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_ENSO_data.md)
+  no longer warns about a numeric value on a Date axis. Its help page
+  describes the one panel it draws (it described facets) and says it
+  returns the plot invisibly.
+
+### Statistics
+
+- `parameter_sensitivity.csv`: HSIC is computed on distinct posterior
+  draws (at most the ensemble’s Kish ESS) instead of a with-replacement
+  resample. That resample flagged nearly every parameter as significant.
+  Expect far fewer significant parameters; `n_used` reports the draws
+  actually used.
+- [`calc_outbreak_onset()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_outbreak_onset.md)
+  returns the empty table with a warning when a series has too few
+  reported weeks to smooth, instead of stopping.
+  [`est_outbreak_onsets()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_outbreak_onsets.md)
+  therefore completes for the other locations.
+- [`calc_weight_health()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_weight_health.md)
+  and the calibration_diagnostics schema describe the flat-likelihood
+  rule as applied: the untempered ESS share is at least `flat_ess_frac`
+  and the untempered ESS is at least 20. It is null only with fewer than
+  two valid draws.
+- [`calc_model_ess_parameter()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_ess_parameter.md)
+  documentation: the per-parameter ESS is a diagnostic and has gated
+  nothing since 1.4.0.
+- Every effective sample size now goes through
+  [`calc_model_ess()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_ess.md)
+  ([\#81](https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/issues/81)):
+  the KL-divergence check, the parameter ESS cap, the posterior-quantile
+  ESS warning and the Gibbs-weights message. The best-fit member
+  selection keeps its running-sum ESS, which is the same quantity in
+  O(n).
+- [`calc_model_ess()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_ess.md)
+  divides the weights by the largest before summing, so weights of any
+  size (1e200, 1e-200, unnormalised exponentiated log-likelihoods) no
+  longer give NaN or an error, the perplexity ESS no longer returns NaN
+  when some weights are tiny next to the others, and n equal weights
+  give exactly n. With `na_rm = FALSE` a missing weight gives NA instead
+  of an error. On real runs values change only beyond the tenth
+  significant digit.
+- The KL-divergence checks treat an effective sample size of 20 up to
+  rounding as 20 everywhere: the posterior KL, the posterior-quantiles
+  warning and the posterior detail subtitle use the same tolerance as
+  [`calc_kl_divergence()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_kl_divergence.md).
+  Exactly 20 equal weights could give an NA KL before.
+- The medoid documentation says what the medoid distance measures: every
+  day from the scored start to the end of the simulation. Forecast days
+  and days without observations count on purpose, because the medoid
+  stands in for the ensemble in scenario projections.
+- A new test pins the orientation of the mobility matrix `pi_ij` (rows
+  are origins, columns destinations) in the engine and in
+  [`calc_spatial_hazard()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_spatial_hazard.md),
+  with a three-location example worked by hand
+  ([\#15](https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/issues/15)).
+  The orientation was already correct.
+
+### Priors and initial conditions
+
+- [`sample_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sample_parameters.md)
+  with `ic_moment_match = TRUE` now seeds E and the total I at the
+  stocks the engine holds in balance with the first case week.
+  Previously E = λ/ι and I counted only the symptomatic arm. The anchor
+  week must start within the first 28 days; a location with no case by
+  then keeps its prior E and I. Seeds are about 1.4x (E) and 1.5x (I)
+  larger. The option is off by default.
+- [`est_initial_E_I_location()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_initial_E_I_location.md)
+  now counts the onsets that join I on the start date. Under constant
+  incidence I equals the engine’s stock, about 1.23x larger at the prior
+  centres; E is unchanged. `priors_default` picks this up at its next
+  rebuild.
+- [`sample_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sample_parameters.md)
+  now warns, once per parameter and location, when a location prior
+  returns NA and the config value is kept. Previously this was a message
+  shown only with `verbose = TRUE`.
+- [`check_sampled_parameter()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/check_sampled_parameter.md)
+  now reports `expected_mean` for lognormal priors given as (mean, sd),
+  location lognormal priors and truncated-normal priors, truncation
+  included. These were NA.
+- [`sample_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sample_parameters.md)
+  no longer needs a MOSAIC root directory.
+- [`sample_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sample_parameters.md),
+  `priors_default` and
+  [`est_seasonal_dynamics()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_seasonal_dynamics.md)
+  document how often a sampled seasonal pattern dips below zero (about a
+  third of prior draws; 0 to 72% by location) and what the model does
+  then: no human-to-human transmission on those days. Sampling is
+  unchanged.
+- The
+  [`est_initial_R()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_initial_R.md)
+  example runs in about a second (one location, 50 draws) instead of
+  about 2.7 hours. The
+  [`est_initial_V1_V2()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_initial_V1_V2.md)
+  documentation describes how doses given before the start date are
+  scaled, without engine history.
+- Documentation: `config_default` no longer says `nu_2_jt` is zero after
+  2022 (v8.0 has 4.83M second-round doses then: Zambia, DRC,
+  Mozambique);
+  [`est_vaccination_rate()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_vaccination_rate.md)
+  and `nu_1_jt`/`nu_2_jt` are described as OCV doses per day
+  ([\#49](https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/issues/49)).
+
+### Simulation and configuration
+
+- [`run_simulation()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_simulation.md)’s
+  `beta_jt_human` output and the spatial hazard now carry the human
+  transmission rate the engine actually applied, never below zero. Where
+  a sampled seasonal pattern dips below zero the engine already had no
+  human-to-human transmission, but the exported rate was negative there
+  and the spatial hazard negative or several times too large. Dynamics,
+  random draws and likelihoods are unchanged; replay mode keeps the
+  laser-cholera values. `spatial_hazard_ensemble.rds` files from earlier
+  runs carry the old values where members had a negative seasonal
+  pattern.
+- [`make_simulation_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_simulation_config.md)
+  requires `delta_reporting_cases` (a missing value used to be dropped,
+  and
+  [`run_simulation()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_simulation.md)
+  then stopped). `psi_jt` must be finite and within \[0, 1\], and a
+  location whose `psi_jt` is 0 on every day stops with advice to set its
+  `beta_j0_env` to 0 instead. It now refuses every value the engine
+  refuses, naming the field: non-finite `b_jt`/`d_jt`, negative or
+  non-finite `nu_1_jt`/`nu_2_jt`, duplicate `nu_jt_sources`,
+  out-of-range coordinates, non-finite rates and harmonics, and
+  `date_stop` before `date_start`; an NA or a vector given for a scalar
+  names the field too. Valid configurations, the shipped ones included,
+  are unchanged. Its example now runs.
+- Documentation: `a_1_j`/`a_2_j` are the cosine and `b_1_j`/`b_2_j` the
+  sine coefficients of the seasonal term.
+- [`convert_matrix_to_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/convert_matrix_to_config.md)
+  no longer drops the scalars whose names end in `_<digit>` (`phi_1`,
+  `gamma_2`, `zeta_1`, …).
+
+### Data ingestion
+
+- [`get_elevation()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_elevation.md)
+  returns the elevation table it writes (invisibly); it returned NULL. A
+  country with no DEM values is skipped instead of being written as NaN
+  or NA.
+- The country shapefile writers
+  ([`download_africa_shapefile()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/download_africa_shapefile.md))
+  save attributes as UTF-8 and whole-number columns as integers.
+  Non-Latin names (17 of the 168 columns) were written as “?”, and GDAL
+  printed 58 field-width warnings. Existing files are rewritten at the
+  next refresh.
+- [`process_enso_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/process_enso_data.md)
+  warns when a compile’s Niño 3/3.4/4 rows are BOM’s relative indices
+  (labelled observed with no NMME model, about 1 °C below NOAA), naming
+  the indices and dates. The values are still written unchanged. A
+  missing compiled file is now an error and nothing is written.
+- [`process_cholera_surveillance_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/process_cholera_surveillance_data.md):
+  the current year’s WHO annual total now covers only the weeks up to
+  its `last_epiwk` (WHO’s last weekly report if that is missing). A
+  year-to-date total no longer cuts imputed weeks reported after it. The
+  shipped combined files do not change.
+- [`process_WHO_annual_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/process_WHO_annual_data.md):
+  a failed dashboard download that falls back to earlier snapshots is
+  now a warning.
+- [`process_cholera_surveillance_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/process_cholera_surveillance_data.md)
+  and
+  [`process_AI_cholera_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/process_AI_cholera_data.md)
+  stop when a week is keyed on a day other than Monday. Such weeks used
+  to vanish from the combined files.
+- [`process_CFR_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/process_CFR_data.md):
+  when the Nelder-Mead Beta fit to a CFR interval stops without
+  converging (simplex degeneracy on large counts), a BFGS polish from
+  that point finishes the fit, instead of falling back to the Jeffreys
+  posterior with a warning. Fits that converged are unchanged, and the
+  shapes for the current CFR table are bit-identical.
+- [`download_EMDAT_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/download_EMDAT_data.md):
+  an API pull that ends short of the API’s reported total is an error,
+  and nothing is written or logged. Portal and Dataverse downloads are
+  written atomically.
+- `epidemic_peaks` and `model/input/param_epidemic_peaks.csv` drop two
+  Nepal peaks (now 223 rows). `config_default` is unchanged.
+
+### Environmental suitability
+
+- [`est_suitability()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_suitability.md):
+  a seed now reproduces its psi fit. Keras 3 draws its
+  weight-initializer and dropout seeds from Python’s `random` module,
+  which was not seeded, so seeds controlled nothing; the earlier
+  explanation, non-deterministic recurrent dropout, was wrong. The fit
+  now calls
+  [`keras3::set_random_seed()`](https://keras3.posit.co/reference/set_random_seed.html).
+  The same seed gives the same fit within and across processes with the
+  same TensorFlow thread configuration. Shipped psi (psi E) is
+  unchanged.
+- The psi-cache algorithm version is now 2.0.0. It stayed at 0.100.0
+  through the psi changes of v0.100.0-v0.102.0. Caches built before
+  2.0.0 are no longer reused by `run_rolling_cv(psi_cache =)`; rebuild
+  them with
+  [`prefit_rolling_cv_psi()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/prefit_rolling_cv_psi.md).
+- [`est_suitability()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_suitability.md)
+  stops at the start, with an install hint, when Python TensorFlow
+  cannot be imported. When every seed fails, the error names the first
+  seed’s error.
+- [`est_suitability()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_suitability.md)
+  (both architectures), its internal keras fitting helpers and
+  [`impute_flood_probability()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/impute_flood_probability.md),
+  [`impute_cyclone_probability()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/impute_cyclone_probability.md)
+  and
+  [`impute_drought_probability()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/impute_drought_probability.md)
+  stop at once with an install hint when keras3 or mgcv is missing. The
+  `lstm_v2_hierarchical_film` message now names
+  `install.packages('keras3')`;
+  [`install_dependencies()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/install_dependencies.md)
+  sets up only the Python side.
+- psi output files: unobserved weeks are NA, not 0, in `cases` and
+  `cases_binary` (`data_psi_suitability.csv`, day and week files). psi
+  is unchanged.
+- [`check_psi_amplitude()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/check_psi_amplitude.md)
+  no longer flags the amplitude ceiling’s documented overshoot (≤ 0.03
+  above `amp_range[2]`) as “inflated”. It reports countries whose model
+  output is already flat (pinned at the ensemble’s 0.01 clamp) as flat
+  model output, not as a bias-correction problem.
+- [`compile_suitability_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/compile_suitability_data.md)
+  warns about MOSAIC locations with no climate data, and
+  `data-raw/make_config_default.R` stops when a modeled location has no
+  psi.
+- Docs:
+  [`est_suitability()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_suitability.md)
+  `@return` corrected; `model/README_psi_provenance.md` now documents
+  psi E.
+- The psi manifest (`psi_suitability_config.json`) records a source
+  panel under the user’s home directory as `~/...`, so a refit no longer
+  writes the user name into it. The panel’s md5, size and mtime are
+  still read from the file.
+
+### Documentation and examples
+
+- Help-page examples now run as written on 53 pages: undefined inputs
+  are defined and the removed `est_epidemic_peaks(method=)` argument is
+  gone;
+  [`plot_ENSO_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_ENSO_data.md)
+  gets the missing `frequency = "weekly"` and
+  [`get_elevation()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_elevation.md)’s
+  argument order is fixed;
+  [`make_simulation_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_simulation_config.md)
+  gets every required field; location parameters carry their location
+  suffix (e.g. `tau_i_ETH`); run-output examples read from the
+  [`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
+  output layout (`1_inputs/`, `2_calibration/`, `3_results/`) and write
+  to [`tempdir()`](https://rdrr.io/r/base/tempfile.html).
+- [`?run_MOSAIC`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md):
+  the draws are listed as `2_calibration/samples.parquet`, and the
+  example no longer sets a nonexistent `config$population_size`.
+- Installation: a Basic setup is told to set a project root (any
+  directory) before
+  [`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md).
+  The developer setup now clones enso-data, open-meteo-pipeline and
+  ai-cholera-data-mining, and the article says which repositories are
+  private.
+- Deployment: describes what `setup_mosaic_minimal.sh` skips and
+  installs, warns that both VM scripts delete `~/.virtualenvs`,
+  `~/.conda` and `~/.local/share/r-miniconda`, and the parallel example
+  sets the root.
+- Running simulations: the multi-location figure is re-rendered for the
+  2018-2027 `config_default`.
+- `inst/examples/simulate_outbreak_settings.R` warns when a setting has
+  no cases after its first 90 days. Its sporadic and rare settings are
+  re-tuned for the per-capita environmental dose: they now show small
+  clusters at each flood, and years of near-silence followed by one
+  large outbreak, instead of dying out in their first days.
+  `build_regime_config()` gains `kappa` and `decay_shape_1` arguments;
+  the other three settings are unchanged.
+- The examples of 26 more help pages run under R CMD check instead of
+  sitting in `\dontrun{}`. They write only under
+  [`tempdir()`](https://rdrr.io/r/base/tempfile.html) and remove what
+  they write.
+- [`plot_model_parameter_sensitivity()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_parameter_sensitivity.md):
+  the `n_samples` documentation describes the current draw rule.
+- VM setup scripts: `setup_mosaic_minimal.sh` installs `remotes` before
+  using it, and the step labels of both scripts are corrected.
+
+### Package maintenance
+
+- [`read_json_to_list()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/read_json_to_list.md)
+  reads gzipped JSON again. Every `.json.gz` had failed since v0.70.0
+  with “can only read from a binary connection”.
+- The
+  [`process_AI_cholera_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/process_AI_cholera_data.md)
+  help page no longer trips the escaped-percent guard that failed CI on
+  1.9.1.
+- Dependencies: `remotes` is no longer imported; Suggests drops
+  shinyWidgets, tensorflow, ggExtra and gtools, which nothing used. 62
+  [`requireNamespace()`](https://rdrr.io/r/base/ns-load.html) calls
+  whose result was never checked are gone (all on Imports packages).
+- [`attach_mosaic_env()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/attach_mosaic_env.md),
+  [`use_mosaic_env()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/use_mosaic_env.md)
+  and
+  [`install_dependencies()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/install_dependencies.md)
+  no longer print reticulate’s “RETICULATE_PYTHON … will be ignored”
+  warning.
+- The package no longer ships the benchmark suite (`inst/bench`; run it
+  from a source checkout) or the finished one-off trajectory backfill
+  script, so the tarball is about 1.1 MB smaller.
+  `inst/bench/run_matrix.sh` takes its arms as arguments (or from
+  `BENCH_ARMS`) instead of hard-coded paths, and measures the installed
+  MOSAIC when given none.
+- The VM documents and the psi run manifest no longer contain VM user
+  names, host names or IP addresses; they use the `dugong` and
+  `hedgehog` ssh aliases.
+- Comments and help pages no longer describe the removed Python engine
+  as current; the engine’s provenance (a port of laser-cholera 0.16.1,
+  checked draw for draw by replay mode) and the migration record in
+  `dev/` are kept.
+- Development notes moved to `dev/` (`migrate-laser-r.md`,
+  `pipeline-performance-plan.md`); `plan-review.md` and
+  `claude/v0101_gate/PLAN.md` are removed, and `.Rbuildignore` and
+  `.gitignore` are tidied. The built package’s contents are unchanged.
+- The calibration-report test fixtures can be regenerated from the
+  repository:
+  `Rscript dev/fixtures/make_calibration_report_fixtures.R <output_dir>`,
+  run from the package root, writes
+  `calibration_diagnostics_{MOZ,multi,edge}.json` with the package’s
+  stub-run test helpers.
+- The output contract and the convergence design are in the repository
+  as `dev/specs/SCHEMA_v2.md` and `dev/specs/SPEC_CONVERGENCE.md`, and
+  the code, tests and `inst/extdata/` files that cite them point there.
+  Every other pointer into the author’s untracked working folder now
+  states the finding, number or published reference in place, or says
+  the file is not in the repository.
+- `data-raw/make_config_default.R` and `data-raw/make_region_maps.R`
+  resolve the project root as `~/MOSAIC` rather than one author’s path.
+- CI: no nightly run. Starting the R-CMD-check workflow by hand runs the
+  slow tier, the integration test and the Python-environment check.
+  `actions/checkout` v5, the gh-pages deploy action v4 and
+  `setup-miniconda` v4 (Node 24); dead macOS environment exports
+  removed. The R-CMD-check workflow no longer installs `mobility`: its
+  `rjags` dependency needs JAGS 5, which neither runner has, so the
+  failed install logged two `##[error]` lines on every macOS run.
+- Tests: the cluster timing checks no longer fail on slow or loaded
+  machines, and the teardown tests wait for workers to exit instead of
+  sleeping a fixed time. The
+  [`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
+  “nothing scorable” guard and the PSOCK closure-payload guard now run
+  instead of always skipping, and skips that could never fire are gone.
+  72 test warnings are silenced or asserted, rprojroot is no longer
+  used, and there are new tests for the Suggests guards, the CFR fit and
+  `.gz` reading.
+
 ## MOSAIC 1.9.1
 
 - [`process_AI_cholera_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/process_AI_cholera_data.md)
@@ -201,7 +725,7 @@ dispersion panel trend and the likelihood implementation tag.
     [`calc_model_posterior_quantiles()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_posterior_quantiles.md);
   - [`calc_model_ess_parameter()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_ess_parameter.md),
     the weight health and the sensitivity descriptions;
-  - [`plot_model_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_parameters.md),
+  - `plot_model_parameters()`,
     [`plot_model_posteriors_detail()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_posteriors_detail.md)
     and the correlation and sensitivity plot labels;
   - [`convert_matrix_to_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/convert_matrix_to_config.md),
@@ -973,13 +1497,11 @@ output contract: `claude/plan_convergence/SCHEMA_v2.md`.
 - **Deprecated functions** (warn once per session; removed next
   release):
 
-  - [`calc_model_convergence_status()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_convergence_status.md)
-    and
-    [`plot_model_convergence_status()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_convergence_status.md):
-    use
+  - `calc_model_convergence_status()` and
+    `plot_model_convergence_status()`: use
     [`plot_model_calibration_report()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_calibration_report.md).
-  - [`calc_bookend_batch_size()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_bookend_batch_size.md):
-    keeps its 1.3.0 signature and behaviour, but
+  - `calc_bookend_batch_size()`: keeps its 1.3.0 signature and
+    behaviour, but
     [`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
     no longer calls it.
 
@@ -1227,13 +1749,12 @@ summary fields and the auto-mode stopping rule are not (see below).
     the binding criterion.
   - The growth model fits linear and sqrt and uses the better R^2,
     linear on a tie, in both the calibration phase and
-    [`calc_bookend_batch_size()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_bookend_batch_size.md).
-    The coarsened ESS is linear in the number of draws (R^2 0.995-1.000
-    against 0.955-0.978 for sqrt on MOZ, KEN, COD, SOM, NER). The old
-    bookend rule picked sqrt unless linear won by 0.03.
+    `calc_bookend_batch_size()`. The coarsened ESS is linear in the
+    number of draws (R^2 0.995-1.000 against 0.955-0.978 for sqrt on
+    MOZ, KEN, COD, SOM, NER). The old bookend rule picked sqrt unless
+    linear won by 0.03.
   - When the ESS is not monotone (a much better draw concentrates the
-    weights, as in UGA) or the fit is poor,
-    [`calc_bookend_batch_size()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_bookend_batch_size.md)
+    weights, as in UGA) or the fit is poor, `calc_bookend_batch_size()`
     returns batch size 0 (`"low_confidence"` now returns 0 instead of
     500), and the run takes `batch_size_adaptive`, capped by
     `max_batch_predictive` and `max_simulations_total`.
@@ -5141,22 +5662,18 @@ migration left behind.
 
 #### Breaking changes
 
-- **[`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-  is now
+- **`run_LASER()` is now
   [`run_simulation()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_simulation.md)**,
-  **[`make_LASER_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-  is now
+  **`make_LASER_config()` is now
   [`make_simulation_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_simulation_config.md)**,
-  and
-  **[`get_default_LASER_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-  is gone** in favour of the identical
+  and **`get_default_LASER_config()` is gone** in favour of the
+  identical
   [`get_default_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_default_config.md)
   (the two were byte-for-byte duplicates and neither had a caller). The
   old names are kept as stubs that raise an error naming the new one –
   not as silent aliases, which is how a dead name survives for years.
   Arguments and behaviour are unchanged. The lowercase alias
-  [`run_laser()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-  is likewise a stub.
+  `run_laser()` is likewise a stub.
 - **The engine’s internals are `sim_*`, not `laser_*`.**
   `laser_params()` -\>
   [`sim_params()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sim_params.md),
@@ -5300,11 +5817,10 @@ keras3 environmental- suitability model, which is unchanged.
 
 ### The R engine is now the engine
 
-[`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-runs the pure-R transmission model. It was a `reticulate` bridge to
-`laser.cholera.metapop.model`; it is now the R engine itself, and for
-the first time it is the package’s **only** engine entry point. It was
-not one before:
+`run_LASER()` runs the pure-R transmission model. It was a `reticulate`
+bridge to `laser.cholera.metapop.model`; it is now the R engine itself,
+and for the first time it is the package’s **only** engine entry point.
+It was not one before:
 [`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)’s
 simulation worker,
 [`calc_model_ensemble()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_ensemble.md)’s
@@ -5312,14 +5828,12 @@ per-task worker and
 [`calc_Reff()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_Reff.md)’s
 re-simulation each imported the Python module and called `run_model()`
 directly, so “the engine call site” was four places that had to be kept
-in step. All four now go through
-[`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md).
+in step. All four now go through `run_LASER()`.
 
 #### Breaking changes
 
-- **[`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-  returns an R list, not a Python object.** The shape is unchanged –
-  `$params`, `$results`, `$seed`, with `$results` holding
+- **`run_LASER()` returns an R list, not a Python object.** The shape is
+  unchanged – `$params`, `$results`, `$seed`, with `$results` holding
   `[location, time]` matrices – so `model$results$reported_cases` still
   works, but
   [`reticulate::py_to_r()`](https://rstudio.github.io/reticulate/reference/r-py-conversion.html)
@@ -5330,9 +5844,9 @@ in step. All four now go through
   Python engine returned a bare length-`nticks` vector. Callers that
   already handled both are unaffected.
 - **`visualize`, `pdf`, `outdir` and `py_module` are gone** from
-  [`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md).
-  They drove the Python engine’s matplotlib Analyzer or passed in a
-  pre-imported module; supplying one now raises an error naming it.
+  `run_LASER()`. They drove the Python engine’s matplotlib Analyzer or
+  passed in a pre-imported module; supplying one now raises an error
+  naming it.
 - [`make_mosaic_cluster()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_mosaic_cluster.md)
   no longer imports `laser.cholera` into each worker, and no longer
   loads `reticulate` there. This was scheduled for the dependency
@@ -5347,13 +5861,11 @@ in step. All four now go through
 
 - **[`run_fit_sandbox()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_fit_sandbox.md)
   was broken and no test could see it.** It called its runner with
-  `visualize`/`pdf`/`outdir`, which
-  [`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-  had already started rejecting – but every test in the file stubs the
-  runner, and the stubs accepted those arguments. The call is fixed, and
-  a new test asserts the sandbox only ever passes arguments that are
-  formals of the real
-  [`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md).
+  `visualize`/`pdf`/`outdir`, which `run_LASER()` had already started
+  rejecting – but every test in the file stubs the runner, and the stubs
+  accepted those arguments. The call is fixed, and a new test asserts
+  the sandbox only ever passes arguments that are formals of the real
+  `run_LASER()`.
 - **`test-lasik_calculations.R` now runs, and three of its assertions
   were wrong.** The file validates engine output against this package’s
   analytic helpers, and it had been silently inert: gated to the slow
@@ -5509,19 +6021,16 @@ to use instead, rather than being silently accepted and ignored:
   [`calc_model_ensemble()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_ensemble.md)’s
   per-member seed fallback. It existed only because a Dask worker held a
   config the master did not; the two surviving tiers are unchanged.
-- [`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)’s
-  `py_module`, `visualize`, `pdf` and `outdir` arguments. The first let
-  a caller hand in a pre-imported module; the other three drove the
-  Python engine’s matplotlib `Analyzer`, which is not part of the R
-  contract. All four had zero callers.
+- `run_LASER()`’s `py_module`, `visualize`, `pdf` and `outdir`
+  arguments. The first let a caller hand in a pre-imported module; the
+  other three drove the Python engine’s matplotlib `Analyzer`, which is
+  not part of the R contract. All four had zero callers.
 
 [`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
-and
-[`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-now also reject **unknown** arguments rather than absorbing them into
-`...`. This is the “unknown key validator” whose absence let renamed
-`control` parameters be silently dropped for fifteen minor versions (see
-CLAUDE.md lesson
+and `run_LASER()` now also reject **unknown** arguments rather than
+absorbing them into `...`. This is the “unknown key validator” whose
+absence let renamed `control` parameters be silently dropped for fifteen
+minor versions (see CLAUDE.md lesson
 [\#13](https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/issues/13)).
 
 [`make_mosaic_cluster()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_mosaic_cluster.md)
@@ -5834,8 +6343,7 @@ cross-checks pass; posterior weighting is near-uniform so not a factor).
 
 ### Deprecations
 
-- **[`plot_model_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_parameters.md)
-  is deprecated and unwired from
+- **`plot_model_parameters()` is deprecated and unwired from
   [`render_MOSAIC_figures()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/render_MOSAIC_figures.md).**
   The parameter-vs-likelihood scatter (the `"parameters"` figure group,
   wired in during the v0.52.0 visualization/modeling split) was a
@@ -6068,8 +6576,7 @@ cross-checks pass; posterior weighting is near-uniform so not a factor).
     ensembles, `samples.parquet`, posterior/diagnostic CSVs, prediction
     CSVs, `priors.json`). It is a **pure read-render**: it never calls
     [`calc_model_ensemble()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_ensemble.md),
-    [`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md),
-    or
+    `run_LASER()`, or
     [`sample_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sample_parameters.md);
     a missing / corrupt / schema-incompatible artifact is
     warned-and-skipped (never rebuilt, which would trigger local
@@ -6094,11 +6601,10 @@ cross-checks pass; posterior weighting is near-uniform so not a factor).
     (`location, date, metric, observed, predicted_central, predicted_mean, predicted_median, central_method, ci_<k>_lower/upper`).
   - **New exported
     [`calc_model_parameter_sensitivity()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_parameter_sensitivity.md)
-    and
-    [`calc_model_convergence_status()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_convergence_status.md)**
-    hold the HSIC computation and the convergence-status-table assembly
-    (and their CSV writes); the corresponding `plot_*` functions are now
-    pure consumers (accept a precomputed result, no longer own the CSV).
+    and `calc_model_convergence_status()`** hold the HSIC computation
+    and the convergence-status-table assembly (and their CSV writes);
+    the corresponding `plot_*` functions are now pure consumers (accept
+    a precomputed result, no longer own the CSV).
   - **In-memory objects persisted** for the renderer:
     `medoid_ensemble.rds` (G3 — the one ensemble previously
     unserialized), `subset_opt.rds` (G4). Every persisted `.rds` carries
@@ -6413,17 +6919,15 @@ PSOCK was unaffected throughout) plus build/doc hygiene.
     global scalar (existing behaviour, bit-identical) **or** a
     per-location (`length(location_name)`) vector for the FOI mixing
     exponents, which `humantohuman.py` broadcasts/indexes via
-    `np.power`.
-    [`make_LASER_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-    validation now accepts both forms and enforces the engine’s range
-    invariants (`alpha_1 ∈ (0, 1]` strict-positive, `alpha_2 ∈ [0, 1]`);
-    the previous validator hard-required a scalar and used the looser
-    `[0, 1]` lower bound for `alpha_1`. **Default sampling/priors remain
-    global-scalar** — the per-location form is accepted for direct
-    [`run_LASER()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-    configs; per-location *sampling* (per-iso priors) is intentionally
-    deferred. The scalar path is unchanged end-to-end (serialization,
-    local PSOCK, and Dask all already pass a scalar through untouched).
+    `np.power`. `make_LASER_config()` validation now accepts both forms
+    and enforces the engine’s range invariants (`alpha_1 ∈ (0, 1]`
+    strict-positive, `alpha_2 ∈ [0, 1]`); the previous validator
+    hard-required a scalar and used the looser `[0, 1]` lower bound for
+    `alpha_1`. **Default sampling/priors remain global-scalar** — the
+    per-location form is accepted for direct `run_LASER()` configs;
+    per-location *sampling* (per-iso priors) is intentionally deferred.
+    The scalar path is unchanged end-to-end (serialization, local PSOCK,
+    and Dask all already pass a scalar through untouched).
   - **Dask/Coiled likelihood now honors the per-cell confidence weights
     (parity fix).** laser-cholera v0.16.0’s `calc_model_likelihood`
     gained the `weights_obs_cases` / `weights_obs_deaths` matrix
@@ -7551,10 +8055,8 @@ scripts (peer repo) were updated too.
   [`get_location_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_location_config.md)
   and the Dask injection (`.mosaic_inject_likelihood_settings()`) now
   call `.filter_epidemic_peaks()` to drop foreign-iso and out-of-window
-  rows.
-  [`make_LASER_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-  promotes its stale warning to an error when foreign iso_codes are
-  present.
+  rows. `make_LASER_config()` promotes its stale warning to an error
+  when foreign iso_codes are present.
 - v0.13.0 auto-computes `epidemic_peaks$loc_idx` from `iso_code` at
   config-load time; MOSAIC does not need to inject it.
 - HDF5 paramfile loading was removed in v0.13.0; MOSAIC has always
@@ -7655,9 +8157,8 @@ exported in `NAMESPACE`, never documented in `man/`, and never consumed
 by production R code; their only callers were three integration test
 files (CRAN-skipped) and the MOSAIC-Mozambique calibration project
 deliberately does not depend on them — it builds its own MOZ artifacts
-from scratch via
-[`MOSAIC::make_LASER_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md) +
-cherry-picked entries from the *global*
+from scratch via `MOSAIC::make_LASER_config()` + cherry-picked entries
+from the *global*
 [`MOSAIC::priors_default`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/priors_default.md).
 
 The parallel `_MOZ` build pipeline was a recurring source of silent
@@ -7800,10 +8301,8 @@ filtered at build time to `[date_start, date_stop]` (47 rows after
 filtering). The 82 out-of-window rows were silently snapping to `t = 1`
 / `t = N` in the peak-shape likelihood terms and bloating the JSON. New
 helper `filter_epidemic_peaks()` (`R/filter_epidemic_peaks.R`) is also
-called from
-[`make_LASER_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-to warn whenever a user-supplied config carries peaks outside the
-simulation window.
+called from `make_LASER_config()` to warn whenever a user-supplied
+config carries peaks outside the simulation window.
 
 ## MOSAIC 0.30.42
 
@@ -7888,10 +8387,9 @@ consistency with the documented design.
   artifacts so each pair is now content-identical.
 - **v0.30.32** —
   [`get_default_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_default_config.md)
-  and
-  [`get_default_LASER_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md)
-  hardcoded `file.path(PATHS\$ROOT, "MOSAIC-pkg", ...)` – only works on
-  a developer checkout. Switch to
+  and `get_default_LASER_config()` hardcoded
+  `file.path(PATHS\$ROOT, "MOSAIC-pkg", ...)` – only works on a
+  developer checkout. Switch to
   `system.file("extdata", ..., package = "MOSAIC")`; `PATHS` retained
   for backward compatibility.
 - **v0.30.33** — Introduce `.mosaic_set_all_thread_env(n)` as a single
@@ -8512,9 +9010,9 @@ the engine consumes it and produces `reported_deaths`.
   `sample_rho_deaths = TRUE` to defaults; includes `rho_deaths` in
   `validate_sampled_config` global params; included in the
   `disease_only` disabled-flag-resolution list alongside `sample_rho`.
-- **[`make_LASER_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/removed_api.md).**
-  New `rho_deaths = NULL` argument with `[0, 1]` validation when
-  supplied; pass-through to params; `@param` documented.
+- **`make_LASER_config()`.** New `rho_deaths = NULL` argument with
+  `[0, 1]` validation when supplied; pass-through to params; `@param`
+  documented.
 - **Round-trip schema.** `R/convert_config_to_matrix.R`,
   `R/convert_config_to_dataframe.R`, `R/get_param_names.R`,
   `R/plot_model_parameters.R` include `rho_deaths` in the relevant

@@ -26,11 +26,15 @@ TRUE if valid (invisibly), otherwise stops with error
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 # Validate a priors file
-validate_priors_json("priors.json")
+priors_file <- file.path(tempdir(), "priors.json")
+write_model_json(priors_default, priors_file, type = "priors")
+validate_priors_json(priors_file)
+#> Reading priors from: /tmp/RtmpWwZVSD/priors.json
+#> ✓ Priors JSON structure is valid and well-formatted
+unlink(priors_file)
 
 # Validate a priors object
 validate_priors_json(priors_default)
-} # }
+#> ✓ Priors JSON structure is valid and well-formatted
 ```

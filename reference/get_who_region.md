@@ -50,15 +50,16 @@ The function uses the following MOSAIC package data objects:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 # Single country
 get_who_region("NGA")  # Returns "West Africa"
+#> [1] "West Africa"
 
 # Multiple countries
 countries <- c("NGA", "KEN", "COD", "ZAF")
 get_who_region(countries)  # Returns regional classifications
+#> [1] "West Africa"     "East Africa"     "Central Africa"  "Southern Africa"
 
 # Handle missing/unknown codes
 get_who_region(c("NGA", "XXX"))  # Returns c("West Africa", "Unknown")
-} # }
+#> [1] "West Africa" "Unknown"    
 ```

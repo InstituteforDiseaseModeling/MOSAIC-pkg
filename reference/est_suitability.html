@@ -15,7 +15,7 @@ suitability (psi) based on the climate covariates."><meta property="og:image" co
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -177,10 +177,18 @@ diagnostic plots during the smoothing loop (legacy path only).</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>This function processes climate and cholera case data, fits an LSTM model, makes predictions on
-environmental suitability (psi), and saves both the predictions and covariate data. It also
-generates a plot showing the model fit (MAE and loss over training epochs) and saves it to a
-specified directory.</p>
+    <p>Called for its side effects: it writes the suitability files to
+<code>PATHS$MODEL_INPUT</code>. On the default <code>"lstm_v2_hierarchical_film"</code>
+path these are <code>pred_psi_suitability_day.csv</code> (the canonical
+<code>psi</code> that <code>config_default$psi_jt</code> is built from),
+<code>pred_psi_suitability_week.csv</code>, <code>data_psi_suitability.csv</code> and
+the run manifest <code>psi_suitability_config.json</code>, and it invisibly
+returns a list with elements <code>daily</code> and <code>weekly</code> (the written
+prediction tables), <code>fit_info</code> (one row per seed: validation loss and
+metric, epochs, status and error) and <code>config</code> (the manifest). The
+frozen <code>"lstm_v1_legacy"</code> path writes the same four files plus a
+training-curve plot (MAE and loss by epoch) to <code>PATHS$DOCS_FIGURES</code>,
+and invisibly returns <code>NULL</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

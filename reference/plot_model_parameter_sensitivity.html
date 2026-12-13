@@ -15,7 +15,7 @@ samples where parameters are correlated (Da Veiga 2015)."><meta property="og:ima
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -100,8 +100,11 @@ skipped and the CSV is not (re)written.</p></dd>
 
 
 <dt id="arg-n-samples">n_samples<a class="anchor" aria-label="anchor" href="#arg-n-samples"></a></dt>
-<dd><p>Maximum number of posterior draws to use. Samples are drawn with
-replacement using importance weights. Default 2000.</p></dd>
+<dd><p>Maximum number of posterior draws to use, passed to
+<code><a href="calc_model_parameter_sensitivity.html">calc_model_parameter_sensitivity</a></code>: distinct draws chosen
+without replacement, with probability proportional to the ensemble members'
+weights, and at most their Kish ESS (fewer than 200 draws use the
+U-statistic). Not used when <code>sensitivity</code> is supplied. Default 2000.</p></dd>
 
 
 <dt id="arg-kernel">kernel<a class="anchor" aria-label="anchor" href="#arg-kernel"></a></dt>

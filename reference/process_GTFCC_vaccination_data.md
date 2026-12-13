@@ -19,6 +19,9 @@ process_GTFCC_vaccination_data(PATHS)
   A list containing file paths for input and output data. The list
   should include:
 
+  - **ROOT**: The MOSAIC root directory; the scraped GTFCC data are read
+    from its `ees-cholera-mapping` repository.
+
   - **MODEL_INPUT**: Path to the directory where processed vaccination
     data will be saved.
 
@@ -105,6 +108,7 @@ This function performs the following steps:
 if (FALSE) { # \dontrun{
 # Example usage
 PATHS <- list(
+  ROOT = "path/to/MOSAIC",
   MODEL_INPUT = "path/to/model/input"
 )
 

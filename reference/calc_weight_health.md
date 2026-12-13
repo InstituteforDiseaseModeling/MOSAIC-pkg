@@ -42,8 +42,11 @@ The result holds:
   the untempered, \\\eta = 1\\, weights), `ess_untempered_frac` (that
   ESS / valid draws), `n_tied_max` (valid draws tied at the best
   log-likelihood) and `flat_ess_frac` (the threshold). `flat` is
-  `ess_untempered_frac >= flat_ess_frac`, `NA` when not assessable
-  (fewer than `1 / flat_ess_frac` valid draws).
+  `ess_untempered_frac >= flat_ess_frac` with `ess_untempered` at least
+  20 (the rule of
+  [`calc_convergence_status`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_convergence_status.md):
+  on a small run a collapsed likelihood reaches the share), `NA` when
+  not assessed (fewer than two valid draws).
 
 - `eta_star`:
 

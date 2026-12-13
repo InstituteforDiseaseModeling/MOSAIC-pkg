@@ -29,4 +29,9 @@ check_sampled_parameter(config_sampled, priors, param_name, location = NULL)
 
 ## Value
 
-Data frame with parameter info and sampled value
+Data frame with one row: `parameter`, `location` ("global" for a global
+parameter), `sampled_value`, `distribution` and `expected_mean`, the
+mean of the prior as
+[`sample_from_prior()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sample_from_prior.md)
+draws it (truncation included; `NA` for gompertz, discrete_uniform and
+failed priors).

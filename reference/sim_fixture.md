@@ -2,9 +2,11 @@
 
 Fixtures are frozen recordings of the Python laser-cholera oracle: every
 PRNG call it made, in order, plus the 28 result channels it produced.
-They are generated once by `claude/oracle/dump_fixture.py` and
-committed, so the replay tests run in pure R with no Python installed.
-See `tests/testthat/fixtures/ORACLE.md` for the oracle provenance.
+They were recorded once, during the engine port, by development scripts
+that were not kept, and are committed so the replay tests run in pure R
+with no Python installed. See `tests/testthat/fixtures/ORACLE.md` for
+the oracle build, the fixture format and what regenerating them would
+take.
 
 ## Usage
 

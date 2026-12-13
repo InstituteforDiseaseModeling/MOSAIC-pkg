@@ -13,7 +13,7 @@ trajectories_&amp;lt;LOC&amp;gt;.csv."><meta property="og:image" content="https:
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -163,6 +163,7 @@ reconstructed epidemic flag.</p></li>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="co"># From a run directory, or to backfill an already-promoted model:</span></span></span>
+<span class="r-in"><span><span class="va">dir_output</span> <span class="op">&lt;-</span> <span class="st">"~/MOSAIC/output/ETH_fixed"</span>   <span class="co"># a run_MOSAIC() output directory</span></span></span>
 <span class="r-in"><span><span class="fu">write_trajectory_csv</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_output</span>, <span class="st">"2_calibration"</span>, <span class="st">"trajectories_ensemble.rds"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_output</span>, <span class="st">"3_results"</span>, <span class="st">"predictions"</span><span class="op">)</span></span></span>

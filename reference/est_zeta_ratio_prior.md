@@ -69,7 +69,7 @@ est_zeta_ratio_prior(
 
 Invisibly returns a list with elements:
 
-- `data`: direct-literature anchor table (Table 7.A).
+- `data`: direct-literature anchor table.
 
 - `fit`: the shipped direct-channel (A) prior: `meanlog` and `sdlog` of
   the untruncated lognormal, the truncation bound `lower` (= 1), the

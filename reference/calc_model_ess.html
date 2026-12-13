@@ -9,7 +9,7 @@ the perplexity (entropy-based) method."><meta property="og:image" content="https
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -65,7 +65,7 @@ the perplexity (entropy-based) method.</p>
 
 
 <dt id="arg-na-rm">na_rm<a class="anchor" aria-label="anchor" href="#arg-na-rm"></a></dt>
-<dd><p>Logical; remove non-finite entries in <code>w</code>. Default <code>TRUE</code>.</p></dd>
+<dd><p>Logical; remove non-finite entries in <code>w</code>. Default <code>TRUE</code>; with <code>FALSE</code> an <code>NA</code> or <code>Inf</code> weight makes the result <code>NA</code> or <code>NaN</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -84,6 +84,11 @@ Uses the exponential of the entropy: \(\mathrm{ESS} = \exp(-\sum w_i \log w_i)\)
 where weights are first normalized to sum to 1. This measures the effective number
 of models based on the entropy of the weight distribution. Also known as the
 perplexity or exponential entropy.</p>
+<p>Both estimates are invariant to the scale of <code>w</code>. The positive weights
+are divided by their largest value before either sum is formed, so weights
+of any magnitude (1e200, 1e-200, unnormalised exponentiated log-likelihoods)
+neither overflow nor underflow. A weight that becomes 0 when normalised adds
+nothing to the entropy (\(p \log p \to 0\) as \(p \to 0\)).</p>
 <p>Both methods yield values between 1 (all weight on one model) and \(n\)
 (uniform weights), but they measure slightly different aspects of weight
 concentration. The Kish formula is more commonly used in survey sampling,

@@ -29,7 +29,5 @@ for a simulation.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 default_config <- get_default_config()
-} # }
 ```

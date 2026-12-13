@@ -21,7 +21,7 @@ machine, or repeatedly without re-running calibration."><meta property="og:image
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,7 +124,15 @@ memory-heavy families regardless. Default <code>1L</code> (serial, unchanged).</
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Invisibly, a named logical vector indicating which figure groups were
-attempted (<code>TRUE</code>) vs skipped (<code>FALSE</code>).</p>
+attempted (<code>TRUE</code>) vs skipped (<code>FALSE</code>), with attribute
+<code>"failures"</code>: a data frame (<code>group</code>, <code>message</code>) with one
+row per figure, or set of figures, that an attempted group could not
+produce (a plot that failed, or an input artifact that is missing or
+unreadable). Each is also raised as a warning; zero rows when every figure
+was drawn. Figures a run has no data for by design (mobility figures of a
+single-location run, trajectories of a run with
+<code>capture_trajectories = FALSE</code>) are skipped with a message and are
+not failures.</p>
     </div>
     <div class="section level2">
     <h2 id="pure-read-render-no-re-simulation-">Pure read-render (no re-simulation)<a class="anchor" aria-label="anchor" href="#pure-read-render-no-re-simulation-"></a></h2>

@@ -15,7 +15,7 @@ subsets and sample_parameters() draws into."><meta property="og:image" content="
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -125,13 +125,18 @@ order, and doses with no round information (a request without GTFCC Round
 events, or a WHO-only shipment) are first doses. The engine moves <code>phi_1</code> of
 each day's first doses from the <code>nu_jt_sources</code> compartments to <code>V1</code>, and
 <code>phi_2</code> of its second doses from <code>V1</code> to <code>V2</code>, capped at the <code>V1</code> stock, so a
-two-dose campaign immunises its first-round recipients once. Second rounds
-are pre-2023 campaigns (the ICG suspended two-dose outbreak response in
-October 2022), so over a 2023+ window <code>nu_2_jt</code> is zero. Up to v6.2 every
-dose was a first dose, <code>nu_2_jt</code> was zero everywhere, and every delivery of
-a request started at its first delivery date (this moved later deliveries
-of 22 pre-2023 requests up to 2.6 years (961 days) early and did not change
-the 2023+ series).</p>
+two-dose campaign immunises its first-round recipients once. Most second
+rounds belong to campaigns up to 2022 (the ICG suspended two-dose outbreak
+response in October 2022). Since v8.0 the GTFCC log also has later second
+rounds: round C09-R02 of Zambia's request 2024-I03-D01 (99,700 doses,
+December 2025) and those of the requests approved via the GTFCC for the DRC
+(2025-G01-D01, 2.6M doses, May 2026) and Mozambique (2025-G03-D01, 3.4M,
+April 2026). So <code>nu_2_jt</code> carries 4.83M doses after 2022 (ZMB 88,150 in July
+2024; COD 2.94M and MOZ 1.80M in 2026), and <code>phi_2</code> and <code>omega_2</code> act in a
+window that starts in 2023. Up to v6.2 every dose was a first dose,
+<code>nu_2_jt</code> was zero everywhere, and every delivery of a request started at its
+first delivery date (this moved later deliveries of 22 pre-2023 requests up
+to 2.6 years (961 days) early and did not change the 2023+ series).</p>
 <p><strong>Note on Initial Condition Formats</strong>: This configuration includes both count
 (<code>*_j_initial</code>) and proportion (<code>prop_*_initial</code>) representations of initial
 conditions. The count fields are required by the transmission model for simulation,

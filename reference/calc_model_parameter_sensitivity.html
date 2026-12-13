@@ -19,7 +19,7 @@ log-likelihood are statistically independent (under the RBF kernel)."><meta prop
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -92,11 +92,15 @@ log-likelihood are statistically independent (under the RBF kernel).</p>
 
 
 <dt id="arg-n-samples">n_samples<a class="anchor" aria-label="anchor" href="#arg-n-samples"></a></dt>
-<dd><p>Maximum number of posterior draws to use. Samples are drawn
-with replacement using the ensemble members' weights (<code>weight_best</code>,
-or <code>weight_best_opt</code> when <code>subset_col = "is_best_subset_opt"</code>),
-the posterior the other outputs use; a file without them falls back to
-<code>weight_all</code> (all valid draws). Default 2000.</p></dd>
+<dd><p>Maximum number of posterior draws to use. Distinct draws
+are chosen without replacement, with probability proportional to the
+ensemble members' weights (<code>weight_best</code>, or <code>weight_best_opt</code>
+when <code>subset_col = "is_best_subset_opt"</code>), the posterior the other
+outputs use; a file without them falls back to <code>weight_all</code> (all
+valid draws). At most the Kish ESS of those weights is drawn: rows that a
+with-replacement resample repeats look like dependence to HSIC and made
+nearly every parameter significant. Fewer than 200 draws use the
+U-statistic. Default 2000.</p></dd>
 
 
 <dt id="arg-kernel">kernel<a class="anchor" aria-label="anchor" href="#arg-kernel"></a></dt>

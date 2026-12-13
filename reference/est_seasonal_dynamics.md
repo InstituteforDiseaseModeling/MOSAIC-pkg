@@ -102,5 +102,11 @@ SE and CI) are multiplied by the single factor
 the relative shape of the season and lowers only its amplitude. The
 factor applied is recorded in the `envelope_scale` column (1 =
 unchanged). `envelope_floor` is a numerical positivity margin, not an
-estimated trough: it leaves room for prior draws around the mean
-(make_priors_default widens the SE) without crossing zero.
+estimated trough. It keeps the envelope positive at the coefficient
+means only: `make_priors_default.R` uses the SE times `sqrt(2)` as the
+prior sd, and an independent draw of the four coefficients takes the
+envelope below zero for part of the year in about a third of draws (most
+often where the trough sits at the floor), where the engine has no
+human-to-human transmission (see
+[`sample_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sample_parameters.md),
+section Seasonal envelope).

@@ -5,13 +5,21 @@ hazard-covariate redesign: two cyclone channels
 drought channels (drought_prob, drought_prob_26w_mean). These
 are INPUT feature-channels to the psi LSTM (which emits the single psi the
 SEIR engine consumes) – they never touch the engine directly. Total: 42
-features. Provenance: claude/plan_forecast_cv/PLAN_HAZARD_COVARIATES_V7_4.md."><meta property="og:description" content="The full v7.3 38-feature vector PLUS four new hazard channels from the v7.4
+features. Provenance: the v7.4 hazard-covariate design (2026-07-08), which
+gave EMDAT tropical cyclones and storm surge their own wind/coastal GAM
+(the flood label had excluded them) and labelled drought from a sustained
+SPEI deficit rather than from EMDAT events. The design note is not in the
+repository."><meta property="og:description" content="The full v7.3 38-feature vector PLUS four new hazard channels from the v7.4
 hazard-covariate redesign: two cyclone channels
 (emdat_cyclone_prob, emdat_cyclone_prob_12w_max) and two
 drought channels (drought_prob, drought_prob_26w_mean). These
 are INPUT feature-channels to the psi LSTM (which emits the single psi the
 SEIR engine consumes) – they never touch the engine directly. Total: 42
-features. Provenance: claude/plan_forecast_cv/PLAN_HAZARD_COVARIATES_V7_4.md."><meta property="og:image" content="https://institutefordiseasemodeling.github.io/MOSAIC-pkg/logo.png"></head><body>
+features. Provenance: the v7.4 hazard-covariate design (2026-07-08), which
+gave EMDAT tropical cyclones and storm surge their own wind/coastal GAM
+(the flood label had excluded them) and labelled drought from a sustained
+SPEI deficit rather than from EMDAT events. The design note is not in the
+repository."><meta property="og:image" content="https://institutefordiseasemodeling.github.io/MOSAIC-pkg/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -19,7 +27,7 @@ features. Provenance: claude/plan_forecast_cv/PLAN_HAZARD_COVARIATES_V7_4.md."><
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -58,7 +66,11 @@ hazard-covariate redesign: two cyclone channels
 drought channels (<code>drought_prob</code>, <code>drought_prob_26w_mean</code>). These
 are INPUT feature-channels to the psi LSTM (which emits the single psi the
 SEIR engine consumes) – they never touch the engine directly. Total: 42
-features. Provenance: <code>claude/plan_forecast_cv/PLAN_HAZARD_COVARIATES_V7_4.md</code>.</p>
+features. Provenance: the v7.4 hazard-covariate design (2026-07-08), which
+gave EMDAT tropical cyclones and storm surge their own wind/coastal GAM
+(the flood label had excluded them) and labelled drought from a sustained
+SPEI deficit rather than from EMDAT events. The design note is not in the
+repository.</p>
     </div>
 
     <div class="section level2">

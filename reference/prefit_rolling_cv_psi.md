@@ -5,9 +5,9 @@ cutoff `T` (with `fit_date_stop = T`) and freezes each fit's daily psi
 prediction into a per-cutoff CSV under `dir_cache`. The frozen cache is
 consumed by
 [`run_rolling_cv`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_rolling_cv.md)
-via its `psi_cache` argument, so the (non-deterministic, expensive) psi
-fit is run exactly once per cutoff and the calibration backtest reuses
-the identical frozen psi across reruns.
+via its `psi_cache` argument, so the (expensive) psi fit is run exactly
+once per cutoff and the calibration backtest reuses the identical frozen
+psi across reruns.
 
 ## Usage
 

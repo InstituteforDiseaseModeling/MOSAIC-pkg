@@ -123,15 +123,12 @@ calc_model_ensemble(
 
 - mask_final_deaths_step:
 
-  Logical. If `TRUE`, record that the FINAL deaths timestep is a
-  structural zero to exclude from scoring. That was true of the
-  laser-cholera engine (`reported_deaths` written at tick and
-  leading-trimmed, so the last slot was never written; laser-cholera
-  issue \#82). Since v0.96.0 the R engine reports deaths on the same row
-  as cases, and the post-hoc death redraw fills the final column, so the
-  default is `FALSE`. This value is NOT applied to any returned series
-  here; it is recorded in the returned `artifact_mask` element for
-  downstream scoring.
+  Logical. If `TRUE`, record that the FINAL deaths timestep is to be
+  excluded from scoring. Default `FALSE`: the engine reports deaths on
+  the same row as cases, and the post-hoc death redraw fills the final
+  column, so the final step is a real value. This value is NOT applied
+  to any returned series here; it is recorded in the returned
+  `artifact_mask` element for downstream scoring.
 
 - score_idx_cases, score_idx_deaths:
 

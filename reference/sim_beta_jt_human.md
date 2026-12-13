@@ -35,3 +35,16 @@ t = 1 is 1 January), so tick `i` is evaluated at
 `date_start` minus one (set by
 [`sim_params()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sim_params.md);
 0 for a 1 January start, and taken as 0 when absent).
+
+**Negative values.** The matrix is the raw envelope and is not floored
+here. The prior means of `a_1_j`, `b_1_j`, `a_2_j` and `b_2_j` keep
+`1 + f(t) >= 0.1`
+([`est_seasonal_dynamics()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_seasonal_dynamics.md)),
+but an independent draw from their Normal priors dips below zero
+somewhere in the year in about a third of draws
+([`sample_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/sample_parameters.md)).
+The human force of infection is clamped at zero in `HumanToHuman`, so
+the rate the engine applies is `max(beta_jt_human, 0)`:
+[`.sim_beta_human_applied()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/dot-sim_beta_human_applied.md)
+gives it, and it is the rate the result channel `beta_jt_human` and the
+spatial hazard carry outside replay.

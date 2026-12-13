@@ -15,7 +15,7 @@ that directory's PROVENANCE.md ledger."><meta property="og:image" content="https
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -175,6 +175,13 @@ exists, the download is skipped.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Invisibly, the path to the written CSV.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>A pull that ends before the <code>total_available</code> count the API reports
+is an error: nothing is written or logged, so a truncated pull can never
+become the newest extract. All three sources write their file atomically
+(to a temporary file beside the target, then renamed into place).</p>
     </div>
     <div class="section level2">
     <h2 id="getting-an-api-key">Getting an API key<a class="anchor" aria-label="anchor" href="#getting-an-api-key"></a></h2>

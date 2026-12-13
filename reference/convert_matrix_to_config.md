@@ -71,7 +71,9 @@ in downstream analyses.
 
 Parameter naming conventions expected:
 
-- Scalar parameters: "param_name" (e.g., "phi_1", "gamma_2")
+- Scalar parameters: "param_name" (e.g., "phi_1", "gamma_2"); a name
+  that is a field of `config_base` is always that field, even when it
+  ends in a number
 
 - Location-specific: "param_name_LOCATION" (e.g., "beta_j0_hum_ETH")
 
@@ -85,6 +87,8 @@ Parameter naming conventions expected:
 
 ``` r
 if (FALSE) { # \dontrun{
+PATHS <- get_paths()
+
 # Legacy usage (updates all parameters)
 config_orig <- sample_parameters(PATHS, seed = 123)
 param_vec <- convert_config_to_matrix(config_orig)
@@ -92,13 +96,16 @@ config_reconstructed <- convert_matrix_to_config(param_vec, config_orig)
 
 # Preserving sampling intent (recommended)
 sampling_flags <- list(alpha_1 = FALSE, phi_1 = TRUE, beta_j0_hum = TRUE)
-config_best <- convert_matrix_to_config(param_row, config_base, 
-                                       sampling_flags = sampling_flags)
+config_reconstructed <- convert_matrix_to_config(param_vec, config_orig,
+                                                sampling_flags = sampling_flags)
 
-# Use with calibration results
-param_row <- results[best_idx, col_params]
-names(param_row) <- param_names
+# Use with calibration results: the best draw of a run_MOSAIC() output directory
+dir_output <- "~/MOSAIC/output/ETH_fixed"
+samples <- arrow::read_parquet(file.path(dir_output, "2_calibration", "samples.parquet"))
+config_base <- get_location_config(iso = "ETH")
+param_names <- intersect(names(convert_config_to_matrix(config_base)), names(samples))
+param_row <- unlist(samples[which.max(samples$likelihood), param_names])
 config_best <- convert_matrix_to_config(param_row, config_base,
-                                       sampling_flags = original_sampling_flags)
+                                       sampling_flags = sampling_flags)
 } # }
 ```

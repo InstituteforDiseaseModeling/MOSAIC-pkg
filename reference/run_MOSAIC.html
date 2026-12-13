@@ -11,7 +11,10 @@ Simulation of prior draws: a fixed budget, or adaptive batches that
 stop when the sampling checks of the simulation-convergence status
 (calc_convergence_status; ensemble ESS, Monte Carlo error,
 k-hat) are green at two consecutive checks, or at
-max_simulations_total
+max_simulations_total, or once min_batches_adaptive
+batches have run without a single draw with a finite likelihood (the
+status is then RED, &quot;Run failed: no usable draws&quot;, and the run log
+quotes the first error a worker recorded)
 The coarsened posterior over all draws and the ensemble members
 (targets$posterior_weighting; default &quot;bestfit&quot;), with the
 convergence status of those members
@@ -32,7 +35,10 @@ Simulation of prior draws: a fixed budget, or adaptive batches that
 stop when the sampling checks of the simulation-convergence status
 (calc_convergence_status; ensemble ESS, Monte Carlo error,
 k-hat) are green at two consecutive checks, or at
-max_simulations_total
+max_simulations_total, or once min_batches_adaptive
+batches have run without a single draw with a finite likelihood (the
+status is then RED, &quot;Run failed: no usable draws&quot;, and the run log
+quotes the first error a worker recorded)
 The coarsened posterior over all draws and the ensemble members
 (targets$posterior_weighting; default &quot;bestfit&quot;), with the
 convergence status of those members
@@ -49,7 +55,7 @@ calibration_diagnostics.json
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -90,7 +96,10 @@ calibration_diagnostics.json
 stop when the sampling checks of the simulation-convergence status
 (<code><a href="calc_convergence_status.html">calc_convergence_status</a></code>; ensemble ESS, Monte Carlo error,
 k-hat) are green at two consecutive checks, or at
-<code>max_simulations_total</code></p></li>
+<code>max_simulations_total</code>, or once <code>min_batches_adaptive</code>
+batches have run without a single draw with a finite likelihood (the
+status is then RED, "Run failed: no usable draws", and the run log
+quotes the first error a worker recorded)</p></li>
 <li><p>The coarsened posterior over all draws and the ensemble members
 (<code>targets$posterior_weighting</code>; default <code>"bestfit"</code>), with the
 convergence status of those members</p></li>
@@ -165,10 +174,12 @@ reconstructed from the shards). Behaviour by mode: in adaptive (auto) mode
 the run continues from <code>max(sim_id)+1</code> and does <em>not</em> backfill
 interior gaps (a lost/quarantined shard reduces the pool); in fixed mode any
 missing id within the target is re-run so the exact target is met. With
-<code>resume = FALSE</code>, shards already in the samples directory are moved to
+<code>resume = FALSE</code>, shards already in the samples directory and an
+earlier run's <code>2_calibration/samples.parquet</code> are moved to
 <code>2_calibration/samples_stale_&lt;time&gt;/</code> (never pooled), and the
-post-calibration artifacts of an earlier run into the same directory are
-removed before they are rebuilt.</p>
+post-calibration artifacts of an earlier run into the same directory
+(<code>summary.json</code>, the ensembles, ...) and its resume checkpoint are
+removed, before sampling starts.</p>
 <p><strong>Post-calibration resume (MOSAIC 1.5.0).</strong> Once sampling has
 finished, the shards are combined into <code>2_calibration/samples.parquet</code>
 and a marker, <code>2_calibration/state/sampling_complete.rds</code>, records the
@@ -192,18 +203,16 @@ restarted with <code>resume = FALSE</code>;</p></li>
 calibration mode (auto vs fixed) differ from those persisted in
 <code>1_inputs/</code> (each changes the draws or likelihood, making the pool
 incomparable);</p></li>
-<li><p>the run directory was created before MOSAIC v0.68.0, so its shards
-came from the Python <code>laser-cholera</code> engine rather than the R one
-(the two agree statistically but not draw-for-draw, so pooling them
-would give a posterior from neither simulator);</p></li>
+<li><p>the shards were simulated by another version of the transmission
+engine: <code>1_inputs/environment.json</code> lacks the current
+engine-semantics stamp (every run started before MOSAIC 0.100.0) or
+records another one, or the directory holds draws but no
+<code>environment.json</code> at all (pooling draws from two engines would
+mix two models);</p></li>
 <li><p>the likelihood-value provenance differs – i.e. the existing shards
-were scored by a different likelihood engine or implementation than the
-current session would produce (an archived Python-scored shard, or an
-R likelihood-code change that altered values).</p></li>
-</ul><p>If the originating MOSAIC version cannot be determined (no
-<code>1_inputs/environment.json</code>, or an unparseable version) the engine
-check is skipped with a warning. Has no effect when no shards exist
-(equivalent to a fresh run).</p></dd>
+were scored by a different likelihood implementation than the current
+session would produce (a likelihood change that altered values).</p></li>
+</ul><p>Has no effect when no shards exist (equivalent to a fresh run).</p></dd>
 
 
 <dt id="arg-cluster">cluster<a class="anchor" aria-label="anchor" href="#arg-cluster"></a></dt>
@@ -211,7 +220,9 @@ check is skipped with a warning. Has no effect when no shards exist
 cluster creation and teardown, reusing existing workers. Useful for staged
 estimation where multiple <code>run_MOSAIC</code> calls share a cluster. The
 caller retains ownership of any cluster passed and is responsible for
-stopping it after <code>run_MOSAIC</code> returns.</p></dd>
+stopping it after <code>run_MOSAIC</code> returns. A worker that has died (in an
+earlier run, say) is left out of the run with a warning; if every worker
+has died, the run stops.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -261,12 +272,60 @@ ignoring it. See <a href="removed_api.html">removed_api</a>.</p></dd>
     <h2 id="output-files">Output Files<a class="anchor" aria-label="anchor" href="#output-files"></a></h2>
 
 
-<p>Results are organized in a structured directory tree:</p><ul><li><p><code>1_inputs/</code>: Configuration files (JSON format)</p></li>
-<li><p><code>2_calibration/samples/</code>: Simulation results (Parquet format)</p></li>
-<li><p><code>2_calibration/diagnostics/</code>: ESS metrics, convergence results</p></li>
-<li><p><code>2_calibration/posterior/</code>: Posterior quantiles and distributions</p></li>
-<li><p><code>3_results/figures/</code>: Diagnostic, parameter, and prediction plots</p></li>
-<li><p><code>3_results/</code>: Final combined results</p></li>
+<p>Results are organized in a structured directory tree under
+<code>dir_output</code>, with <code>run.log</code> and <code>_README.md</code> at its root:</p><ul><li><p><code>1_inputs/</code>: the inputs as the run used them:
+<code>config.json</code>, <code>priors.json</code>, <code>control.json</code>,
+<code>environment.json</code> (package, R and system versions, and git
+provenance; a value that could not be read is JSON null) and, when the
+travel-probability fit is in the model inputs, <code>mobility_tau_ci.csv</code></p></li>
+<li><p><code>2_calibration/samples.parquet</code>: every draw, with its
+parameters, likelihood, weights and ensemble flags (the per-batch shards
+under <code>2_calibration/samples/</code> are deleted once combined)</p></li>
+<li><p><code>2_calibration/posterior/</code>: <code>posterior_quantiles.csv</code>,
+<code>posteriors.json</code></p></li>
+<li><p><code>2_calibration/diagnostics/</code>: <code>convergence_diagnostics.json</code>,
+<code>convergence_results.parquet</code>, <code>parameter_ess.csv</code>,
+<code>nb_dispersion.csv</code></p></li>
+<li><p><code>2_calibration/best_model/config_medoid.json</code>: the medoid
+member's configuration (no <code>config_best.json</code> is written)</p></li>
+<li><p><code>2_calibration/ensemble_candidate.rds</code>,
+<code>ensemble_optimized.rds</code> (the optimized subset, else the candidate
+ensemble again), <code>medoid_ensemble.rds</code> and, when subset
+optimization ran, <code>subset_opt.rds</code>: <code>mosaic_ensemble</code> objects,
+saved without their per-draw arrays unless
+<code>control$io$persist_ensemble_arrays = TRUE</code></p></li>
+<li><p><code>2_calibration/trajectories_ensemble.rds</code> (when
+<code>control$predictions$capture_trajectories</code>),
+<code>spatial_hazard_ensemble.rds</code>, <code>coupling_ensemble.rds</code>,
+<code>pi_ij_ensemble.rds</code>: what the trajectory and spatial figures are
+drawn from; <code>deaths_integration.rds</code>: the reported-CFR fit the
+ensemble deaths are redrawn from</p></li>
+<li><p><code>2_calibration/state/</code>: <code>run_state.json</code> and the state a
+resume continues from</p></li>
+<li><p><code>3_results/summary.json</code>: the machine-readable run summary
+(convergence status, ensemble metrics, wall time)</p></li>
+<li><p><code>3_results/calibration_diagnostics.json</code>: every number and
+display string of the calibration report, written whatever <code>plots</code>
+is</p></li>
+<li><p><code>3_results/posterior/</code>: <code>parameter_estimates.csv</code>,
+<code>cfr_posterior.csv</code></p></li>
+<li><p><code>3_results/predictions/</code>: <code>predictions_ensemble_&lt;LOC&gt;.csv</code>
+and <code>predictions_medoid_&lt;LOC&gt;.csv</code> with their combined
+<code>*_all.csv</code>, and <code>trajectories_&lt;LOC&gt;.csv</code> (when trajectories
+are captured). <code>predicted_central</code> is the engine-level central line
+(before observation noise; by default the weighted median for cases and
+the weighted mean for deaths), while <code>predicted_median</code> and the
+<code>ci_*</code> columns are quantiles of the observation-level posterior
+predictive draws. <code>predicted_median</code> always lies within the
+intervals, but <code>predicted_central</code> need not: on a day when nearly
+all deaths draws are 0 the 95% bounds are 0 while the mean is not. Days
+before the scoring window (the burn-in) are <code>NA</code>.</p></li>
+<li><p><code>3_results/figures/</code>: the diagnostic, posterior, prediction,
+spatial and trajectory figures and
+<code>diagnostics/calibration_report.pdf</code>, when <code>plots = TRUE</code>;
+<code>diagnostics/model_fit_windows.csv</code> and
+<code>diagnostics/parameter_sensitivity.csv</code> are written whatever
+<code>plots</code> is</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -276,12 +335,10 @@ ignoring it. See <a href="removed_api.html">removed_api</a>.</p></dd>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="co"># === BASIC CUSTOM CONFIG ===</span></span></span>
+<span class="r-in"><span><span class="co"># === BASIC RUN ===</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Load and modify default config</span></span></span>
+<span class="r-in"><span><span class="co"># Config and priors for one country, from the package defaults</span></span></span>
 <span class="r-in"><span><span class="va">config</span> <span class="op">&lt;-</span> <span class="fu"><a href="get_location_config.html">get_location_config</a></span><span class="op">(</span>iso <span class="op">=</span> <span class="st">"ETH"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">config</span><span class="op">$</span><span class="va">population_size</span> <span class="op">&lt;-</span> <span class="fl">1000000</span></span></span>
-<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">priors</span> <span class="op">&lt;-</span> <span class="fu"><a href="get_location_priors.html">get_location_priors</a></span><span class="op">(</span>iso <span class="op">=</span> <span class="st">"ETH"</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu">run_MOSAIC</span><span class="op">(</span></span></span>
@@ -320,19 +377,10 @@ ignoring it. See <a href="removed_api.html">removed_api</a>.</p></dd>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># === COMPLETELY CUSTOM CONFIG ===</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Non-standard location names</span></span></span>
-<span class="r-in"><span><span class="va">custom_config</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span></span>
-<span class="r-in"><span>  location_name <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Region1"</span>, <span class="st">"Region2"</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  reported_cases <span class="op">=</span> <span class="va">my_cases_data</span>,</span></span>
-<span class="r-in"><span>  reported_deaths <span class="op">=</span> <span class="va">my_deaths_data</span>,</span></span>
-<span class="r-in"><span>  <span class="co"># ... all other simulation parameters</span></span></span>
-<span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="va">custom_priors</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span></span>
-<span class="r-in"><span>  <span class="co"># ... custom prior specifications</span></span></span>
-<span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="fu">run_MOSAIC</span><span class="op">(</span><span class="va">custom_config</span>, <span class="va">custom_priors</span>, <span class="st">"./output"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># A config can also be built from scratch with make_simulation_config(), and</span></span></span>
+<span class="r-in"><span><span class="co"># location names need not be ISO codes (e.g. "MOZ_Cabo_Delgado"). The priors</span></span></span>
+<span class="r-in"><span><span class="co"># must then use the same location names: every location-specific prior is</span></span></span>
+<span class="r-in"><span><span class="co"># keyed by name under priors$parameters_location$&lt;parameter&gt;$location.</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># === RESUME AN INTERRUPTED RUN ===</span></span></span>
 <span class="r-in"><span></span></span>

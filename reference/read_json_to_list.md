@@ -32,13 +32,41 @@ into an R list.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-  # Read from a plain JSON file.
-  data_list <- read_json_to_list("output.json")
-  print(data_list)
+# Write a list as plain and gzipped JSON (see write_list_to_json()).
+output_file <- file.path(tempdir(), "output.json")
+sample_data <- list(group1 = list(value1 = rnorm(5)),
+                    group2 = list(message = "Hello, MOSAIC!"))
+write_list_to_json(sample_data, output_file, compress = FALSE)
+#> JSON file successfully written to: /tmp/RtmpWwZVSD/output.json
+write_list_to_json(sample_data, output_file, compress = TRUE)
+#> JSON file successfully written to: /tmp/RtmpWwZVSD/output.json.gz
 
-  # Read from a gzipped JSON file.
-  data_list_gz <- read_json_to_list("output.json.gz")
-  print(data_list_gz)
-} # }
+# Read from a plain JSON file.
+data_list <- read_json_to_list(output_file)
+print(data_list)
+#> $group1
+#> $group1$value1
+#> [1] -0.93336896  0.01366582  0.35019577  0.35896875 -1.26695888
+#> 
+#> 
+#> $group2
+#> $group2$message
+#> [1] "Hello, MOSAIC!"
+#> 
+#> 
+
+# Read from a gzipped JSON file.
+data_list_gz <- read_json_to_list(paste0(output_file, ".gz"))
+print(data_list_gz)
+#> $group1
+#> $group1$value1
+#> [1] -0.93336896  0.01366582  0.35019577  0.35896875 -1.26695888
+#> 
+#> 
+#> $group2
+#> $group2$message
+#> [1] "Hello, MOSAIC!"
+#> 
+#> 
+unlink(c(output_file, paste0(output_file, ".gz")))
 ```

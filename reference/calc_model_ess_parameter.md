@@ -4,8 +4,10 @@ Computes the effective sample size (ESS) of each parameter's weighted
 posterior mean: a function-specific, variance-ratio (delta-method) ESS
 of the weights, bounded above by their Kish ESS.
 [`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
-reports it in `parameter_ess.csv` and the auto-mode stopping rule reads
-it.
+reports it in `parameter_ess.csv` as a diagnostic: it gates nothing
+since MOSAIC 1.4.0 (the per-parameter-ESS stopping rule was retired; the
+adaptive stop reads the convergence status of
+[`calc_convergence_status`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_convergence_status.md)).
 
 ## Usage
 
@@ -115,16 +117,22 @@ Owen AB (2013). *Monte Carlo theory, methods and examples*, chapter 9
 
 ``` r
 if (FALSE) { # \dontrun{
-# Function-specific ESS under the raw importance weights
+# Calibration results: the samples of a run_MOSAIC() output directory
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
+simulation_results <- arrow::read_parquet(
+  file.path(dir_output, "2_calibration", "samples.parquet"))
+
+# Function-specific ESS under the raw importance weights. Location-specific
+# parameters are columns named with the location suffix (here _ETH).
 ess_results <- calc_model_ess_parameter(
   results = simulation_results,
-  param_names = c("tau_i", "beta_j0_tot", "gamma_2")
+  param_names = c("tau_i_ETH", "beta_j0_tot_ETH", "gamma_2")
 )
 
 # Under explicit posterior weights (e.g. the coarsened posterior)
 ess_results <- calc_model_ess_parameter(
   results = simulation_results,
-  param_names = c("tau_i", "beta_j0_tot", "gamma_2"),
+  param_names = c("tau_i_ETH", "beta_j0_tot_ETH", "gamma_2"),
   weights = simulation_results$weight_all
 )
 } # }

@@ -43,7 +43,7 @@ check_psi_amplitude(
 
   Length-2 numeric `c(lo, hi)`; a country is flagged `collapsed` when
   its logit-sd ratio to the reference is below `lo`, and `inflated` when
-  above `hi` (default `c(0.5, 2)`).
+  above `hi` by more than 0.03 (see Details; default `c(0.5, 2)`).
 
 - collapse_abs:
 
@@ -83,12 +83,23 @@ computed:
   model).
 
 - **inflated** — the corrected logit-sd exceeds `amp_range[2]` times the
-  input prediction's logit-sd (amplitude blown up relative to the
-  model).
+  input prediction's logit-sd (amplitude blown up relative to the model)
+  by more than 0.03. That margin is the largest overshoot of the
+  amplitude ceiling in
+  [`calibrate_psi_predictions`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calibrate_psi_predictions.md),
+  which blends an inflated fit toward identity with a weight on a 0.02
+  grid: the blended amplitude ratio is \\1 + w(a - 1)\\, so one grid
+  step moves it by at most 0.06 at the default slope clamp \\a \le 4\\,
+  and the nearest grid point lands at most half a step above the
+  ceiling.
 
 When `pred_col` is supplied and present, the relative checks use the
 input prediction as the reference amplitude; otherwise only the absolute
-collapse check applies.
+collapse check applies. A collapsed country whose input prediction is
+itself near-constant (logit-sd below `collapse_abs`, e.g. pinned at the
+seed ensemble's 0.01 clamp) is reported in the warning as flat model
+output, not as a distortion by the bias correction; its `flag` is still
+`"collapsed"`.
 
 ## See also
 

@@ -11,7 +11,7 @@ explicit control over which parameters to sample."><meta property="og:image" con
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,7 +68,7 @@ explicit control over which parameters to sample.</p>
 
 
 <dl><dt id="arg-paths">PATHS<a class="anchor" aria-label="anchor" href="#arg-paths"></a></dt>
-<dd><p>A list containing paths to various directories. If NULL, will use get_paths().</p></dd>
+<dd><p>Unused, and accepted so existing calls keep working: sampling reads no file, so no MOSAIC root directory is needed.</p></dd>
 
 
 <dt id="arg-priors">priors<a class="anchor" aria-label="anchor" href="#arg-priors"></a></dt>
@@ -123,10 +123,14 @@ literature record and for sensitivity runs; set TRUE to re-enable the draw.</p><
 <li><p>sample_p_beta: Proportion of human-to-human transmission (default TRUE)</p></li>
 <li><p>sample_tau_i: Diffusion (default TRUE)</p></li>
 <li><p>sample_theta_j: WASH coverage (default TRUE)</p></li>
-<li><p>sample_a_1_j: Seasonality (default TRUE)</p></li>
-<li><p>sample_a_2_j: Seasonality (default TRUE)</p></li>
-<li><p>sample_b_1_j: Seasonality (default TRUE)</p></li>
-<li><p>sample_b_2_j: Seasonality (default TRUE)</p></li>
+<li><p>sample_a_1_j: Seasonality, cosine coefficient of the first
+harmonic (default TRUE). See Seasonal envelope below.</p></li>
+<li><p>sample_a_2_j: Seasonality, cosine coefficient of the second
+harmonic (default TRUE)</p></li>
+<li><p>sample_b_1_j: Seasonality, sine coefficient of the first
+harmonic (default TRUE)</p></li>
+<li><p>sample_b_2_j: Seasonality, sine coefficient of the second
+harmonic (default TRUE)</p></li>
 <li><p>sample_epidemic_threshold: Location-specific case-reporting PPV switch threshold (default TRUE)</p></li>
 <li><p>sample_delta_reporting_cases: Symptom-onset-to-case reporting delay in days (default TRUE)</p></li>
 <li><p>sample_psi_star_a: Suitability calibration shape/gain (default TRUE)</p></li>
@@ -148,8 +152,11 @@ transform is never applied twice.</p></li>
 <li><p>sample_initial_conditions: Initial condition proportions (default TRUE).
 V1, V2, E, I and R are drawn from their per-location priors and S is
 the residual, so the <code>prop_S_initial</code> prior is not used.</p></li>
-<li><p>ic_moment_match: Derive E/I from observed week-1 cases and the sampled
-reporting chain (sigma, rho, chi_endemic, iota). Only active when
+<li><p>ic_moment_match: Derive E and I from the first week of reported
+cases that starts within the first 28 days of the window and the sampled
+reporting chain (sigma, rho, chi_endemic, iota, gamma_1, gamma_2), as the
+stocks in balance with that incidence; a location with no reported case
+in its first 28 days keeps its prior E and I. Only active when
 sample_initial_conditions is TRUE. (default FALSE)</p></li>
 </ul><p>If NULL, the defaults listed above are used: every parameter is sampled
 except <code>alpha_1</code>, <code>alpha_2</code>, <code>kappa</code> and <code>rho_deaths</code>,
@@ -182,6 +189,32 @@ name raises a warning and has no effect.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A MOSAIC config list with sampled parameter values.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="seasonal-envelope">Seasonal envelope<a class="anchor" aria-label="anchor" href="#seasonal-envelope"></a></h2>
+
+
+<p>The four seasonal coefficients set the human transmission rate
+<code>beta_jt_human = beta_j0_hum * (1 + f(t))</code>, with
+<code>f(t) = a_1 cos(2 pi t/p) + b_1 sin(2 pi t/p) + a_2 cos(4 pi t/p) +
+b_2 sin(4 pi t/p)</code> and t the calendar day of the year. Each coefficient is
+drawn independently from its per-location Normal prior and the draw is not
+constrained. At the prior means the envelope <code>1 + f(t)</code> is at least 0.1
+all year (<code><a href="est_seasonal_dynamics.html">est_seasonal_dynamics()</a></code>), but a draw can take it below zero
+for part of the year: with <code>priors_default</code> v19.0 this happens in about
+a third of draws averaged over the 40 locations (0 to 72 percent by
+location; Mozambique 22, Malawi 38), for 33 days of the year in the median
+such draw (61 at the 90th percentile). The model specification accepts this
+rather than narrowing the priors (<code>04-model-description.Rmd</code>,
+Seasonality). The engine clamps the human force of infection at zero on
+those days, so the draw has no human-to-human transmission there while
+environmental transmission continues, and the run's <code>beta_jt_human</code>
+result channel is zero there. The clamp raises the year's mean human rate
+above <code>beta_j0_hum</code> by 0.6 percent in the median such draw (3.4 percent
+at the 90th percentile). Calibration neither favours nor avoids these
+draws: in the v2026-11.30 national calibrations their share among the
+ensemble members (26 percent averaged over 28 countries) equals their share
+among all draws (26 percent).</p>
     </div>
 
     <div class="section level2">

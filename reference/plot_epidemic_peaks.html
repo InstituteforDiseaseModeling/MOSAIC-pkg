@@ -9,7 +9,7 @@ PDF with time series plots showing cases and identified peaks for each location.
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,7 +72,7 @@ PDF with time series plots showing cases and identified peaks for each location.
 <span class="r-in"><span><span class="va">PATHS</span> <span class="op">&lt;-</span> <span class="fu"><a href="get_paths.html">get_paths</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Run peak detection first</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="est_epidemic_peaks.html">est_epidemic_peaks</a></span><span class="op">(</span><span class="va">PATHS</span>, method <span class="op">=</span> <span class="st">'algorithm'</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="est_epidemic_peaks.html">est_epidemic_peaks</a></span><span class="op">(</span><span class="va">PATHS</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Create visualization PDF</span></span></span>
 <span class="r-in"><span><span class="fu">plot_epidemic_peaks</span><span class="op">(</span><span class="va">PATHS</span><span class="op">)</span></span></span>

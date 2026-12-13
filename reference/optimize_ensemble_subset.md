@@ -125,9 +125,9 @@ optimize_ensemble_subset(
   [`parallel::makeCluster`](https://rdrr.io/r/parallel/makeCluster.html))
   used to split the per-cell evaluation kernel across workers. `NULL`
   (default) runs serially. When supplied, the result is bit-for-bit
-  identical to the serial path. Must be a `"PSOCK"` cluster (FORK is
-  unsafe at this point in the pipeline). For trivially small problems
-  the function falls back to serial regardless of `cl`.
+  identical to the serial path. Must be a `"PSOCK"` cluster (a FORK
+  cluster is unsafe; see Details). For trivially small problems the
+  function falls back to serial regardless of `cl`.
 
 - weighting:
 
@@ -228,8 +228,10 @@ Two opt-in speed levers are available:
   bit-for-bit identical to the serial path (each worker runs the same
   kernel on a disjoint block of cells; the master scatters the per-cell
   central/quantile values back into the same `[i, j]` positions). FORK
-  clusters are unsafe here (native reticulate/numba threads are loaded
-  by this post-calibration point); pass a `"PSOCK"` cluster.
+  clusters are unsafe here: a forked worker copies the master process,
+  including any thread pools its native libraries have started
+  (data.table's OpenMP, Arrow, TensorFlow after a suitability fit), but
+  none of their threads. Pass a `"PSOCK"` cluster.
 
 - **Stride-then-refine** (`stride`): with `stride > 1L`, a coarse grid
   `seq(min_n, max_n, by = stride)` is evaluated first to locate the best

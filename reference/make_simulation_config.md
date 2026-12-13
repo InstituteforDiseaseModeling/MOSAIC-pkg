@@ -223,11 +223,13 @@ make_simulation_config(
 
   A matrix of birth rates with rows equal to length(location_name) and
   columns equal to the daily sequence from date_start to date_stop.
+  Values must be finite.
 
 - d_jt:
 
   A matrix of mortality rates with rows equal to length(location_name)
   and columns equal to the daily sequence from date_start to date_stop.
+  Values must be finite.
 
   ### Vaccination
 
@@ -237,12 +239,12 @@ make_simulation_config(
 - nu_1_jt:
 
   A matrix of first-dose OCV vaccinations for each location and time
-  step.
+  step (finite, non-negative).
 
 - nu_2_jt:
 
   A matrix of second-dose OCV vaccinations for each location and time
-  step.
+  step (finite, non-negative).
 
 - phi_1:
 
@@ -264,9 +266,9 @@ make_simulation_config(
 
   Character vector of compartment names eligible for first-dose
   vaccination (default `c("S", "E", "Isym", "Iasym", "R")`). Must be a
-  non-empty subset of `c("S", "E", "Isym", "Iasym", "R")`. Passed to
-  laser-cholera v0.12+ which draws first doses proportionally from all
-  listed compartments.
+  non-empty subset of `c("S", "E", "Isym", "Iasym", "R")`, each named at
+  most once. The engine draws first doses proportionally from all listed
+  compartments, in the order given.
 
   ### Infection dynamics
 
@@ -380,9 +382,9 @@ make_simulation_config(
 
 - delta_reporting_cases:
 
-  Symptom-onset-to-surveillance reporting delay in days (non-negative
-  integer). *Not* infection-to-report – incubation is handled separately
-  by the E compartment and `iota`.
+  Symptom-onset-to-surveillance reporting delay in days (a single
+  non-negative integer; required). *Not* infection-to-report –
+  incubation is handled separately by the E compartment and `iota`.
 
 - delta_reporting_deaths:
 
@@ -398,13 +400,13 @@ make_simulation_config(
 
 - longitude:
 
-  A numeric vector of longitudes for each location. Must be same length
-  as location_name.
+  A numeric vector of longitudes for each location, in \[-180, 180\].
+  Must be same length as location_name.
 
 - latitude:
 
-  A numeric vector of latitudes for each location. Must be same length
-  as location_name.
+  A numeric vector of latitudes for each location, in \[-90, 90\]. Must
+  be same length as location_name.
 
 - mobility_omega:
 
@@ -446,22 +448,22 @@ make_simulation_config(
 
 - a_1_j:
 
-  Vector of sine amplitude coefficients (1st harmonic) for each
+  Vector of cosine amplitude coefficients (1st harmonic) for each
   location. Numeric, length = length(location_name).
 
 - a_2_j:
 
-  Vector of sine amplitude coefficients (2nd harmonic) for each
+  Vector of cosine amplitude coefficients (2nd harmonic) for each
   location. Numeric, length = length(location_name).
 
 - b_1_j:
 
-  Vector of cosine amplitude coefficients (1st harmonic) for each
+  Vector of sine amplitude coefficients (1st harmonic) for each
   location. Numeric, length = length(location_name).
 
 - b_2_j:
 
-  Vector of cosine amplitude coefficients (2nd harmonic) for each
+  Vector of sine amplitude coefficients (2nd harmonic) for each
   location. Numeric, length = length(location_name).
 
 - p:
@@ -472,9 +474,9 @@ make_simulation_config(
 - alpha_1:
 
   FOI mixing exponent applied to the infectious term `(I/N)` (numeric in
-  (0, 1\]; 1 = well-mixed contacts). Dual-mode (laser-cholera v0.16.0+):
-  a scalar applied uniformly across patches, or a per-location vector of
-  length `length(location_name)`.
+  (0, 1\]; 1 = well-mixed contacts). Dual-mode: a scalar applied
+  uniformly across patches, or a per-location vector of length
+  `length(location_name)`.
 
 - alpha_2:
 
@@ -504,7 +506,10 @@ make_simulation_config(
 
   Matrix of environmental suitability values (matrix with rows =
   length(location_name) and columns equal to the daily sequence from
-  date_start to date_stop).
+  date_start to date_stop). Values must be finite and in \[0, 1\], and
+  each location needs a positive value on at least one day: the engine
+  scales environmental transmission by suitability over its mean across
+  time at that location.
 
 - psi_star_a:
 
@@ -584,12 +589,11 @@ make_simulation_config(
 
   Optional data.frame of observed epidemic peaks consumed by the
   peak-timing / peak-magnitude shape terms in
-  [`calc_model_likelihood()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_likelihood.md)
-  (R and the Python port in laser-cholera). Must contain two character
-  columns: `iso_code` (matching entries in `location_name`) and
-  `peak_date` (ISO `YYYY-MM-DD` strings parseable by `as.Date`). NULL
-  allowed; when NULL the peak shape terms contribute 0 to the
-  likelihood.
+  [`calc_model_likelihood()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_likelihood.md).
+  Must contain two character columns: `iso_code` (matching entries in
+  `location_name`) and `peak_date` (ISO `YYYY-MM-DD` strings parseable
+  by `as.Date`). NULL allowed; when NULL the peak shape terms contribute
+  0 to the likelihood.
 
 - sigfigs:
 
@@ -605,20 +609,21 @@ determined by the file extension).
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-make_simulation_config(
-     output_file_path = "parameters.json",
+# Two locations over 2024 (366 days). The config is returned and, because
+# output_file_path is given, also written as JSON.
+config <- make_simulation_config(
+     output_file_path = file.path(tempdir(), "parameters.json"),
      seed = 123,
-     date_start = "2024-12-01",
+     date_start = "2024-01-01",
      date_stop = "2024-12-31",
-     location_name = c("Location A", "Location B"),
-     N_j_initial = c("Location A" = 1000, "Location B" = 1000),
-     S_j_initial = c("Location A" = 900, "Location B" = 900),
-     E_j_initial = c("Location A" = 0, "Location B" = 0),
-     I_j_initial = c("Location A" = 50, "Location B" = 50),
-     R_j_initial = c("Location A" = 50, "Location B" = 50),
-     V1_j_initial = c("Location A" = 0, "Location B" = 0),
-     V2_j_initial = c("Location A" = 0, "Location B" = 0),
+     location_name = c("Location_A", "Location_B"),
+     N_j_initial = c("Location_A" = 1000, "Location_B" = 1000),
+     S_j_initial = c("Location_A" = 900, "Location_B" = 900),
+     E_j_initial = c("Location_A" = 0, "Location_B" = 0),
+     I_j_initial = c("Location_A" = 50, "Location_B" = 50),
+     R_j_initial = c("Location_A" = 50, "Location_B" = 50),
+     V1_j_initial = c("Location_A" = 0, "Location_B" = 0),
+     V2_j_initial = c("Location_A" = 0, "Location_B" = 0),
      b_jt = matrix(data = 0.0015, nrow = 2, ncol = 366),
      d_jt = matrix(data = 0.001, nrow = 2, ncol = 366),
      nu_1_jt = matrix(data = 0, nrow = 2, ncol = 366),
@@ -633,7 +638,12 @@ make_simulation_config(
      epsilon = 0.05,
      mu_jt = c(0.02, 0.015),
      rho = 0.9,
+     rho_deaths = 0.4,
      sigma = 0.5,
+     chi_endemic = 0.5,
+     chi_epidemic = 0.75,
+     epidemic_threshold = 1e-4,
+     delta_reporting_cases = 0,
      beta_j0_hum = c(0.05, 0.03),
      a_1_j = c(0.02, 0.02),
      a_2_j = c(0.01, 0.01),
@@ -649,7 +659,11 @@ make_simulation_config(
      alpha_2 = 1,
      beta_j0_env = c(0.02, 0.04),
      theta_j = c(0.6, 0.7),
-     psi_jt = matrix(data = 0, nrow = 2, ncol = 366),
+     psi_jt = matrix(data = 0.5, nrow = 2, ncol = 366),
+     psi_star_a = c(1, 1),
+     psi_star_b = c(0, 0),
+     psi_star_z = c(1, 1),
+     psi_star_k = c(0, 0),
      zeta_1 = 0.5,
      zeta_2 = 0.4,
      kappa = 10^5,
@@ -660,5 +674,12 @@ make_simulation_config(
      reported_cases    = matrix(NA, nrow=2, ncol=366),
      reported_deaths   = matrix(NA, nrow=2, ncol=366)
 )
-} # }
+#> Validating parameter values...
+#> All parameters have passed config checks.
+#> Cleaning parameter list for output...
+#> JSON file successfully written to: /tmp/RtmpWwZVSD/parameters.json
+config$location_name
+#> [1] "Location_A" "Location_B"
+dim(config$psi_jt)
+#> [1]   2 366
 ```

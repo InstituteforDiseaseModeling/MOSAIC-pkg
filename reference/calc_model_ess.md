@@ -22,7 +22,8 @@ calc_model_ess(w, method = c("kish", "perplexity"), na_rm = TRUE)
 
 - na_rm:
 
-  Logical; remove non-finite entries in `w`. Default `TRUE`.
+  Logical; remove non-finite entries in `w`. Default `TRUE`; with
+  `FALSE` an `NA` or `Inf` weight makes the result `NA` or `NaN`.
 
 ## Value
 
@@ -42,6 +43,13 @@ the entropy: \\\mathrm{ESS} = \exp(-\sum w_i \log w_i)\\, where weights
 are first normalized to sum to 1. This measures the effective number of
 models based on the entropy of the weight distribution. Also known as
 the perplexity or exponential entropy.
+
+Both estimates are invariant to the scale of `w`. The positive weights
+are divided by their largest value before either sum is formed, so
+weights of any magnitude (1e200, 1e-200, unnormalised exponentiated
+log-likelihoods) neither overflow nor underflow. A weight that becomes 0
+when normalised adds nothing to the entropy (\\p \log p \to 0\\ as \\p
+\to 0\\).
 
 Both methods yield values between 1 (all weight on one model) and \\n\\
 (uniform weights), but they measure slightly different aspects of weight

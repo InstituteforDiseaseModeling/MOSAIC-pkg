@@ -9,7 +9,7 @@ of calibration results. Uses a hybrid degradation strategy with 30 hardcoded tie
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -120,7 +120,10 @@ default), which gives:</p>
 <span class="r-in"><span>  target_CVw <span class="op">=</span> <span class="fl">0.75</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Loop through tiers in calibration with grid search</span></span></span>
+<span class="r-in"><span><span class="co"># Loop through tiers in calibration with grid search, on the samples of a</span></span></span>
+<span class="r-in"><span><span class="co"># run_MOSAIC() output directory</span></span></span>
+<span class="r-in"><span><span class="va">dir_output</span> <span class="op">&lt;-</span> <span class="st">"~/MOSAIC/output/ETH_fixed"</span>   <span class="co"># a run_MOSAIC() output directory</span></span></span>
+<span class="r-in"><span><span class="va">results</span> <span class="op">&lt;-</span> <span class="fu">arrow</span><span class="fu">::</span><span class="fu"><a href="https://arrow.apache.org/docs/r/reference/read_parquet.html" class="external-link">read_parquet</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_output</span>, <span class="st">"2_calibration"</span>, <span class="st">"samples.parquet"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw">for</span> <span class="op">(</span><span class="va">tier_name</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">tiers</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
 <span class="r-in"><span>  <span class="va">tier</span> <span class="op">&lt;-</span> <span class="va">tiers</span><span class="op">[[</span><span class="va">tier_name</span><span class="op">]</span><span class="op">]</span></span></span>
 <span class="r-in"><span>  <span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="grid_search_best_subset.html">grid_search_best_subset</a></span><span class="op">(</span></span></span>

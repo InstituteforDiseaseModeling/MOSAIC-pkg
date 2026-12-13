@@ -48,7 +48,6 @@ column names from `id`. By default sorted alphabetically; when
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 # Sample lon/lat for three cities
 lon <- c(-122.33, -118.24, -74.00)
 lat <- c(  47.61,   34.05,   40.71)
@@ -62,6 +61,15 @@ D_planar <- get_distance_matrix(lon, lat, id, method = "planar")
 
 # Inspect results
 print(D_spherical)
+#>             destination
+#> origin       LosAngeles  NewYork  Seattle
+#>   LosAngeles      0.000 3936.060 1545.984
+#>   NewYork      3936.060    0.000 3865.915
+#>   Seattle      1545.984 3865.915    0.000
 print(D_planar)
-} # }
+#>             destination
+#> origin       LosAngeles  NewYork  Seattle
+#>   LosAngeles      0.000 4981.632 1577.094
+#>   NewYork      4981.632    0.000 5436.114
+#>   Seattle      1577.094 5436.114    0.000
 ```

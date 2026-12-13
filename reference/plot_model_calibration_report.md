@@ -89,8 +89,11 @@ letters in plotmath) and is written to a temporary file then renamed, so
 an interrupted render never leaves a truncated report. The notation
 writes the likelihood of draw \\i\\ as \\L_i\\ (no script l: the PDF
 fonts have no glyph for it). A run made before MOSAIC 1.4.0 has no
-`calibration_diagnostics.json`; its figures carry the notice from
-`.mosaic_calibration_report_legacy_notice()` in place of a status.
+`calibration_diagnostics.json`:
+[`render_MOSAIC_figures()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/render_MOSAIC_figures.md)
+draws a one-page notice in its place, worded by the glossary's
+`report$legacy`, as it does for a later run whose file is missing or
+unreadable.
 
 ## See also
 
@@ -100,8 +103,9 @@ fonts have no glyph for it). A run made before MOSAIC 1.4.0 has no
 
 ``` r
 if (FALSE) { # \dontrun{
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
 plot_model_calibration_report(
   file.path(dir_output, "3_results", "calibration_diagnostics.json"),
-  dir_output = file.path(dir_output, "3_results", "figures"))
+  dir_output = file.path(dir_output, "3_results", "figures", "diagnostics"))
 } # }
 ```

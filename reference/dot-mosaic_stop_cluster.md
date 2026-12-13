@@ -50,6 +50,11 @@ make a later cluster creation in the same session fail.
 `.mosaic_stop_cluster()` therefore calls `stopCluster()` and then
 SIGKILLs any recorded worker PID that is still a live PSOCK worker.
 
+It stops the workers one at a time: `stopCluster()` gives up at the
+first worker it cannot write to, so a dead worker the master had already
+written to left every worker after it running. A dead worker's
+connection is closed without writing to it.
+
 ## Why the PIDs are collected up front
 
 The PIDs cannot be asked for at teardown time in the case that matters –

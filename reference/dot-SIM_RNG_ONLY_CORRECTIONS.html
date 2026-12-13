@@ -11,7 +11,7 @@ replay fixtures no longer certify about production."><meta property="og:image" c
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -88,6 +88,16 @@ symptomatic stock, reported <code>delta_reporting_deaths</code> days after the
 death. Production draws each onset's outcome at onset from the
 time-varying reported CFR <code>mu_jt</code> and reports deaths on the case
 lag. Covered by test-sim-mortality-onset.R.</p></dd>
+
+<dt>humantohuman/beta_floor</dt>
+<dd><p>The oracle returns the raw seasonal envelope
+as <code>beta_jt_human</code> and builds the spatial hazard from it, so a draw
+whose envelope dips below zero gave a negative rate and, on those days, a
+hazard that is negative or spuriously large, while its own force of
+infection clamps that rate at zero. Production exports, and builds the
+hazard from, the rate it applied, <code>max(beta_jt_human, 0)</code>
+(<code><a href="dot-sim_beta_human_applied.html">.sim_beta_human_applied()</a></code>). The dynamics and the draws are
+unchanged. Covered by test-sim_beta_human_floor.R.</p></dd>
 
 
 </dl></div>

@@ -87,17 +87,20 @@ Output files:
 
 ``` r
 if (FALSE) { # \dontrun{
+# A run_MOSAIC() output directory with two locations
+dir_output <- "~/MOSAIC/output/ETH_KEN"
+
 # From predictions directory (auto-discovers CSV files)
 plot_model_ppc(
-  predictions_dir = "output/3_results/predictions",
-  output_dir = "output/3_results/figures"
+  predictions_dir = file.path(dir_output, "3_results", "predictions"),
+  output_dir = file.path(tempdir(), "figures")
 )
 
 # Specific locations only
 plot_model_ppc(
-  predictions_dir = "output/plots/predictions",
-  output_dir = "output/plots",
-  locations = c("ETH", "KEN")
+  predictions_dir = file.path(dir_output, "3_results", "predictions"),
+  output_dir = file.path(tempdir(), "figures"),
+  locations = "KEN"
 )
 } # }
 ```

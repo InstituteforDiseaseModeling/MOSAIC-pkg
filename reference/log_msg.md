@@ -52,15 +52,25 @@ If neither source resolves a path, lines go to stdout only.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 # Recommended: set the log file once at the start of a long-running
 # pipeline, then every helper's log_msg() call lands in the same file.
-options(MOSAIC.log_file = file.path(tempdir(), "run.log"))
-on.exit(options(MOSAIC.log_file = NULL), add = TRUE)
+log_file <- file.path(tempdir(), "run.log")
+options(MOSAIC.log_file = log_file)
 
 log_msg("Starting analysis")
+#> [2026-12-13T20:35:07+0000] Starting analysis
 log_msg("Processing %d simulations with %d cores", 100, 8)
+#> [2026-12-13T20:35:07+0000] Processing 100 simulations with 8 cores
 log_warn("Worker %d failed: %s", 17L, "OOM")
-log_fatal("Aborting — convergence target unreachable")
-} # }
+#> [2026-12-13T20:35:07+0000] [WARN] Worker 17 failed: OOM
+log_fatal("Aborting - convergence target unreachable")
+#> [2026-12-13T20:35:07+0000] [FATAL] Aborting - convergence target unreachable
+readLines(log_file)
+#> [1] "[2026-12-13T20:35:07+0000] Starting analysis"                                
+#> [2] "[2026-12-13T20:35:07+0000] Processing 100 simulations with 8 cores"          
+#> [3] "[2026-12-13T20:35:07+0000] [WARN] Worker 17 failed: OOM"                     
+#> [4] "[2026-12-13T20:35:07+0000] [FATAL] Aborting - convergence target unreachable"
+
+options(MOSAIC.log_file = NULL)
+unlink(log_file)
 ```

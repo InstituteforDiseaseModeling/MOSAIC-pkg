@@ -15,7 +15,7 @@ Python laser-cholera package; it is now pure R."><meta property="og:image" conte
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -150,7 +150,15 @@ at t = 0, is a binomial draw rather than <code>round(sigma * n)</code>
 \(W/N\) rather than the absolute reservoir \(W\) (v0.89.0);</p></li>
 <li><p>each symptomatic onset's fate is drawn at onset from the reported
 CFR <code>mu_jt</code>, and deaths are reported on the case lag
-(<code>delta_reporting_deaths</code> is not used) (v0.96.0).</p></li>
+(<code>delta_reporting_deaths</code> is not used) (v0.96.0);</p></li>
+<li><p>the result channel <code>beta_jt_human</code> and the spatial hazard
+carry the human transmission rate the engine applied,
+<code>max(0, beta_j0_hum (1 + f(t)))</code>, so they are never negative. A
+prior draw of the seasonal coefficients can take the envelope
+<code>1 + f(t)</code> below zero for part of the year; the engine clamps the
+human force of infection at zero there, and <code>laser-cholera</code>
+exported the raw negative envelope and a hazard built from it, negative
+or spuriously large on those days. The dynamics are unchanged.</p></li>
 </ul><p>The internal <code>.SIM_RNG_ONLY_CORRECTIONS</code> registry lists these.
 <code>rng = "expected"</code> follows the <code>"rng"</code> equations, corrections
 included.</p>

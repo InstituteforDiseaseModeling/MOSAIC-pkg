@@ -205,9 +205,9 @@ A list with the following structure:
 
   When supplied
 
-The returned list is ready for JSON serialization and contains all
-information needed for visualization by
-[`plot_model_convergence_status`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_convergence_status.md).
+The returned list is ready for JSON serialization;
+[`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
+writes it to `convergence_diagnostics.json`.
 
 ## Status Thresholds
 
@@ -278,7 +278,7 @@ proportion instead:
 
 ## See also
 
-[`plot_model_convergence_status`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_convergence_status.md),
+[`plot_model_calibration_report`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_calibration_report.md),
 [`calc_model_ess`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_ess.md),
 [`calc_model_agreement_index`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_agreement_index.md)
 
@@ -293,8 +293,11 @@ Other calibration-metrics:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 # After running BFRS calibration and calculating metrics
+# Per-parameter ESS, e.g. from calc_model_ess_parameter()
+param_ess_df <- data.frame(parameter = c("phi_1", "gamma_1", "iota"),
+                           ess = c(410, 275, 120))
+
 diagnostics <- calc_convergence_diagnostics(
     n_total = 10000,
     n_successful = 9500,
@@ -312,14 +315,24 @@ diagnostics <- calc_convergence_diagnostics(
     target_max_best_subset = 1000,
     ess_method = "kish"
 )
+#> ========================================
+#> Convergence Diagnostics Summary
+#> ========================================
+#> Simulations: 10,000 total, 9,500 valid
+#> Posterior weighting: saturated
+#> Legacy best subset (tier tier_3): B = 500, ESS_B = 280, A_B = 0.92, CV_B = 0.55 - tier verdict FAIL
+#> Overall status: FAIL
+#> ----------------------------------------
 
 # Save to JSON. digits = NA preserves full numerical precision;
 # the default digits = 4 silently rounds small diagnostic values
 # (p-values, ESS ratios, etc.) to zero.
-jsonlite::write_json(diagnostics, "convergence_diagnostics.json",
+json_file <- file.path(tempdir(), "convergence_diagnostics.json")
+jsonlite::write_json(diagnostics, json_file,
                      pretty = TRUE, auto_unbox = TRUE, digits = NA)
 
 # Check overall status
 print(diagnostics$summary$convergence_status)
-} # }
+#> [1] "FAIL"
+unlink(json_file)
 ```

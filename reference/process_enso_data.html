@@ -13,7 +13,7 @@ forecast validation."><meta property="og:image" content="https://institutefordis
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -81,7 +81,9 @@ horizon and direct IOD coverage); pass <code>"bom"</code> for the legacy source.
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Invisibly returns the path to the output directory. Writes three CSV files:
-<code>enso_daily.csv</code>, <code>enso_weekly.csv</code>, <code>enso_monthly.csv</code>.</p>
+<code>enso_daily.csv</code>, <code>enso_weekly.csv</code>, <code>enso_monthly.csv</code>. If any
+of the three compiled files is missing, the function stops before writing
+anything, so the three outputs always come from one compile.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -95,6 +97,17 @@ and renamed to <code>value</code>. The <code>data_source</code> column is retain
 values: <code>historical</code>, <code>observed</code>, <code>forecast</code>. The NMME source
 carries an extra <code>model</code> provenance column (e.g. <code>ENSMEAN</code>); it is
 dropped here so the written schema is identical regardless of <code>source</code>.</p>
+<p><strong>BOM relative Nino indices.</strong> enso-data anchors each month on its first
+day with the priority NOAA, then BOM observed, then the forecast. When NOAA
+has not yet published a month, the Nino 3, 3.4 and 4 values for it come from
+BOM's relative indices, which run about 1 degC below NOAA's and put a
+spurious dip or spike at the end of the observed record. These rows are
+labelled <code>observed</code> without an NMME <code>model</code> (the BOM compile has
+no <code>model</code> column). They are written unchanged, with a warning naming
+the indices and dates. The psi fits replaced them by hand with the
+compile's NMME anchors (psi C3 for 2026-09-01, psi E for 2026-11-01; the
+script is <code>processed/psi_provenance/v1.9.0_E/nmme_gapfill_anchor_E.py</code>
+in MOSAIC-data).</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

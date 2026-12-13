@@ -49,7 +49,6 @@ used conditionally alongside the departure probability \\\tau_i\\.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 set.seed(123)
 D <- matrix(runif(100, 1, 10), nrow = 10)
 D <- (D + t(D)) / 2; diag(D) <- 0
@@ -57,5 +56,4 @@ N <- runif(10, 100, 1000)
 names(N) <- LETTERS[1:10]
 
 pi_mat <- calc_diffusion_matrix_pi(D, N, omega = 0.5, gamma = 2)
-} # }
 ```

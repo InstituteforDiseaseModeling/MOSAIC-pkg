@@ -104,12 +104,10 @@ both axes of every matrix. This function never sorts.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 cfg  <- jsonlite::fromJSON(system.file("extdata", "config_default.json",
                                         package = "MOSAIC"), simplifyVector = TRUE)
 flux <- calc_mobility_flux(cfg)
 # Identity: row sums equal N * tau (daily travelers leaving each origin)
 stopifnot(all.equal(rowSums(flux$flux, na.rm = TRUE), flux$N * flux$tau,
                     check.attributes = FALSE))
-} # }
 ```

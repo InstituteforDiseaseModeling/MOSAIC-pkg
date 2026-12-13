@@ -115,9 +115,14 @@ population.
 - **I**: observed onsets that have not yet recovered at t0 (per-day
   survival `exp(-gamma_1)` for the symptomatic share `sigma`,
   `exp(-gamma_2)` for the rest), plus the onsets the window cannot see,
-  filled in at the window's mean onset rate: those in the last `tau_r`
-  days before t0 (reported on or after t0), those on window days before
-  t0 without a count, and those older than the window.
+  filled in at the window's mean onset rate: those that join I from
+  `tau_r` days before t0 up to t0 itself (reported from t0 to
+  `t0 + tau_r`; the engine draws a day's recoveries before that day's
+  onsets join I, so the onsets that join I at t0 are all still in it),
+  those on window days before t0 without a count, and those older than
+  the window. Under constant incidence I is the engine's stock in
+  balance with the onsets, \\\lambda (\sigma / (1 - e^{-\gamma_1}) +
+  (1 - \sigma) / (1 - e^{-\gamma_2}))\\.
 
 - **E**: people infected before t0 whose onset comes after t0. A
   reported case is already past E, so E is the stock in balance with the
@@ -128,8 +133,8 @@ population.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 # Example with synthetic data
+set.seed(1)
 cases <- rpois(60, lambda = 5)
 dates <- seq(as.Date("2023-01-01"), by = "day", length.out = 60)
 result <- est_initial_E_I_location(
@@ -145,5 +150,4 @@ result <- est_initial_E_I_location(
   gamma_1 = 0.2,
   gamma_2 = 0.67
 )
-} # }
 ```

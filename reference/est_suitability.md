@@ -155,11 +155,17 @@ est_suitability(
 
 ## Value
 
-This function processes climate and cholera case data, fits an LSTM
-model, makes predictions on environmental suitability (psi), and saves
-both the predictions and covariate data. It also generates a plot
-showing the model fit (MAE and loss over training epochs) and saves it
-to a specified directory.
+Called for its side effects: it writes the suitability files to
+`PATHS$MODEL_INPUT`. On the default `"lstm_v2_hierarchical_film"` path
+these are `pred_psi_suitability_day.csv` (the canonical `psi` that
+`config_default$psi_jt` is built from), `pred_psi_suitability_week.csv`,
+`data_psi_suitability.csv` and the run manifest
+`psi_suitability_config.json`, and it invisibly returns a list with
+elements `daily` and `weekly` (the written prediction tables),
+`fit_info` (one row per seed: validation loss and metric, epochs, status
+and error) and `config` (the manifest). The frozen `"lstm_v1_legacy"`
+path writes the same four files plus a training-curve plot (MAE and loss
+by epoch) to `PATHS$DOCS_FIGURES`, and invisibly returns `NULL`.
 
 ## Details
 

@@ -1,10 +1,12 @@
 # Plot ENSO and IOD Data
 
-This function creates a facet plot to visualize ENSO and IOD data over
-time, with separate panels for each variable (IOD, ENSO3, ENSO34,
-ENSO4). A horizontal line at zero is included to indicate the neutral
-value, and a vertical line marks the current date, with the date
-displayed vertically on the left side of the line.
+Draws the compiled ENSO and IOD sea surface temperature anomalies (IOD,
+ENSO3, ENSO34 and ENSO4) on one panel, one coloured line per series,
+from 2015-01-01 to the last date in the file. A horizontal line marks
+zero (the neutral value) and a vertical line marks today's date,
+labelled with the date in vertical text. The compiled series runs past
+today where it holds a forecast, so the lines continue beyond the
+vertical line.
 
 ## Usage
 
@@ -34,33 +36,24 @@ plot_ENSO_data(PATHS, frequency)
 
 ## Value
 
-A ggplot facet plot showing the time series of IOD, ENSO3, ENSO34, and
-ENSO4 over time. The plot includes:
-
-- A horizontal solid line at zero to indicate the neutral sea surface
-  temperature anomaly.
-
-- A vertical dashed line to indicate the current date, with the current
-  date displayed as vertical text.
-
-- Facets for each variable, allowing for easy comparison of IOD and ENSO
-  regions.
+The ggplot object, invisibly. The figure is also printed and saved as
+`climate_data_ENSO_<frequency>.png` (9 x 6 in, 300 dpi) in
+`PATHS$DOCS_FIGURES`.
 
 ## Details
 
-This function uses `ggplot2` to create a line plot with facets for each
-variable (IOD, ENSO3, ENSO34, and ENSO4). It adds a horizontal reference
-line at zero and a vertical line representing the current date. The
-current date is displayed as vertical text aligned to the left of the
-vertical line. The data is expected to be in a `date`, `variable`, and
-`value` format.
+Reads `enso_<frequency>.csv` from `PATHS$DATA_ENSO`, with columns
+`variable`, `value` and `date_start` (the daily file's `date` column is
+used when `date_start` is absent). The four series take one colour each
+from a fixed palette, the legend sits below the panel, and the date axis
+is labelled every six months.
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
-# Load the ENSO and IOD data and plot it
+# Load the weekly ENSO and IOD data and plot it
 PATHS <- get_paths()
-plot_ENSO_data(PATHS)
+plot_ENSO_data(PATHS, frequency = "weekly")
 } # }
 ```

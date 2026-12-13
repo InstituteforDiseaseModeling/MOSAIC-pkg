@@ -108,7 +108,7 @@ Other calibration-metrics:
 
 ``` r
 if (FALSE) { # \dontrun{
-wh <- calc_run_weight_health("output/national/MOZ/v2026-10-08.01")
+wh <- calc_run_weight_health("~/MOSAIC/output/ETH_fixed")   # a run_MOSAIC() output directory
 wh$fields$convergence_status
 wh$fields$convergence_reasons
 } # }

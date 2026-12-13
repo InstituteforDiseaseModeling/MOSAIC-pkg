@@ -53,8 +53,12 @@ plot_model_parameter_sensitivity(
 
 - n_samples:
 
-  Maximum number of posterior draws to use. Samples are drawn with
-  replacement using importance weights. Default 2000.
+  Maximum number of posterior draws to use, passed to
+  [`calc_model_parameter_sensitivity`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_parameter_sensitivity.md):
+  distinct draws chosen without replacement, with probability
+  proportional to the ensemble members' weights, and at most their Kish
+  ESS (fewer than 200 draws use the U-statistic). Not used when
+  `sensitivity` is supplied. Default 2000.
 
 - kernel:
 

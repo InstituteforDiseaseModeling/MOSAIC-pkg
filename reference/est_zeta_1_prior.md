@@ -118,10 +118,10 @@ calibration rescaling and is superseded by this lognormal
 literature-derived prior. The new prior's 95% CI extends to ~10^13, well
 above the stale Uniform upper bound.
 
-Primary source notes are stored in
-`claude/zeta_priors_update/zeta_sources/` (14 PDFs + 32 source notes).
-See `claude/zeta_priors_update/plan_zeta_priors_implementation.md` for
-the full provenance.
+Each row of the literature table names its source, and the papers are
+listed under References. The reading notes and implementation plan
+behind this prior (2026-04) were working files and are not in the
+repository.
 
 ## References
 

@@ -29,8 +29,8 @@ models where probabilities need to be mapped to a real-valued scale.
 
 ## See also
 
-[`inv_logit`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/inv_logit.md)
-for the inverse logit (logistic) function.
+[`plogis`](https://rdrr.io/r/stats/Logistic.html) for the inverse logit
+(logistic) function.
 
 ## Examples
 

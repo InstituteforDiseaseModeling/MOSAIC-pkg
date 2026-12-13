@@ -9,7 +9,7 @@ Expects all priors to have consistent structure with $distribution and $paramete
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -98,8 +98,8 @@ then describe the untruncated distribution)</p></li>
 <span class="r-in"><span>  parameters <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>shape1 <span class="op">=</span> <span class="fl">2</span>, shape2 <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">sample_from_prior</span><span class="op">(</span>n <span class="op">=</span> <span class="fl">10</span>, prior <span class="op">=</span> <span class="va">prior_beta</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  [1] 0.19007042 0.72965473 0.48529669 0.43924840 0.11377246 0.26857255</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  [7] 0.15743964 0.15911719 0.26804349 0.08400777</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [1] 0.13650377 0.08116917 0.33454228 0.21417037 0.50032347 0.14512470</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [7] 0.20200593 0.30935470 0.25804039 0.51010547</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Sample from a truncated normal distribution</span></span></span>
 <span class="r-in"><span><span class="va">prior_truncnorm</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span></span>
@@ -107,8 +107,8 @@ then describe the untruncated distribution)</p></li>
 <span class="r-in"><span>  parameters <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="fl">1</span>, a <span class="op">=</span> <span class="op">-</span><span class="fl">2</span>, b <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">sample_from_prior</span><span class="op">(</span>n <span class="op">=</span> <span class="fl">10</span>, prior <span class="op">=</span> <span class="va">prior_truncnorm</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  [1] -1.08609755 -0.68370851 -1.51885919 -0.29066904  0.24961982  1.49934126</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  [7]  0.43712317 -0.90208633  0.01721895  0.22281779</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [1] -0.04450354  1.47840525  1.38449579 -0.18460532 -1.22498785  0.91221998</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [7]  1.05683949  0.12392081 -0.28349745 -0.56112941</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

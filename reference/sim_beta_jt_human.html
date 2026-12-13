@@ -9,7 +9,7 @@ a2 cos(4 pi t/p) + b2 sin(4 pi t/p))."><meta property="og:image" content="https:
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -75,6 +75,15 @@ day-of-year (<code><a href="est_seasonal_dynamics.html">est_seasonal_dynamics()<
 <code>i</code> is evaluated at <code>t = par$season_t0 + i</code>, where
 <code>season_t0</code> is the day-of-year of <code>date_start</code> minus one (set by
 <code><a href="sim_params.html">sim_params()</a></code>; 0 for a 1 January start, and taken as 0 when absent).</p>
+<p><strong>Negative values.</strong> The matrix is the raw envelope and is not floored
+here. The prior means of <code>a_1_j</code>, <code>b_1_j</code>, <code>a_2_j</code> and
+<code>b_2_j</code> keep <code>1 + f(t) &gt;= 0.1</code> (<code><a href="est_seasonal_dynamics.html">est_seasonal_dynamics()</a></code>),
+but an independent draw from their Normal priors dips below zero somewhere
+in the year in about a third of draws (<code><a href="sample_parameters.html">sample_parameters()</a></code>). The
+human force of infection is clamped at zero in <code>HumanToHuman</code>, so the
+rate the engine applies is <code>max(beta_jt_human, 0)</code>:
+<code><a href="dot-sim_beta_human_applied.html">.sim_beta_human_applied()</a></code> gives it, and it is the rate the result
+channel <code>beta_jt_human</code> and the spatial hazard carry outside replay.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

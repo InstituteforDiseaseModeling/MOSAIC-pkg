@@ -9,7 +9,7 @@ to verify sampling is working correctly."><meta property="og:image" content="htt
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -73,7 +73,10 @@ to verify sampling is working correctly.</p>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>Data frame with parameter info and sampled value</p>
+    <p>Data frame with one row: <code>parameter</code>, <code>location</code> ("global" for a
+global parameter), <code>sampled_value</code>, <code>distribution</code> and
+<code>expected_mean</code>, the mean of the prior as <code><a href="sample_from_prior.html">sample_from_prior()</a></code> draws it
+(truncation included; <code>NA</code> for gompertz, discrete_uniform and failed priors).</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

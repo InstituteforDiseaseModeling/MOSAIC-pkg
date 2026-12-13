@@ -142,17 +142,17 @@ head(epidemic_peaks)
 # Countries with epidemic data
 unique(epidemic_peaks$iso_code)
 #>  [1] "AGO" "BDI" "BEN" "BFA" "CAF" "CIV" "CMR" "COD" "COG" "COM" "ETH" "GHA"
-#> [13] "GIN" "GNB" "KEN" "LBR" "MLI" "MOZ" "MWI" "NER" "NGA" "NPL" "RWA" "SDN"
-#> [25] "SEN" "SLE" "SOM" "SSD" "TCD" "TGO" "TZA" "UGA" "ZAF" "ZMB" "ZWE"
+#> [13] "GIN" "GNB" "KEN" "LBR" "MLI" "MOZ" "MWI" "NER" "NGA" "RWA" "SDN" "SEN"
+#> [25] "SLE" "SOM" "SSD" "TCD" "TGO" "TZA" "UGA" "ZAF" "ZMB" "ZWE"
 
-# Recent peaks (2024-2025)
+# Peaks since 2024
 recent_peaks <- epidemic_peaks[epidemic_peaks$peak_date >= as.Date("2024-01-01"), ]
 table(recent_peaks$iso_code)
 #> 
-#> AGO BDI CAF CIV CMR COD COG COM ETH GHA KEN MOZ NER NGA NPL RWA SDN SOM SSD TCD 
-#>   3   5   1   1   1   2   1   1   3   1   3   3   1   3   1   1   4   2   3   2 
-#> TZA UGA ZMB ZWE 
-#>   3   3   2   2 
+#> AGO BDI CAF CIV CMR COD COG COM ETH GHA KEN MOZ NER NGA RWA SDN SOM SSD TCD TZA 
+#>   3   5   1   1   1   2   1   1   3   1   3   3   1   3   1   4   2   3   2   3 
+#> UGA ZMB ZWE 
+#>   3   2   2 
 
 # Peak duration calculation
 epidemic_peaks$duration <- as.numeric(
@@ -160,5 +160,5 @@ epidemic_peaks$duration <- as.numeric(
 )
 summary(epidemic_peaks$duration)
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>    2.00   16.00   24.00   29.12   43.00  117.00 
+#>    2.00   16.00   24.00   29.18   43.50  117.00 
 ```

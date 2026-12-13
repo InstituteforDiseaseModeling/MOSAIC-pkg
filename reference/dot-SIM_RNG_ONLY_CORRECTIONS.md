@@ -48,3 +48,15 @@ non-replay test, because the parity harness structurally cannot cover it
   Production draws each onset's outcome at onset from the time-varying
   reported CFR `mu_jt` and reports deaths on the case lag. Covered by
   test-sim-mortality-onset.R.
+
+- humantohuman/beta_floor:
+
+  The oracle returns the raw seasonal envelope as `beta_jt_human` and
+  builds the spatial hazard from it, so a draw whose envelope dips below
+  zero gave a negative rate and, on those days, a hazard that is
+  negative or spuriously large, while its own force of infection clamps
+  that rate at zero. Production exports, and builds the hazard from, the
+  rate it applied, `max(beta_jt_human, 0)`
+  ([`.sim_beta_human_applied()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/dot-sim_beta_human_applied.md)).
+  The dynamics and the draws are unchanged. Covered by
+  test-sim_beta_human_floor.R.

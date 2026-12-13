@@ -40,8 +40,10 @@ ess_untempered (Kish ESS of the untempered, \(\eta = 1\),
 weights), ess_untempered_frac (that ESS / valid draws),
 n_tied_max (valid draws tied at the best log-likelihood) and
 flat_ess_frac (the threshold). flat is
-ess_untempered_frac &amp;gt;= flat_ess_frac, NA when not
-assessable (fewer than 1 / flat_ess_frac valid draws).
+ess_untempered_frac &amp;gt;= flat_ess_frac with ess_untempered
+at least 20 (the rule of calc_convergence_status: on a
+small run a collapsed likelihood reaches the share), NA when not
+assessed (fewer than two valid draws).
 
 eta_star
 A diagnostic only (since red-team round 1): the
@@ -114,8 +116,10 @@ ess_untempered (Kish ESS of the untempered, \(\eta = 1\),
 weights), ess_untempered_frac (that ESS / valid draws),
 n_tied_max (valid draws tied at the best log-likelihood) and
 flat_ess_frac (the threshold). flat is
-ess_untempered_frac &amp;gt;= flat_ess_frac, NA when not
-assessable (fewer than 1 / flat_ess_frac valid draws).
+ess_untempered_frac &amp;gt;= flat_ess_frac with ess_untempered
+at least 20 (the rule of calc_convergence_status: on a
+small run a collapsed likelihood reaches the share), NA when not
+assessed (fewer than two valid draws).
 
 eta_star
 A diagnostic only (since red-team round 1): the
@@ -155,7 +159,7 @@ collapses by log-mean-exp and does not store."><meta property="og:image" content
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -228,8 +232,10 @@ with median, p90 and max.</p></dd>
 weights), <code>ess_untempered_frac</code> (that ESS / valid draws),
 <code>n_tied_max</code> (valid draws tied at the best log-likelihood) and
 <code>flat_ess_frac</code> (the threshold). <code>flat</code> is
-<code>ess_untempered_frac &gt;= flat_ess_frac</code>, <code>NA</code> when not
-assessable (fewer than <code>1 / flat_ess_frac</code> valid draws).</p></dd>
+<code>ess_untempered_frac &gt;= flat_ess_frac</code> with <code>ess_untempered</code>
+at least 20 (the rule of <code><a href="calc_convergence_status.html">calc_convergence_status</a></code>: on a
+small run a collapsed likelihood reaches the share), <code>NA</code> when not
+assessed (fewer than two valid draws).</p></dd>
 
 <dt><code>eta_star</code></dt>
 <dd><p>A diagnostic only (since red-team round 1): the

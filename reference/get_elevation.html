@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,7 +68,9 @@
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A data frame with ISO3 codes, country names, and the calculated mean or median elevation for each country.</p>
+    <p>Invisibly, a data frame with columns <code>country</code>, <code>iso_code</code> and
+<code>elevation</code> (the mean or median elevation of each country), also written to
+<code>PATHS$DATA_ELEVATION/country_elevation_&lt;method&gt;.csv</code>.</p>
     </div>
 
     <div class="section level2">
@@ -81,7 +83,7 @@
 <span class="r-in"><span><span class="va">PATHS</span> <span class="op">&lt;-</span> <span class="fu"><a href="get_paths.html">get_paths</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Calculate mean elevation for the countries</span></span></span>
-<span class="r-in"><span><span class="va">mean_elevations</span> <span class="op">&lt;-</span> <span class="fu">get_elevation</span><span class="op">(</span><span class="va">iso_codes</span>, <span class="va">PATHS</span>, method <span class="op">=</span> <span class="st">"mean"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">mean_elevations</span> <span class="op">&lt;-</span> <span class="fu">get_elevation</span><span class="op">(</span><span class="va">PATHS</span>, <span class="va">iso_codes</span>, method <span class="op">=</span> <span class="st">"mean"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">mean_elevations</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>

@@ -100,7 +100,16 @@ against `laser-cholera` and is not expected to match it:
 
 - each symptomatic onset's fate is drawn at onset from the reported CFR
   `mu_jt`, and deaths are reported on the case lag
-  (`delta_reporting_deaths` is not used) (v0.96.0).
+  (`delta_reporting_deaths` is not used) (v0.96.0);
+
+- the result channel `beta_jt_human` and the spatial hazard carry the
+  human transmission rate the engine applied,
+  `max(0, beta_j0_hum (1 + f(t)))`, so they are never negative. A prior
+  draw of the seasonal coefficients can take the envelope `1 + f(t)`
+  below zero for part of the year; the engine clamps the human force of
+  infection at zero there, and `laser-cholera` exported the raw negative
+  envelope and a hazard built from it, negative or spuriously large on
+  those days. The dynamics are unchanged.
 
 The internal `.SIM_RNG_ONLY_CORRECTIONS` registry lists these.
 `rng = "expected"` follows the `"rng"` equations, corrections included.

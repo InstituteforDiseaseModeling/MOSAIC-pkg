@@ -38,7 +38,9 @@ A ggplot2 scale object.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+library(ggplot2)
+df <- data.frame(x = 1:9, y = c(2, 4, 3, 5, 7, 6, 8, 9, 7),
+                 group = rep(c("a", "b", "c"), each = 3))
 ggplot(df, aes(x, y, color = group)) + geom_point() + scale_color_mosaic_d()
-} # }
+
 ```

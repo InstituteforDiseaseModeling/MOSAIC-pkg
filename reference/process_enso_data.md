@@ -38,7 +38,9 @@ process_enso_data(PATHS, source = c("nmme", "bom"))
 ## Value
 
 Invisibly returns the path to the output directory. Writes three CSV
-files: `enso_daily.csv`, `enso_weekly.csv`, `enso_monthly.csv`.
+files: `enso_daily.csv`, `enso_weekly.csv`, `enso_monthly.csv`. If any
+of the three compiled files is missing, the function stops before
+writing anything, so the three outputs always come from one compile.
 
 ## Details
 
@@ -54,3 +56,16 @@ selected and renamed to `value`. The `data_source` column is retained
 with values: `historical`, `observed`, `forecast`. The NMME source
 carries an extra `model` provenance column (e.g. `ENSMEAN`); it is
 dropped here so the written schema is identical regardless of `source`.
+
+**BOM relative Nino indices.** enso-data anchors each month on its first
+day with the priority NOAA, then BOM observed, then the forecast. When
+NOAA has not yet published a month, the Nino 3, 3.4 and 4 values for it
+come from BOM's relative indices, which run about 1 degC below NOAA's
+and put a spurious dip or spike at the end of the observed record. These
+rows are labelled `observed` without an NMME `model` (the BOM compile
+has no `model` column). They are written unchanged, with a warning
+naming the indices and dates. The psi fits replaced them by hand with
+the compile's NMME anchors (psi C3 for 2026-09-01, psi E for 2026-11-01;
+the script is
+`processed/psi_provenance/v1.9.0_E/nmme_gapfill_anchor_E.py` in
+MOSAIC-data).

@@ -75,7 +75,7 @@ the Poisson limit (`k = Inf`).
 ## Examples
 
 ``` r
-# k is used as supplied
+# k omitted: estimated from observed by the method of moments
 calc_log_likelihood_negbin(c(0, 5, 9), c(3, 4, 5))
 #> Estimated k = 1.390 (from Var = 20.333, Mean = 4.667)
 #> Negative Binomial log-likelihood (k=1.390): -7.50

@@ -11,7 +11,7 @@ with natural immunity from previous cholera infection, subject to waning immunit
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -133,11 +133,24 @@ calibration samples.</p>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span><span class="co"># Needs the MOSAIC data root (WHO annual cases and UN WPP population under</span></span></span>
+<span class="r-in"><span><span class="co"># MOSAIC-data/processed).</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="set_root_directory.html">set_root_directory</a></span><span class="op">(</span><span class="st">"~/MOSAIC"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">PATHS</span> <span class="op">&lt;-</span> <span class="fu"><a href="get_paths.html">get_paths</a></span><span class="op">(</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">priors</span> <span class="op">&lt;-</span> <span class="va">priors_default</span></span></span>
-<span class="r-in"><span><span class="va">config</span> <span class="op">&lt;-</span> <span class="va">config_default</span></span></span>
-<span class="r-in"><span><span class="va">initial_R</span> <span class="op">&lt;-</span> <span class="fu">est_initial_R</span><span class="op">(</span><span class="va">PATHS</span>, <span class="va">priors</span>, <span class="va">config</span>, n_samples <span class="op">=</span> <span class="fl">1000</span>,</span></span>
-<span class="r-in"><span>                           t0 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2024-01-01"</span><span class="op">)</span>, disaggregate <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># One location, 50 Monte Carlo draws, each year's cases at mid-year: about</span></span></span>
+<span class="r-in"><span><span class="co"># a second.</span></span></span>
+<span class="r-in"><span><span class="va">config</span> <span class="op">&lt;-</span> <span class="fu"><a href="get_location_config.html">get_location_config</a></span><span class="op">(</span>iso <span class="op">=</span> <span class="st">"MOZ"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">initial_R</span> <span class="op">&lt;-</span> <span class="fu">est_initial_R</span><span class="op">(</span><span class="va">PATHS</span>, <span class="va">priors_default</span>, <span class="va">config</span>, n_samples <span class="op">=</span> <span class="fl">50</span>,</span></span>
+<span class="r-in"><span>                           t0 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="va">config</span><span class="op">$</span><span class="va">date_start</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                           disaggregate <span class="op">=</span> <span class="cn">FALSE</span>, seed <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">initial_R</span><span class="op">$</span><span class="va">parameters_location</span><span class="op">$</span><span class="va">prop_R_initial</span><span class="op">$</span><span class="va">parameters</span><span class="op">$</span><span class="va">location</span><span class="op">$</span><span class="va">MOZ</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># priors_default is built with disaggregate = TRUE (the default), which</span></span></span>
+<span class="r-in"><span><span class="co"># spreads each year's cases over the location's seasonal pattern. It reads</span></span></span>
+<span class="r-in"><span><span class="co"># the daily population table (about 20 seconds) and costs about half a</span></span></span>
+<span class="r-in"><span><span class="co"># second per draw and location: n_samples = 100 over the 40 locations of</span></span></span>
+<span class="r-in"><span><span class="co"># config_default takes about half an hour.</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

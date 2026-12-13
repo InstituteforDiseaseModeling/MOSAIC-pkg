@@ -124,11 +124,8 @@ Biological notes:
   MOSAIC-docs 04-model-description "Table of vaccination model terms").
   The initial conditions use the same convention ("cumulative effective
   coverage", 04-model-description "Vaccinated initial conditions"), so
-  pre-t0 doses are multiplied by `phi_1`/`phi_2`. (Before v0.100.0 this
-  function counted raw doses on the premise that the engine split V into
-  immune and susceptible substates; that split was removed in
-  laser-cholera 0.12 and never existed in the R engine, so raw counts
-  overstated the protected mass by 1/phi.)
+  pre-t0 doses are multiplied by `phi_1`/`phi_2`; a raw dose count would
+  overstate the protected population by a factor of `1/phi`.
 
 - For two-dose regimens, as in the engine, second doses go to the
   effective first-dose recipients: with R01 and R02 dose counts \\d_1,

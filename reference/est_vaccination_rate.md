@@ -1,4 +1,4 @@
-# Estimate OCV Vaccination Rates
+# Estimate Daily OCV Doses Administered
 
 This function processes vaccination data from WHO or GTFCC,
 redistributes doses based on a maximum daily rate, splits them into
@@ -70,11 +70,12 @@ to the directory specified in `PATHS$MODEL_INPUT`:
   `doses_distributed_dose2` columns split `doses_distributed` into first
   and second doses.
 
-- A parameter data frame for the vaccination rate (nu, all doses) named
-  `"param_nu_vaccination_rate_<suffix>.csv"`.
+- A parameter data frame of the OCV doses administered per day (nu, all
+  doses) named `"param_nu_vaccination_rate_<suffix>.csv"`.
 
-- Parameter data frames for the first-dose (`nu_1`) and second-dose
-  (`nu_2`) rates named `"param_nu_1_vaccination_rate_<suffix>.csv"` and
+- Parameter data frames of the first-dose (`nu_1`) and second-dose
+  (`nu_2`) doses per day named
+  `"param_nu_1_vaccination_rate_<suffix>.csv"` and
   `"param_nu_2_vaccination_rate_<suffix>.csv"`; on every location-day
   `nu_1 + nu_2 = nu`.
 

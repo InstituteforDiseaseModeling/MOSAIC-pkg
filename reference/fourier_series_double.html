@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -95,8 +95,7 @@ The model includes an intercept term <code>beta0</code> (set to 0 by default) an
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="co"># Example usage with weekly data (p = 52 weeks in a year)</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Example usage with weekly data (p = 52 weeks in a year)</span></span></span>
 <span class="r-in"><span><span class="va">time_points</span> <span class="op">&lt;-</span> <span class="fl">1</span><span class="op">:</span><span class="fl">52</span></span></span>
 <span class="r-in"><span><span class="va">beta0</span> <span class="op">&lt;-</span> <span class="fl">0</span></span></span>
 <span class="r-in"><span><span class="va">a_1</span> <span class="op">&lt;-</span> <span class="fl">1.5</span></span></span>
@@ -107,7 +106,17 @@ The model includes an intercept term <code>beta0</code> (set to 0 by default) an
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">predictions</span> <span class="op">&lt;-</span> <span class="fu">fourier_series_double</span><span class="op">(</span><span class="va">time_points</span>, <span class="va">beta0</span>, <span class="va">a_1</span>, <span class="va">b_1</span>, <span class="va">a_2</span>, <span class="va">b_2</span>, <span class="va">p</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">predictions</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [1]  2.277343124  2.184536666  2.022967317  1.797169410  1.514632208</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  [6]  1.185446800  0.821811931  0.437426150  0.046800108 -0.335472592</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [11] -0.695445281 -1.020508171 -1.300000000 -1.525707611 -1.692226177</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [16] -1.797160848 -1.841159728 -1.827777835 -1.763181368 -1.655710769</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [21] -1.515329135 -1.352988987 -1.179955006 -1.007122689 -0.844372897</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [26] -0.700000000 -0.580246818 -0.488973122 -0.427476524 -0.394475495</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [31] -0.386254643 -0.396962787 -0.419045295 -0.443784224 -0.461913383</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [36] -0.464271010 -0.442450457 -0.389409338 -0.300000000 -0.171388696</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [41] -0.003337367  0.201670056  0.438465814  0.699400271  0.974697355</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [46]  1.252944133  1.521687209  1.768102262  1.979698609  2.145018427</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [51]  2.254290406  2.300000000</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

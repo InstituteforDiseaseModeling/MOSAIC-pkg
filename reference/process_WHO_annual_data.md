@@ -61,7 +61,9 @@ only then moved into the raw directory. A fetch byte-identical to the
 newest existing snapshot is discarded, an existing snapshot is never
 overwritten (a second, different fetch on the same day gets a `_HHMMSS`
 suffix), and each new snapshot is logged in
-`who_global_dashboard/PROVENANCE.md`.
+`who_global_dashboard/PROVENANCE.md`. A failed fetch is a warning: the
+existing snapshots are used, so the current year's totals may lag the
+WHO weekly data.
 
 **To refresh through a given calendar year**: place a year-filtered CSV
 in `raw/WHO/annual/who_global_dashboard/` named

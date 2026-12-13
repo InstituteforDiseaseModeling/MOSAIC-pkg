@@ -21,7 +21,7 @@ weighting that down-weights the outbreak (non-zero) class."><meta property="og:i
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -97,8 +97,8 @@ the reference amplitude (default <code>"pred_smooth"</code>); ignored if absent.
 <dt id="arg-amp-range">amp_range<a class="anchor" aria-label="anchor" href="#arg-amp-range"></a></dt>
 <dd><p>Length-2 numeric <code>c(lo, hi)</code>; a country is flagged
 <code>collapsed</code> when its logit-sd ratio to the reference is below
-<code>lo</code>, and <code>inflated</code> when above <code>hi</code> (default
-<code>c(0.5, 2)</code>).</p></dd>
+<code>lo</code>, and <code>inflated</code> when above <code>hi</code> by more than 0.03 (see
+Details; default <code>c(0.5, 2)</code>).</p></dd>
 
 
 <dt id="arg-collapse-abs">collapse_abs<a class="anchor" aria-label="anchor" href="#arg-collapse-abs"></a></dt>
@@ -136,10 +136,20 @@ are computed:</p><ul><li><p><strong>collapsed</strong> — the corrected logit-s
 its shape relative to the model).</p></li>
 <li><p><strong>inflated</strong> — the corrected logit-sd exceeds
 <code>amp_range[2]</code> times the input prediction's logit-sd (amplitude blown
-up relative to the model).</p></li>
+up relative to the model) by more than 0.03. That margin is the largest
+overshoot of the amplitude ceiling in
+<code><a href="calibrate_psi_predictions.html">calibrate_psi_predictions</a></code>, which blends an inflated fit
+toward identity with a weight on a 0.02 grid: the blended amplitude ratio
+is \(1 + w(a - 1)\), so one grid step moves it by at most 0.06 at the
+default slope clamp \(a \le 4\), and the nearest grid point lands at
+most half a step above the ceiling.</p></li>
 </ul><p>When <code>pred_col</code> is supplied and present, the relative checks use the
 input prediction as the reference amplitude; otherwise only the absolute
-collapse check applies.</p>
+collapse check applies. A collapsed country whose input prediction is itself
+near-constant (logit-sd below <code>collapse_abs</code>, e.g. pinned at the seed
+ensemble's 0.01 clamp) is reported in the warning as flat model output, not
+as a distortion by the bias correction; its <code>flag</code> is still
+<code>"collapsed"</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

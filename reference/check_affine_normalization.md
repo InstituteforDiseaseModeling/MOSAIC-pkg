@@ -52,15 +52,15 @@ forces a zero-centered result, the minimum value need not be exactly
 
 ``` r
 # Example vector after affine normalization
-x <- c(-1, 0, 0.5, 1.2, NA)
+x <- calc_affine_normalization(c(3, 5, 7, NA, 10, 12))
 
 # Check without printing details:
-if (FALSE) { # \dontrun{
-  check_affine_normalization(x)
-} # }
+check_affine_normalization(x)
 
 # Check with verbose output:
-if (FALSE) { # \dontrun{
-  check_affine_normalization(x, verbose = TRUE)
-} # }
+check_affine_normalization(x, verbose = TRUE)
+#> Zero-centered min-max scaling check passed:
+#> Mean: -9.714451e-17 
+#> Min: -1 
+#> Max: 1.045455 
 ```

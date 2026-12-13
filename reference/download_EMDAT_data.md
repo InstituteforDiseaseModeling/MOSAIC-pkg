@@ -127,6 +127,13 @@ BY 4.0 – attribution required.
 
 Invisibly, the path to the written CSV.
 
+## Details
+
+A pull that ends before the `total_available` count the API reports is
+an error: nothing is written or logged, so a truncated pull can never
+become the newest extract. All three sources write their file atomically
+(to a temporary file beside the target, then renamed into place).
+
 ## Getting an API key
 
 The endpoint requires an `Authorization` header; an unauthenticated

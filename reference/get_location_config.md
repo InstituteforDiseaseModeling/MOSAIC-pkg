@@ -14,8 +14,9 @@ get_location_config(iso, config = NULL)
 
 - iso:
 
-  Character vector of ISO3 country codes to extract (e.g., "ETH" or
-  c("ETH", "KEN")).
+  Character vector of location names to extract (e.g. "ETH", c("ETH",
+  "KEN") or "MOZ_Cabo_Delgado"), matched exactly; a name not found is
+  upper-cased, so ISO3 codes may be given in any case.
 
 - config:
 

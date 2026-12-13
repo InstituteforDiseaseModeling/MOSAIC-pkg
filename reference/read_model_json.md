@@ -30,11 +30,13 @@ List object containing the parsed JSON
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+priors_file <- file.path(tempdir(), "priors.json")
+write_model_json(priors_default, priors_file, type = "priors")
+
 # Read priors
-priors <- read_model_json("priors.json")
+priors <- read_model_json(priors_file)
 
 # Read with simplification (not recommended for priors/posteriors)
-data <- read_model_json("data.json", simplify = TRUE)
-} # }
+data <- read_model_json(priors_file, simplify = TRUE)
+unlink(priors_file)
 ```

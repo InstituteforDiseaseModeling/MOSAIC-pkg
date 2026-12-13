@@ -58,6 +58,26 @@ When MOSAIC loads successfully, you should see:
 
     Version: <the version you installed>
 
+### Project root
+
+[`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
+stops unless a project root has been set with
+[`set_root_directory()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/set_root_directory.md).
+A Basic setup has no data repositories, so any existing directory will
+do. The Running MOSAIC article uses `~/MOSAIC` and writes its output
+there:
+
+``` r
+
+dir.create("~/MOSAIC", showWarnings = FALSE)
+set_root_directory("~/MOSAIC")
+```
+
+[`run_MOSAIC()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/run_MOSAIC.md)
+then warns that `MOSAIC-pkg` and `MOSAIC-data` are not found under the
+root. The runs in the Running MOSAIC article do not need them, so these
+warnings can be ignored.
+
 ------------------------------------------------------------------------
 
 ## Optional: Python for environmental suitability
@@ -124,7 +144,17 @@ git clone git@github.com:InstituteforDiseaseModeling/MOSAIC-pkg.git
 git clone git@github.com:InstituteforDiseaseModeling/MOSAIC-data.git
 git clone git@github.com:InstituteforDiseaseModeling/MOSAIC-docs.git
 git clone git@github.com:InstituteforDiseaseModeling/ees-cholera-mapping.git
+
+# Source repositories read by the data refresh (update_mosaic_data(), refresh_data_repos())
+git clone git@github.com:InstituteforDiseaseModeling/enso-data.git
+git clone git@github.com:InstituteforDiseaseModeling/open-meteo-pipeline.git
+git clone git@github.com:InstituteforDiseaseModeling/ai-cholera-data-mining.git
 ```
+
+`ees-cholera-mapping`, `enso-data` and `open-meteo-pipeline` are
+private: cloning them needs access from the MOSAIC team. Without them
+the data-refresh steps that read them cannot run, but the processed data
+already in `MOSAIC-data` can still be used.
 
 ### Install and Configure
 
@@ -182,7 +212,7 @@ remotes::install_github("COVID-19-Mobility-Data-Network/mobility")
 **When is this needed?** Only if you’re calling
 [`MOSAIC::est_mobility()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_mobility.md)
 to regenerate mobility matrices. Otherwise, use the pre-computed files
-included with the package.
+in `model/input/`.
 
 ------------------------------------------------------------------------
 
@@ -206,7 +236,7 @@ remove_python_env()
 install_dependencies(force = TRUE)
 ```
 
-**Path issues (Developer only):**
+**Path issues:**
 
 ``` r
 

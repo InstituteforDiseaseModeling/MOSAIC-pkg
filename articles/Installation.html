@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -138,7 +138,22 @@ Welcome to MOSAIC: Metapopulation Outbreak Simulation And Interventions
 for Cholera!
 
 Version: &lt;the version you installed&gt;</code></pre>
+<div class="section level3">
+<h3 id="project-root">Project root<a class="anchor" aria-label="anchor" href="#project-root"></a>
+</h3>
+<p><code><a href="../reference/run_MOSAIC.html">run_MOSAIC()</a></code> stops unless a project root has been set
+with <code><a href="../reference/set_root_directory.html">set_root_directory()</a></code>. A Basic setup has no data
+repositories, so any existing directory will do. The Running MOSAIC
+article uses <code>~/MOSAIC</code> and writes its output there:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="st">"~/MOSAIC"</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/set_root_directory.html">set_root_directory</a></span><span class="op">(</span><span class="st">"~/MOSAIC"</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/run_MOSAIC.html">run_MOSAIC()</a></code> then warns that <code>MOSAIC-pkg</code> and
+<code>MOSAIC-data</code> are not found under the root. The runs in the
+Running MOSAIC article do not need them, so these warnings can be
+ignored.</p>
 <hr>
+</div>
 </div>
 <div class="section level2">
 <h2 id="optional-python-for-environmental-suitability">Optional: Python for environmental suitability<a class="anchor" aria-label="anchor" href="#optional-python-for-environmental-suitability"></a>
@@ -149,7 +164,7 @@ trains an LSTM in TensorFlow/Keras and is the only function in the
 package that touches Python. Everything else - including
 <code><a href="../reference/run_MOSAIC.html">run_MOSAIC()</a></code> - reads psi from pre-computed values and never
 initialises a Python interpreter.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://institutefordiseasemodeling.github.io/MOSAIC-pkg/">MOSAIC</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Build the conda environment (installs Miniconda if you do not have conda)</span></span>
@@ -177,23 +192,33 @@ directory to organize all MOSAIC repositories in one location.</p>
 <h3 id="install-system-dependencies">Install System Dependencies<a class="anchor" aria-label="anchor" href="#install-system-dependencies"></a>
 </h3>
 <p><strong>macOS:</strong></p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="ex">brew</span> install gdal proj geos udunits</span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="ex">brew</span> install gdal proj geos udunits</span></code></pre></div>
 <p><strong>Ubuntu/Debian:</strong></p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">sudo</span> apt-get install <span class="at">-y</span> gdal-bin libgdal-dev libproj-dev libgeos-dev libudunits2-dev</span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">sudo</span> apt-get install <span class="at">-y</span> gdal-bin libgdal-dev libproj-dev libgeos-dev libudunits2-dev</span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="clone-repositories">Clone Repositories<a class="anchor" aria-label="anchor" href="#clone-repositories"></a>
 </h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/MOSAIC <span class="kw">&amp;&amp;</span> <span class="bu">cd</span> ~/MOSAIC</span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/MOSAIC-pkg.git</span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/MOSAIC-data.git</span>
-<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/MOSAIC-docs.git</span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/ees-cholera-mapping.git</span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/MOSAIC <span class="kw">&amp;&amp;</span> <span class="bu">cd</span> ~/MOSAIC</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/MOSAIC-pkg.git</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/MOSAIC-data.git</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/MOSAIC-docs.git</span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/ees-cholera-mapping.git</span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co"># Source repositories read by the data refresh (update_mosaic_data(), refresh_data_repos())</span></span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/enso-data.git</span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/open-meteo-pipeline.git</span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a><span class="fu">git</span> clone git@github.com:InstituteforDiseaseModeling/ai-cholera-data-mining.git</span></code></pre></div>
+<p><code>ees-cholera-mapping</code>, <code>enso-data</code> and
+<code>open-meteo-pipeline</code> are private: cloning them needs access
+from the MOSAIC team. Without them the data-refresh steps that read them
+cannot run, but the processed data already in <code>MOSAIC-data</code>
+can still be used.</p>
 </div>
 <div class="section level3">
 <h3 id="install-and-configure">Install and Configure<a class="anchor" aria-label="anchor" href="#install-and-configure"></a>
 </h3>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Install R package from source (upgrade = "never" avoids prompts)</span></span>
 <span><span class="fu">devtools</span><span class="fu">::</span><span class="fu">install</span><span class="op">(</span><span class="st">"~/MOSAIC/MOSAIC-pkg"</span>, upgrade <span class="op">=</span> <span class="st">"never"</span><span class="op">)</span></span>
 <span></span>
@@ -208,7 +233,7 @@ directory to organize all MOSAIC repositories in one location.</p>
 <div class="section level3">
 <h3 id="development-workflow">Development Workflow<a class="anchor" aria-label="anchor" href="#development-workflow"></a>
 </h3>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Load for development</span></span>
 <span><span class="fu">devtools</span><span class="fu">::</span><span class="fu">load_all</span><span class="op">(</span><span class="st">"~/MOSAIC/MOSAIC-pkg"</span><span class="op">)</span></span>
 <span></span>
@@ -226,7 +251,7 @@ directory to organize all MOSAIC repositories in one location.</p>
 regenerate mobility estimates from scratch. Most users can skip this -
 pre-computed mobility files are included in
 <code>model/input/</code>.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Only install if you need to regenerate mobility data</span></span>
 <span><span class="co"># Requires JAGS system library</span></span>
 <span></span>
@@ -241,7 +266,7 @@ pre-computed mobility files are included in
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"COVID-19-Mobility-Data-Network/mobility"</span><span class="op">)</span></span></code></pre></div>
 <p><strong>When is this needed?</strong> Only if you’re calling
 <code><a href="../reference/est_mobility.html">MOSAIC::est_mobility()</a></code> to regenerate mobility matrices.
-Otherwise, use the pre-computed files included with the package.</p>
+Otherwise, use the pre-computed files in <code>model/input/</code>.</p>
 <hr>
 </div>
 </div>
@@ -251,7 +276,7 @@ Otherwise, use the pre-computed files included with the package.</p>
 <p><strong>Python issues</strong> (only affects
 <code><a href="../reference/est_suitability.html">est_suitability()</a></code>; simulation and calibration are pure
 R):</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Check Python environment and dependencies</span></span>
 <span><span class="fu"><a href="../reference/check_python_env.html">check_python_env</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/check_dependencies.html">check_dependencies</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -262,8 +287,8 @@ R):</p>
 <span><span class="co"># Reset if needed</span></span>
 <span><span class="fu"><a href="../reference/remove_python_env.html">remove_python_env</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/install_dependencies.html">install_dependencies</a></span><span class="op">(</span>force <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<p><strong>Path issues (Developer only):</strong></p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<p><strong>Path issues:</strong></p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Check and reset root directory</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"root_directory"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/set_root_directory.html">set_root_directory</a></span><span class="op">(</span><span class="st">"~/MOSAIC"</span><span class="op">)</span></span></code></pre></div>

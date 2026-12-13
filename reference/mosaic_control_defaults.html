@@ -31,7 +31,7 @@ paths: File management (output directories, plots)
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -105,7 +105,8 @@ that reaches it before the convergence status is green ends with the
 <li><p><code>batch_size_adaptive</code>: Simulations per batch until the minimum run length is
 met, and the fallback size afterwards (default: 500L)</p></li>
 <li><p><code>max_batch_predictive</code>: Cap on each projected batch (default: 10000L)</p></li>
-<li><p><code>min_batches_adaptive</code>: Minimum batches before any stop or projection (default: 5L)</p></li>
+<li><p><code>min_batches_adaptive</code>: Minimum batches before any stop or projection (default: 5L).
+A run with no draw with a finite likelihood after this many batches stops there</p></li>
 <li><p><code>min_draws</code>: Minimum draws before any stop or projection (default: 5000L)</p></li>
 </ul><p>Auto mode computes the convergence status (<code><a href="calc_convergence_status.html">calc_convergence_status</a></code>)
 on every draw so far after each batch, on the members of

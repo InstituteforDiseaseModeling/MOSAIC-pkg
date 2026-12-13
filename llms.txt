@@ -115,8 +115,6 @@ Functions starting with run\_, make\_, or create\_
   : Run the cholera transmission model
 - [`make_forecast_cv_table()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_forecast_cv_table.md)
   : Publication table for rolling-origin forecast cross-validation
-- [`make_lagged_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_lagged_data.md)
-  : Create Lagged Versions of Data
 - [`make_mosaic_cluster()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_mosaic_cluster.md)
   : Create a Reusable MOSAIC Parallel Cluster
 - [`make_mu_jt()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_mu_jt.md)
@@ -178,7 +176,7 @@ Estimation and fitting functions
 - [`est_symptomatic_prop()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_symptomatic_prop.md)
   : Estimate and Visualize Symptomatic Proportion Data
 - [`est_vaccination_rate()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_vaccination_rate.md)
-  : Estimate OCV Vaccination Rates
+  : Estimate Daily OCV Doses Administered
 - [`est_vaccine_effectiveness()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_vaccine_effectiveness.md)
   : Estimate Vaccine Effectiveness Decay Parameters
 - [`est_zeta_1_prior()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_zeta_1_prior.md)
@@ -225,8 +223,6 @@ Calculation functions
   Scaling)
 - [`calc_bias_ratio()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_bias_ratio.md)
   : Bias Ratio Between Estimated and Observed Series
-- [`calc_bookend_batch_size()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_bookend_batch_size.md)
-  : Calculate Batch Size for Bookend Strategy (deprecated)
 - [`calc_convergence_diagnostics()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_convergence_diagnostics.md)
   : Calculate comprehensive convergence diagnostics with status
   indicators
@@ -241,7 +237,6 @@ Calculation functions
 - [`calc_is_diagnostics()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_is_diagnostics.md)
   : Importance-sampling diagnostics of a vector of log importance ratios
 - [`calc_kl_divergence()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_kl_divergence.md)
-  [`calculate_kl_divergence()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_kl_divergence.md)
   : Kullback-Leibler divergence of a weighted sample from a reference
   sample
 - [`calc_log_likelihood()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_log_likelihood.md)
@@ -270,8 +265,6 @@ Calculation functions
   Estimated Series
 - [`calc_model_agreement_index()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_agreement_index.md)
   : Agreement index A based on entropy of weights
-- [`calc_model_convergence_status()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_convergence_status.md)
-  : Assemble the model convergence-status table (deprecated)
 - [`calc_model_cor()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_cor.md)
   : Pearson (or Rank) Correlation Between Observed and Estimated Series
 - [`calc_model_cvw()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_cvw.md)
@@ -415,8 +408,6 @@ Plotting functions
   travelers
 - [`plot_diffusion_pi()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_diffusion_pi.md)
   : Plot the model-implied diffusion connectivity matrix (\\\pi\_{ij}\\)
-- [`plot_effective_range()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_effective_range.md)
-  : Plot Effective Range Function
 - [`plot_epidemic_peaks()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_epidemic_peaks.md)
   : Plot Epidemic Peaks from Detection Results
 - [`plot_forecast_cv_grid()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_forecast_cv_grid.md)
@@ -437,8 +428,6 @@ Plotting functions
   : Publication figures for the fused overland OD connectivity model
 - [`plot_model_calibration_report()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_calibration_report.md)
   : Calibration diagnostics report (PDF)
-- [`plot_model_convergence_status()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_convergence_status.md)
-  : Plot model convergence status table (deprecated)
 - [`plot_model_distributions()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_distributions.md)
   : Plot Multi-Method Parameter Distributions
 - [`plot_model_ensemble()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_ensemble.md)
@@ -449,8 +438,6 @@ Plotting functions
   : Plot Posterior Parameter Correlation Heatmap
 - [`plot_model_parameter_sensitivity()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_parameter_sensitivity.md)
   : Plot Parameter Sensitivity Ranking (HSIC)
-- [`plot_model_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_parameters.md)
-  : Plot Model Parameters vs Likelihood (Deprecated)
 - [`plot_model_posterior_quantiles()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_posterior_quantiles.md)
   : Plot Model Posterior Quantiles
 - [`plot_model_posteriors_detail()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_posteriors_detail.md)
@@ -482,8 +469,6 @@ Plotting functions
   : Plot Precipitation and Cholera Case Data with Fourier Series Fits
 - [`plot_seasonal_transmission_example()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_seasonal_transmission_example.md)
   : Plot Seasonal Transmission Example with Grid Points
-- [`plot_shedding_rate()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_shedding_rate.md)
-  : Plot Shedding Rate as a Function of Environmental Suitability
 - [`plot_spatial_correlation_heatmap()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_spatial_correlation_heatmap.md)
   : Heat-map of a spatial–correlation matrix (ggplot2)
 - [`plot_spatial_hazard()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_spatial_hazard.md)
@@ -527,8 +512,6 @@ Helper and utility functions
   : Get Default Subset Tiers for Post-Hoc Optimization
 - [`get_distance_matrix()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_distance_matrix.md)
   : Build distance matrix from longitude/latitude coordinates
-- [`get_effective_aic_range()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_effective_aic_range.md)
-  : Get Effective AIC Range for Gibbs Temperature Scaling
 - [`get_elevation()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_elevation.md)
   : Get Mean or Median Elevation from Downloaded DEM Data Using Country
   Boundaries
@@ -538,8 +521,6 @@ Helper and utility functions
   : Estimate the Generation Time Distribution for Days and Weeks
 - [`get_ggplot_legend()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_ggplot_legend.md)
   : Extract the Legend from a ggplot Object
-- [`get_greek_unicode()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_greek_unicode.md)
-  : Get Unicode Hex Key for a Greek Letter
 - [`get_immune_decay_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_immune_decay_data.md)
   : Get Immune Decay Data
 - [`get_location_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_location_config.md)
@@ -593,14 +574,10 @@ Helper and utility functions
   : Convert ISO2 or ISO3 Country Codes to Country Names
 - [`convert_matrix_to_config()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/convert_matrix_to_config.md)
   : Convert Matrix Row to Config Object
-- [`read_hdf5_to_list()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/read_hdf5_to_list.md)
-  : Read an HDF5 File into an R List
 - [`read_json_to_list()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/read_json_to_list.md)
   : Read a JSON File into an R List
 - [`read_model_json()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/read_model_json.md)
   : Read priors or posteriors from JSON with consistent parsing
-- [`read_yaml_to_list()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/read_yaml_to_list.md)
-  : Read a YAML File into an R List
 - [`write_json_or_gz()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/write_json_or_gz.md)
   : Write a list to .json, .json.gz, or both – byte-equal by
   construction
@@ -620,8 +597,6 @@ Helper and utility functions
   : Attach MOSAIC Python Environment
 - [`detach_mosaic_env()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/detach_mosaic_env.md)
   : Detach MOSAIC Python Environment
-- [`inv_logit()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/inv_logit.md)
-  : Inverse Logit (Logistic) Transformation
 - [`logit()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/logit.md)
   : Logit Transformation
 - [`log_msg()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/log_msg.md)
@@ -633,8 +608,6 @@ Gompertz distribution functions
 
 - [`dgompertz()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/dgompertz.md)
   : Gompertz Distribution Density Function
-- [`pgompertz()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/pgompertz.md)
-  : Gompertz Distribution Cumulative Distribution Function
 - [`qgompertz()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/qgompertz.md)
   : Gompertz Distribution Quantile Function
 - [`rgompertz()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/rgompertz.md)
@@ -703,9 +676,6 @@ Other exported functions and internal helpers
 - [`backfill_weekly_case_gaps()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/backfill_weekly_case_gaps.md)
   : Backfill Short Reporting Gaps in a Weekly Case Series
 
-- [`batch_clean_json()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/batch_clean_json.md)
-  : Batch clean multiple JSON files
-
 - [`calc_Reff()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_Reff.md)
   : Route-decomposed Cori effective reproductive number from ensemble
   trajectories
@@ -716,9 +686,6 @@ Other exported functions and internal helpers
 
 - [`calc_bias_ratio()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_bias_ratio.md)
   : Bias Ratio Between Estimated and Observed Series
-
-- [`calc_bookend_batch_size()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_bookend_batch_size.md)
-  : Calculate Batch Size for Bookend Strategy (deprecated)
 
 - [`calc_convergence_diagnostics()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_convergence_diagnostics.md)
   : Calculate comprehensive convergence diagnostics with status
@@ -739,7 +706,6 @@ Other exported functions and internal helpers
   : Importance-sampling diagnostics of a vector of log importance ratios
 
 - [`calc_kl_divergence()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_kl_divergence.md)
-  [`calculate_kl_divergence()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_kl_divergence.md)
   : Kullback-Leibler divergence of a weighted sample from a reference
   sample
 
@@ -780,9 +746,6 @@ Other exported functions and internal helpers
 
 - [`calc_model_agreement_index()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_agreement_index.md)
   : Agreement index A based on entropy of weights
-
-- [`calc_model_convergence_status()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_convergence_status.md)
-  : Assemble the model convergence-status table (deprecated)
 
 - [`calc_model_cor()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/calc_model_cor.md)
   : Pearson (or Rank) Correlation Between Observed and Estimated Series
@@ -910,9 +873,6 @@ Other exported functions and internal helpers
 - [`detach_mosaic_env()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/detach_mosaic_env.md)
   : Detach MOSAIC Python Environment
 
-- [`detect_sampled_parameters_from_configs()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/detect_sampled_parameters_from_configs.md)
-  : Detect Parameter Sampling Flags from Config
-
 - [`dgompertz()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/dgompertz.md)
   : Gompertz Distribution Density Function
 
@@ -1019,7 +979,7 @@ Other exported functions and internal helpers
   : Estimate and Visualize Symptomatic Proportion Data
 
 - [`est_vaccination_rate()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_vaccination_rate.md)
-  : Estimate OCV Vaccination Rates
+  : Estimate Daily OCV Doses Administered
 
 - [`est_vaccine_effectiveness()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/est_vaccine_effectiveness.md)
   : Estimate Vaccine Effectiveness Decay Parameters
@@ -1039,9 +999,6 @@ Other exported functions and internal helpers
 
 - [`evaluate_rolling_cv()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/evaluate_rolling_cv.md)
   : Post-hoc evaluation of a rolling-window forecast-validation artifact
-
-- [`extract_sampling_metadata()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/extract_sampling_metadata.md)
-  : Extract Sampling Metadata from Config
 
 - [`fit_beta_from_ci()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/fit_beta_from_ci.md)
   : Fit Beta Distribution from Mode and 95% Confidence Intervals
@@ -1075,10 +1032,6 @@ Other exported functions and internal helpers
 - [`fourier_series_double()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/fourier_series_double.md)
   : Fourier Series Model with Two Harmonics (Sine-Cosine Form)
 
-- [`generate_country_grid_dist()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/generate_country_grid_dist.md)
-  : Generate a Grid of Points Within a Country's Shapefile Based on
-  Distance
-
 - [`generate_country_grid_n()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/generate_country_grid_n.md)
   : Generate a Grid of Points Within a Country's Shapefile Based on
   Number of Points
@@ -1111,9 +1064,6 @@ Other exported functions and internal helpers
 - [`get_distance_matrix()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_distance_matrix.md)
   : Build distance matrix from longitude/latitude coordinates
 
-- [`get_effective_aic_range()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_effective_aic_range.md)
-  : Get Effective AIC Range for Gibbs Temperature Scaling
-
 - [`get_elevation()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_elevation.md)
   : Get Mean or Median Elevation from Downloaded DEM Data Using Country
   Boundaries
@@ -1126,9 +1076,6 @@ Other exported functions and internal helpers
 
 - [`get_ggplot_legend()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_ggplot_legend.md)
   : Extract the Legend from a ggplot Object
-
-- [`get_greek_unicode()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_greek_unicode.md)
-  : Get Unicode Hex Key for a Greek Letter
 
 - [`get_immune_decay_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/get_immune_decay_data.md)
   : Get Immune Decay Data
@@ -1190,9 +1137,6 @@ Other exported functions and internal helpers
 - [`install_dependencies()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/install_dependencies.md)
   : Install R and Python Dependencies for MOSAIC
 
-- [`inv_logit()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/inv_logit.md)
-  : Inverse Logit (Logistic) Transformation
-
 - [`iso_codes_africa`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/iso_codes_africa.md)
   : ISO3 Country Codes for All African Countries
 
@@ -1227,10 +1171,6 @@ Other exported functions and internal helpers
   [`update_mosaic_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/update_mosaic_data.md)
   knows about
 
-- [`load_or_install_packages()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/load_or_install_packages.md)
-  : Load or Install Required Packages (with GitHub handling for
-  mobility, propvacc, and MOSAIC)
-
 - [`log_msg()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/log_msg.md)
   : Simple Logging Function with Timestamps
 
@@ -1239,9 +1179,6 @@ Other exported functions and internal helpers
 
 - [`make_forecast_cv_table()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_forecast_cv_table.md)
   : Publication table for rolling-origin forecast cross-validation
-
-- [`make_lagged_data()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_lagged_data.md)
-  : Create Lagged Versions of Data
 
 - [`make_mosaic_cluster()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/make_mosaic_cluster.md)
   : Create a Reusable MOSAIC Parallel Cluster
@@ -1291,9 +1228,6 @@ Other exported functions and internal helpers
 - [`optimize_ensemble_subset()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/optimize_ensemble_subset.md)
   : Optimize Ensemble Subset Size
 
-- [`pgompertz()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/pgompertz.md)
-  : Gompertz Distribution Cumulative Distribution Function
-
 - [`plot_CFR_by_country()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_CFR_by_country.md)
   : Plot Case Fatality Ratios, Total Cases, and Beta Distributions by
   Country
@@ -1326,9 +1260,6 @@ Other exported functions and internal helpers
 - [`plot_diffusion_pi()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_diffusion_pi.md)
   : Plot the model-implied diffusion connectivity matrix (\\\pi\_{ij}\\)
 
-- [`plot_effective_range()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_effective_range.md)
-  : Plot Effective Range Function
-
 - [`plot_epidemic_peaks()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_epidemic_peaks.md)
   : Plot Epidemic Peaks from Detection Results
 
@@ -1358,9 +1289,6 @@ Other exported functions and internal helpers
 - [`plot_model_calibration_report()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_calibration_report.md)
   : Calibration diagnostics report (PDF)
 
-- [`plot_model_convergence_status()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_convergence_status.md)
-  : Plot model convergence status table (deprecated)
-
 - [`plot_model_distributions()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_distributions.md)
   : Plot Multi-Method Parameter Distributions
 
@@ -1375,9 +1303,6 @@ Other exported functions and internal helpers
 
 - [`plot_model_parameter_sensitivity()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_parameter_sensitivity.md)
   : Plot Parameter Sensitivity Ranking (HSIC)
-
-- [`plot_model_parameters()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_parameters.md)
-  : Plot Model Parameters vs Likelihood (Deprecated)
 
 - [`plot_model_posterior_quantiles()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_model_posterior_quantiles.md)
   : Plot Model Posterior Quantiles
@@ -1423,9 +1348,6 @@ Other exported functions and internal helpers
 
 - [`plot_seasonal_transmission_example()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_seasonal_transmission_example.md)
   : Plot Seasonal Transmission Example with Grid Points
-
-- [`plot_shedding_rate()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_shedding_rate.md)
-  : Plot Shedding Rate as a Function of Environmental Suitability
 
 - [`plot_spatial_correlation_heatmap()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/plot_spatial_correlation_heatmap.md)
   : Heat-map of a spatial–correlation matrix (ggplot2)
@@ -1547,17 +1469,11 @@ Other exported functions and internal helpers
   : Rake the fused OD structure to per-country outbound departure
   margins
 
-- [`read_hdf5_to_list()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/read_hdf5_to_list.md)
-  : Read an HDF5 File into an R List
-
 - [`read_json_to_list()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/read_json_to_list.md)
   : Read a JSON File into an R List
 
 - [`read_model_json()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/read_model_json.md)
   : Read priors or posteriors from JSON with consistent parsing
-
-- [`read_yaml_to_list()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/read_yaml_to_list.md)
-  : Read a YAML File into an R List
 
 - [`refresh_data_repos()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/refresh_data_repos.md)
   : Pull latest data from external scraper repos and report coverage
@@ -1623,9 +1539,6 @@ Other exported functions and internal helpers
   [`log_error()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/severity_logging.md)
   [`log_fatal()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/severity_logging.md)
   : Severity-tagged logging helpers
-
-- [`store_sampling_metadata()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/store_sampling_metadata.md)
-  : Store Sampling Metadata in Config
 
 - [`theme_mosaic()`](https://institutefordiseasemodeling.github.io/MOSAIC-pkg/reference/theme_mosaic.md)
   : MOSAIC ggplot2 Theme

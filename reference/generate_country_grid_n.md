@@ -34,6 +34,10 @@ by the country's shapefile, containing the specified number of points.
 
 ``` r
 if (FALSE) { # \dontrun{
+PATHS <- get_paths()
+country_shapefile <- sf::st_read(file.path(PATHS$DATA_SHAPEFILES, "MOZ_ADM0.shp"),
+                                 quiet = TRUE)
+
 # Example usage with a specified number of points
 grid_points_sf <- generate_country_grid_n(country_shapefile, n_points = 100)
 } # }

@@ -15,7 +15,7 @@ the overhead of repeated cluster creation."><meta property="og:image" content="h
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,11 +124,20 @@ I/O) and a message reports the clamp. R 4.4.0 and later accept
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://institutefordiseasemodeling.github.io/MOSAIC-pkg/">MOSAIC</a></span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="set_root_directory.html">set_root_directory</a></span><span class="op">(</span><span class="st">"~/MOSAIC"</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">config</span> <span class="op">&lt;-</span> <span class="fu"><a href="get_location_config.html">get_location_config</a></span><span class="op">(</span>iso <span class="op">=</span> <span class="st">"ETH"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">priors</span> <span class="op">&lt;-</span> <span class="fu"><a href="get_location_priors.html">get_location_priors</a></span><span class="op">(</span>iso <span class="op">=</span> <span class="st">"ETH"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">control</span> <span class="op">&lt;-</span> <span class="fu"><a href="mosaic_control_defaults.html">mosaic_control_defaults</a></span><span class="op">(</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">control</span><span class="op">$</span><span class="va">calibration</span><span class="op">$</span><span class="va">n_simulations</span> <span class="op">&lt;-</span> <span class="fl">1000</span></span></span>
+<span class="r-in"><span><span class="va">control</span><span class="op">$</span><span class="va">parallel</span><span class="op">$</span><span class="va">enable</span> <span class="op">&lt;-</span> <span class="cn">TRUE</span></span></span>
+<span class="r-in"><span><span class="va">control</span><span class="op">$</span><span class="va">parallel</span><span class="op">$</span><span class="va">n_cores</span> <span class="op">&lt;-</span> <span class="fl">8</span></span></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Create cluster once</span></span></span>
 <span class="r-in"><span><span class="va">cl</span> <span class="op">&lt;-</span> <span class="fu">make_mosaic_cluster</span><span class="op">(</span>n_cores <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Use across multiple calibration stages</span></span></span>
 <span class="r-in"><span><span class="va">result_s1</span> <span class="op">&lt;-</span> <span class="fu"><a href="run_MOSAIC.html">run_MOSAIC</a></span><span class="op">(</span><span class="va">config</span>, <span class="va">priors</span>, <span class="st">"./stage_1"</span>, <span class="va">control</span>, cluster <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">priors_s2</span> <span class="op">&lt;-</span> <span class="fu"><a href="update_priors_from_posteriors.html">update_priors_from_posteriors</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">priors</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="st">"./stage_1"</span>, <span class="st">"2_calibration"</span>, <span class="st">"posterior"</span>, <span class="st">"posteriors.json"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">result_s2</span> <span class="op">&lt;-</span> <span class="fu"><a href="run_MOSAIC.html">run_MOSAIC</a></span><span class="op">(</span><span class="va">config</span>, <span class="va">priors_s2</span>, <span class="st">"./stage_2"</span>, <span class="va">control</span>, cluster <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Clean up</span></span></span>

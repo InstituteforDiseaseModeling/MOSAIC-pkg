@@ -42,11 +42,15 @@ calc_model_parameter_sensitivity(
 
 - n_samples:
 
-  Maximum number of posterior draws to use. Samples are drawn with
-  replacement using the ensemble members' weights (`weight_best`, or
-  `weight_best_opt` when `subset_col = "is_best_subset_opt"`), the
-  posterior the other outputs use; a file without them falls back to
-  `weight_all` (all valid draws). Default 2000.
+  Maximum number of posterior draws to use. Distinct draws are chosen
+  without replacement, with probability proportional to the ensemble
+  members' weights (`weight_best`, or `weight_best_opt` when
+  `subset_col = "is_best_subset_opt"`), the posterior the other outputs
+  use; a file without them falls back to `weight_all` (all valid draws).
+  At most the Kish ESS of those weights is drawn: rows that a
+  with-replacement resample repeats look like dependence to HSIC and
+  made nearly every parameter significant. Fewer than 200 draws use the
+  U-statistic. Default 2000.
 
 - kernel:
 

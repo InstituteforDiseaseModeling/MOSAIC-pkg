@@ -64,7 +64,8 @@ mosaic_control_defaults(
     10000L)
 
   - `min_batches_adaptive`: Minimum batches before any stop or
-    projection (default: 5L)
+    projection (default: 5L). A run with no draw with a finite
+    likelihood after this many batches stops there
 
   - `min_draws`: Minimum draws before any stop or projection (default:
     5000L)

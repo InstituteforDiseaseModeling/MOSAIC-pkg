@@ -9,7 +9,7 @@ convergence criteria (ESS, A, CVw) using Gibbs weighting. Stops at first converg
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -149,6 +149,11 @@ posterior under the other certified a subset the final gate then failed.</p>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span><span class="co"># Calibration results: the samples of a run_MOSAIC() output directory</span></span></span>
+<span class="r-in"><span><span class="va">dir_output</span> <span class="op">&lt;-</span> <span class="st">"~/MOSAIC/output/ETH_fixed"</span>   <span class="co"># a run_MOSAIC() output directory</span></span></span>
+<span class="r-in"><span><span class="va">calibration_results</span> <span class="op">&lt;-</span> <span class="fu">arrow</span><span class="fu">::</span><span class="fu"><a href="https://arrow.apache.org/docs/r/reference/read_parquet.html" class="external-link">read_parquet</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_output</span>, <span class="st">"2_calibration"</span>, <span class="st">"samples.parquet"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu">grid_search_best_subset</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  results <span class="op">=</span> <span class="va">calibration_results</span>,</span></span>
 <span class="r-in"><span>  target_ESS <span class="op">=</span> <span class="fl">500</span>,</span></span>

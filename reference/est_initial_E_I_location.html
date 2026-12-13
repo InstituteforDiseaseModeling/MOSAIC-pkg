@@ -15,7 +15,7 @@ reported * chi / (rho * sigma)."><meta property="og:image" content="https://inst
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -153,10 +153,14 @@ protections and parameter validation. Warns if E or I exceed 2% of population.</
 <ul><li><p><strong>I</strong>: observed onsets that have not yet recovered at t0
 (per-day survival <code>exp(-gamma_1)</code> for the symptomatic share
 <code>sigma</code>, <code>exp(-gamma_2)</code> for the rest), plus the onsets the
-window cannot see, filled in at the window's mean onset rate: those in
-the last <code>tau_r</code> days before t0 (reported on or after t0), those
-on window days before t0 without a count, and those older than the
-window.</p></li>
+window cannot see, filled in at the window's mean onset rate: those that
+join I from <code>tau_r</code> days before t0 up to t0 itself (reported from t0
+to <code>t0 + tau_r</code>; the engine draws a day's recoveries before that
+day's onsets join I, so the onsets that join I at t0 are all still in it),
+those on window days before t0 without a count, and those older than the
+window. Under constant incidence I is the engine's stock in balance with
+the onsets, \(\lambda (\sigma / (1 - e^{-\gamma_1}) + (1 - \sigma) /
+    (1 - e^{-\gamma_2}))\).</p></li>
 <li><p><strong>E</strong>: people infected before t0 whose onset comes after t0.
 A reported case is already past E, so E is the stock in balance with the
 window's mean onset rate \(\lambda\):
@@ -167,8 +171,8 @@ probability (Azman et al. 2013 for the incubation period behind
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="co"># Example with synthetic data</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Example with synthetic data</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">cases</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois</a></span><span class="op">(</span><span class="fl">60</span>, lambda <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">dates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2023-01-01"</span><span class="op">)</span>, by <span class="op">=</span> <span class="st">"day"</span>, length.out <span class="op">=</span> <span class="fl">60</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu">est_initial_E_I_location</span><span class="op">(</span></span></span>
@@ -184,7 +188,6 @@ probability (Azman et al. 2013 for the incubation period behind
 <span class="r-in"><span>  gamma_1 <span class="op">=</span> <span class="fl">0.2</span>,</span></span>
 <span class="r-in"><span>  gamma_2 <span class="op">=</span> <span class="fl">0.67</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

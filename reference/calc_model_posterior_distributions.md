@@ -101,11 +101,13 @@ The function:
 
 ``` r
 if (FALSE) { # \dontrun{
-# Standard usage after running calc_model_posterior_quantiles
+# Standard usage after running calc_model_posterior_quantiles, here on the
+# files of a run_MOSAIC() output directory
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
 posterior_dists <- calc_model_posterior_distributions(
-  quantiles_file = "./results/posterior_quantiles.csv",
-  priors_file = "./config/priors.json",
-  output_dir = "./results"
+  quantiles_file = file.path(dir_output, "2_calibration", "posterior", "posterior_quantiles.csv"),
+  priors_file = file.path(dir_output, "1_inputs", "priors.json"),
+  output_dir = file.path(tempdir(), "posterior")
 )
 } # }
 ```

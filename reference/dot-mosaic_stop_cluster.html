@@ -17,7 +17,7 @@ gives up on it."><meta property="og:image" content="https://institutefordiseasem
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -96,6 +96,10 @@ pipe never reaches EOF and a <em>finished</em> run looks like it is hanging
 later cluster creation in the same session fail.</p>
 <p><code>.mosaic_stop_cluster()</code> therefore calls <code>stopCluster()</code> and then
 SIGKILLs any recorded worker PID that is still a live PSOCK worker.</p>
+<p>It stops the workers one at a time: <code>stopCluster()</code> gives up at the
+first worker it cannot write to, so a dead worker the master had already
+written to left every worker after it running. A dead worker's connection is
+closed without writing to it.</p>
     </div>
     <div class="section level2">
     <h2 id="why-the-pids-are-collected-up-front">Why the PIDs are collected up front<a class="anchor" aria-label="anchor" href="#why-the-pids-are-collected-up-front"></a></h2>

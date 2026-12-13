@@ -53,6 +53,8 @@ length matching the number of population nodes (N parameter).
 
 ``` r
 if (FALSE) { # \dontrun{
+PATHS <- get_paths()
+
 # Convert default config
 df <- convert_config_to_dataframe(MOSAIC::config_default)
 

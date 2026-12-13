@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -99,8 +99,8 @@ Ubuntu/Debian systems.</p>
 directly:</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> https://raw.githubusercontent.com/InstituteforDiseaseModeling/MOSAIC-pkg/main/vm/setup_mosaic.sh <span class="kw">|</span> <span class="fu">ssh</span> user@host <span class="st">'bash -s'</span></span></code></pre></div>
 <p><strong>Option 2: From local MOSAIC repository</strong></p>
-<p>If you have MOSAIC-pkg cloned locally (from Standard Setup in
-Installation vignette):</p>
+<p>If you have MOSAIC-pkg cloned locally (from the Developer Setup in
+the Installation vignette):</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">ssh</span> user@host <span class="st">'bash -s'</span> <span class="op">&lt;</span> ~/MOSAIC/MOSAIC-pkg/vm/setup_mosaic.sh</span></code></pre></div>
 </div>
 <div class="section level3">
@@ -138,7 +138,7 @@ In an installed copy, read the script in the repository at
 <span id="cb3-26"><a href="#cb3-26" tabindex="-1"></a><span class="bu">echo</span> <span class="st">""</span></span>
 <span id="cb3-27"><a href="#cb3-27" tabindex="-1"></a></span>
 <span id="cb3-28"><a href="#cb3-28" tabindex="-1"></a><span class="co"># Clean up previous failed installations</span></span>
-<span id="cb3-29"><a href="#cb3-29" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[0/7] Cleaning up previous installation attempts..."</span></span>
+<span id="cb3-29"><a href="#cb3-29" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[0/8] Cleaning up previous installation attempts..."</span></span>
 <span id="cb3-30"><a href="#cb3-30" tabindex="-1"></a><span class="fu">rm</span> <span class="at">-rf</span> ~/.local/share/r-miniconda <span class="dv">2</span><span class="op">&gt;</span>/dev/null <span class="kw">||</span> <span class="fu">true</span></span>
 <span id="cb3-31"><a href="#cb3-31" tabindex="-1"></a><span class="fu">rm</span> <span class="at">-rf</span> ~/.virtualenvs <span class="dv">2</span><span class="op">&gt;</span>/dev/null <span class="kw">||</span> <span class="fu">true</span></span>
 <span id="cb3-32"><a href="#cb3-32" tabindex="-1"></a><span class="fu">rm</span> <span class="at">-rf</span> ~/.conda <span class="dv">2</span><span class="op">&gt;</span>/dev/null <span class="kw">||</span> <span class="fu">true</span></span>
@@ -148,12 +148,12 @@ In an installed copy, read the script in the repository at
 <span id="cb3-36"><a href="#cb3-36" tabindex="-1"></a><span class="bu">echo</span> <span class="st">""</span></span>
 <span id="cb3-37"><a href="#cb3-37" tabindex="-1"></a></span>
 <span id="cb3-38"><a href="#cb3-38" tabindex="-1"></a><span class="co"># Update system</span></span>
-<span id="cb3-39"><a href="#cb3-39" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[1/7] Updating system packages..."</span></span>
+<span id="cb3-39"><a href="#cb3-39" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[1/8] Updating system packages..."</span></span>
 <span id="cb3-40"><a href="#cb3-40" tabindex="-1"></a><span class="fu">sudo</span> apt-get update</span>
 <span id="cb3-41"><a href="#cb3-41" tabindex="-1"></a><span class="fu">sudo</span> apt-get upgrade <span class="at">-y</span></span>
 <span id="cb3-42"><a href="#cb3-42" tabindex="-1"></a></span>
 <span id="cb3-43"><a href="#cb3-43" tabindex="-1"></a><span class="co"># Install essential build tools</span></span>
-<span id="cb3-44"><a href="#cb3-44" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[2/7] Installing essential build tools..."</span></span>
+<span id="cb3-44"><a href="#cb3-44" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[2/8] Installing essential build tools..."</span></span>
 <span id="cb3-45"><a href="#cb3-45" tabindex="-1"></a><span class="fu">sudo</span> apt-get install <span class="at">-y</span> <span class="dt">\</span></span>
 <span id="cb3-46"><a href="#cb3-46" tabindex="-1"></a>  git <span class="dt">\</span></span>
 <span id="cb3-47"><a href="#cb3-47" tabindex="-1"></a>  ca-certificates <span class="dt">\</span></span>
@@ -162,7 +162,7 @@ In an installed copy, read the script in the repository at
 <span id="cb3-50"><a href="#cb3-50" tabindex="-1"></a>  cmake</span>
 <span id="cb3-51"><a href="#cb3-51" tabindex="-1"></a></span>
 <span id="cb3-52"><a href="#cb3-52" tabindex="-1"></a><span class="co"># Install R and dependencies</span></span>
-<span id="cb3-53"><a href="#cb3-53" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[3/7] Installing R (&gt;= 4.1.1)..."</span></span>
+<span id="cb3-53"><a href="#cb3-53" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[3/8] Installing R (&gt;= 4.1.1)..."</span></span>
 <span id="cb3-54"><a href="#cb3-54" tabindex="-1"></a><span class="fu">sudo</span> apt-get install <span class="at">-y</span> software-properties-common dirmngr</span>
 <span id="cb3-55"><a href="#cb3-55" tabindex="-1"></a><span class="fu">wget</span> <span class="at">-qO-</span> https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc <span class="kw">|</span> <span class="fu">sudo</span> tee <span class="at">-a</span> /etc/apt/trusted.gpg.d/cran_ubuntu_key.asc</span>
 <span id="cb3-56"><a href="#cb3-56" tabindex="-1"></a><span class="fu">sudo</span> add-apt-repository <span class="st">"deb https://cloud.r-project.org/bin/linux/ubuntu </span><span class="va">$(</span><span class="ex">lsb_release</span> <span class="at">-cs</span><span class="va">)</span><span class="st">-cran40/"</span></span>
@@ -170,7 +170,7 @@ In an installed copy, read the script in the repository at
 <span id="cb3-58"><a href="#cb3-58" tabindex="-1"></a><span class="fu">sudo</span> apt-get install <span class="at">-y</span> r-base r-base-dev</span>
 <span id="cb3-59"><a href="#cb3-59" tabindex="-1"></a></span>
 <span id="cb3-60"><a href="#cb3-60" tabindex="-1"></a><span class="co"># Install system dependencies for geospatial operations and R packages</span></span>
-<span id="cb3-61"><a href="#cb3-61" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[4/7] Installing system libraries (GDAL, PROJ, GEOS, HDF5)..."</span></span>
+<span id="cb3-61"><a href="#cb3-61" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[4/8] Installing system libraries (GDAL, PROJ, GEOS, HDF5)..."</span></span>
 <span id="cb3-62"><a href="#cb3-62" tabindex="-1"></a><span class="fu">sudo</span> apt-get install <span class="at">-y</span> <span class="dt">\</span></span>
 <span id="cb3-63"><a href="#cb3-63" tabindex="-1"></a>  gdal-bin libgdal-dev <span class="dt">\</span></span>
 <span id="cb3-64"><a href="#cb3-64" tabindex="-1"></a>  libproj-dev proj-bin <span class="dt">\</span></span>
@@ -194,7 +194,7 @@ In an installed copy, read the script in the repository at
 <span id="cb3-82"><a href="#cb3-82" tabindex="-1"></a><span class="co"># This takes longer but avoids repository configuration issues</span></span>
 <span id="cb3-83"><a href="#cb3-83" tabindex="-1"></a></span>
 <span id="cb3-84"><a href="#cb3-84" tabindex="-1"></a><span class="co"># Install Python 3.9+</span></span>
-<span id="cb3-85"><a href="#cb3-85" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[5/7] Installing Python 3.9+..."</span></span>
+<span id="cb3-85"><a href="#cb3-85" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[5/8] Installing Python 3.9+..."</span></span>
 <span id="cb3-86"><a href="#cb3-86" tabindex="-1"></a><span class="fu">sudo</span> apt-get install <span class="at">-y</span> <span class="dt">\</span></span>
 <span id="cb3-87"><a href="#cb3-87" tabindex="-1"></a>  python3 <span class="dt">\</span></span>
 <span id="cb3-88"><a href="#cb3-88" tabindex="-1"></a>  python3-pip <span class="dt">\</span></span>
@@ -219,7 +219,7 @@ In an installed copy, read the script in the repository at
 <span id="cb3-107"><a href="#cb3-107" tabindex="-1"></a><span class="cf">fi</span></span>
 <span id="cb3-108"><a href="#cb3-108" tabindex="-1"></a></span>
 <span id="cb3-109"><a href="#cb3-109" tabindex="-1"></a><span class="co"># Install critical geospatial R packages first (these often fail)</span></span>
-<span id="cb3-110"><a href="#cb3-110" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[6/7] Installing critical geospatial R packages..."</span></span>
+<span id="cb3-110"><a href="#cb3-110" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[6/8] Installing critical geospatial R packages..."</span></span>
 <span id="cb3-111"><a href="#cb3-111" tabindex="-1"></a><span class="fu">sudo</span> Rscript <span class="at">-e</span> <span class="st">"</span></span>
 <span id="cb3-112"><a href="#cb3-112" tabindex="-1"></a><span class="st">options(repos = c(CRAN = 'https://cloud.r-project.org'))</span></span>
 <span id="cb3-113"><a href="#cb3-113" tabindex="-1"></a></span>
@@ -261,12 +261,12 @@ In an installed copy, read the script in the repository at
 <span id="cb3-149"><a href="#cb3-149" tabindex="-1"></a><span class="st">"</span></span>
 <span id="cb3-150"><a href="#cb3-150" tabindex="-1"></a></span>
 <span id="cb3-151"><a href="#cb3-151" tabindex="-1"></a><span class="co"># Now install MOSAIC with all dependencies</span></span>
-<span id="cb3-152"><a href="#cb3-152" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[7/7] Installing MOSAIC R package..."</span></span>
+<span id="cb3-152"><a href="#cb3-152" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[7/8] Installing MOSAIC R package..."</span></span>
 <span id="cb3-153"><a href="#cb3-153" tabindex="-1"></a><span class="fu">sudo</span> Rscript <span class="at">-e</span> <span class="st">"options(repos = c(CRAN = 'https://cloud.r-project.org')); </span><span class="dt">\</span></span>
 <span id="cb3-154"><a href="#cb3-154" tabindex="-1"></a><span class="st">  remotes::install_github('InstituteforDiseaseModeling/MOSAIC-pkg', dependencies = TRUE, upgrade = 'never')"</span></span>
 <span id="cb3-155"><a href="#cb3-155" tabindex="-1"></a></span>
 <span id="cb3-156"><a href="#cb3-156" tabindex="-1"></a><span class="co"># Install Python dependencies (run as user, not root)</span></span>
-<span id="cb3-157"><a href="#cb3-157" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[7/7] Installing Python dependencies..."</span></span>
+<span id="cb3-157"><a href="#cb3-157" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"[8/8] Installing Python dependencies..."</span></span>
 <span id="cb3-158"><a href="#cb3-158" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">"MOSAIC::install_dependencies(force = TRUE)"</span></span>
 <span id="cb3-159"><a href="#cb3-159" tabindex="-1"></a></span>
 <span id="cb3-160"><a href="#cb3-160" tabindex="-1"></a><span class="co"># Configure R wrapper for Ubuntu 20.04 GLIBCXX compatibility</span></span>
@@ -417,16 +417,23 @@ In an installed copy, read the script in the repository at
 <div class="section level3">
 <h3 id="what-it-does">What it does<a class="anchor" aria-label="anchor" href="#what-it-does"></a>
 </h3>
-<p>This script is identical to the complete setup but skips R
-installation (step 2/6). It installs:</p>
+<p>This script follows the complete setup but skips the system upgrade,
+the R installation and the pinned geospatial R packages (steps 1, 3 and
+6 of <code>setup_mosaic.sh</code>). It needs the <code>remotes</code>
+package already installed. It installs:</p>
 <ul>
 <li>System libraries (GDAL, PROJ, GEOS, UDUNITS, Python)</li>
-<li>MOSAIC R package from GitHub</li>
+<li>MOSAIC R package from GitHub, into <code>~/R/library</code>
+</li>
 <li>Python dependencies (TensorFlow, for the suitability model only –
 simulation and calibration are pure R and need no Python)</li>
 <li>Verifies installation with <code><a href="../reference/check_dependencies.html">check_dependencies()</a></code>
 </li>
 </ul>
+<p>Both scripts start by deleting <code>~/.virtualenvs</code>,
+<code>~/.conda</code> and <code>~/.local/share/r-miniconda</code> left
+by earlier attempts, so run them only on a VM where those directories
+hold nothing you need.</p>
 <hr>
 </div>
 </div>
@@ -446,7 +453,10 @@ simulation and calibration are pure R and need no Python)</li>
 <span><span class="va">control</span><span class="op">$</span><span class="va">calibration</span><span class="op">$</span><span class="va">n_simulations</span> <span class="op">&lt;-</span> <span class="fl">500</span></span>
 <span><span class="va">control</span><span class="op">$</span><span class="va">calibration</span><span class="op">$</span><span class="va">n_iterations</span>  <span class="op">&lt;-</span> <span class="fl">1</span></span>
 <span></span>
+<span><span class="co"># run_MOSAIC() needs a root directory (see the Installation vignette)</span></span>
 <span><span class="va">dir_output</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/path.expand.html" class="external-link">path.expand</a></span><span class="op">(</span><span class="st">"~/MOSAIC/output/ETH_parallel"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">dir_output</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/set_root_directory.html">set_root_directory</a></span><span class="op">(</span><span class="st">"~/MOSAIC"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/run_MOSAIC.html">run_MOSAIC</a></span><span class="op">(</span></span>
 <span>  config     <span class="op">=</span> <span class="fu"><a href="../reference/get_location_config.html">get_location_config</a></span><span class="op">(</span>iso <span class="op">=</span> <span class="st">"ETH"</span><span class="op">)</span>,</span>

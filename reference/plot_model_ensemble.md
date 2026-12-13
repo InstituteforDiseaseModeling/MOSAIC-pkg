@@ -12,9 +12,12 @@ ensemble was built with an observation model; the caption then says so,
 and notes that the line can lie above the 50% band where the reporting
 dispersion is small (a small weekly negative binomial size \\k\\ skews
 the observation-level predictive toward zero, so its upper 50% bound can
-fall below the engine-level median). By default the predictions are
-drawn from the first time step, and the steps before the scoring window
-(burn-in and cases warm-up) are shaded grey, with a dashed line at the
+fall below the engine-level median), and that the deaths line can lie
+above a 95% band of zero width: on a day when nearly all draws are 0 the
+95% bounds are 0, while the weighted mean, which the few draws with
+deaths keep above 0, is not. By default the predictions are drawn from
+the first time step, and the steps before the scoring window (burn-in
+and cases warm-up) are shaded grey, with a dashed line at the
 scoring-window start labelled with its date (e.g. "scored from
 2023-02-15"; `show_burn_in`). That is where the caption metrics (R2,
 bias and totals) and the calibration's scoring window start; under
@@ -33,7 +36,6 @@ plot_model_ensemble(
   title_label = "Posterior Ensemble",
   save_predictions = FALSE,
   central_method = c(cases = "median", deaths = "mean"),
-  mask_final_deaths_step = FALSE,
   n_cases_warmup_mask = 2L,
   score_idx_cases = NULL,
   score_idx_deaths = NULL,
@@ -92,19 +94,6 @@ plot_model_ensemble(
   default `c(cases = "median", deaths = "mean")` (both mean from v0.98.0
   to v0.100.x, both median from v0.46.1 to v0.97.x).
 
-- mask_final_deaths_step:
-
-  Logical. If `TRUE`, blank the FINAL timestep of every Deaths
-  prediction (set the predicted/CI cells to `NA`) in the exported CSV
-  and the rendered lines. This masked a laser-cholera engine off-by-one
-  in which `reported_deaths` was written at `[tick]` on an array of
-  length `nticks + 1`, so the final slot was never written and read as
-  an artificial drop-to-zero. Since v0.96.0 the R engine reports deaths
-  on the same row as cases, so the default is `FALSE`; set `TRUE` for an
-  ensemble from the laser-cholera engine. DISPLAY ONLY: the underlying
-  ensemble arrays are untouched, so any R2/bias/likelihood computed
-  upstream from the raw object is unaffected.
-
 - n_cases_warmup_mask:
 
   Integer. Number of LEADING timesteps of every Suspected Cases
@@ -155,8 +144,7 @@ plot_model_ensemble(
   window, so its first scored week can begin up to six days later. If
   `FALSE`, blank the predictions before the scoring window, as in the
   exported CSV. Display only: the caption metrics are computed on the
-  scoring window either way, and `mask_final_deaths_step` applies either
-  way.
+  scoring window either way.
 
 - verbose:
 

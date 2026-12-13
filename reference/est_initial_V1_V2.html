@@ -21,7 +21,7 @@ country-level proportions to Beta distributions."><meta property="og:image" cont
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -174,11 +174,9 @@ delivered dose enters them (<code>V1 += phi_1 * nu_1 - phi_2 * nu_2</code>,
 MOSAIC-docs 04-model-description "Table of vaccination model terms").
 The initial conditions use the same convention ("cumulative effective
 coverage", 04-model-description "Vaccinated initial conditions"), so
-pre-t0 doses are multiplied by <code>phi_1</code>/<code>phi_2</code>. (Before
-v0.100.0 this function counted raw doses on the premise that the engine
-split V into immune and susceptible substates; that split was removed in
-laser-cholera 0.12 and never existed in the R engine, so raw counts
-overstated the protected mass by 1/phi.)</p></li>
+pre-t0 doses are multiplied by <code>phi_1</code>/<code>phi_2</code>; a raw dose
+count would overstate the protected population by a factor of
+<code>1/phi</code>.</p></li>
 <li><p>For two-dose regimens, as in the engine, second doses go to the
 effective first-dose recipients: with R01 and R02 dose counts
 \(d_1, d_2\) and \(d_2' = \min(d_2, \phi_1 d_1)\),

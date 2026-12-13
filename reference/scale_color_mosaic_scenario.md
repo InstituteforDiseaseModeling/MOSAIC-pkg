@@ -27,8 +27,10 @@ A ggplot2 scale object.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+library(ggplot2)
+df <- data.frame(x = rep(1:10, 2), y = c(1:10, (1:10) / 2),
+                 scenario = rep(c("Baseline", "Vaccination"), each = 10))
 ggplot(df, aes(x, y, color = scenario)) +
   geom_line() + scale_color_mosaic_scenario()
-} # }
+
 ```

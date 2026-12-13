@@ -6,8 +6,11 @@ v7.4 hazard-covariate redesign: two cyclone channels
 channels (`drought_prob`, `drought_prob_26w_mean`). These are INPUT
 feature-channels to the psi LSTM (which emits the single psi the SEIR
 engine consumes) – they never touch the engine directly. Total: 42
-features. Provenance:
-`claude/plan_forecast_cv/PLAN_HAZARD_COVARIATES_V7_4.md`.
+features. Provenance: the v7.4 hazard-covariate design (2026-07-08),
+which gave EMDAT tropical cyclones and storm surge their own
+wind/coastal GAM (the flood label had excluded them) and labelled
+drought from a sustained SPEI deficit rather than from EMDAT events. The
+design note is not in the repository.
 
 ## Usage
 

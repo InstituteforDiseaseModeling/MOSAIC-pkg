@@ -314,6 +314,11 @@ apply.
   `growth_z = 3`). In Poisson noise it raises almost none. The settings
   were chosen on the smooth.
 
+- The full-series smooth needs n reported weeks with n \> `gcv_gamma` x
+  min(n, 2) (three at the default `gcv_gamma`): with fewer the GCV score
+  is undefined at every lambda, and the result is the empty table, with
+  a warning.
+
 - The real-time 95% growth intervals at the newest week under-cover.
 
 - A reporting gap of seven or more weeks always ends an outbreak.
