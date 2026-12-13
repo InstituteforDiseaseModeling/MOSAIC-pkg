@@ -339,12 +339,10 @@
 #' to the EST series only; the observed series stays unmasked, and the ensemble's
 #' raw central/array fields are never mutated -- only the matrix passed here is
 #' transformed. Artifacts: (1) the first \code{cases_warmup} cases timesteps are an
-#' initial-condition warm-up transient; (2) when \code{deaths_final} is set, the
-#' final deaths timestep, a structural zero in the laser-cholera engine's output
-#' (reported deaths written at \code{tick} rather than \code{tick + 1}, so the
-#' last row was trimmed; laser-cholera issue #82). The R engine reports deaths on
-#' the cases' row since v0.96.0, so \code{calc_model_ensemble()} records
-#' \code{deaths_final = FALSE}.
+#' initial-condition warm-up transient; (2) when \code{deaths_final} is set
+#' (\code{calc_model_ensemble(mask_final_deaths_step = TRUE)}), the final deaths
+#' timestep. Plus each channel's unscored head (\code{score_idx_cases},
+#' \code{score_idx_deaths}).
 #'
 #' Masks by COLUMN (= time), so it is correct for any number of locations (rows);
 #' scoring sites flatten column-major via \code{as.numeric()}.
@@ -353,12 +351,12 @@
 #'   single-row matrix). The central series to mask.
 #' @param chan \code{"cases"} or \code{"deaths"}.
 #' @param spec Artifact-mask list (\code{ens$artifact_mask}). If \code{NULL},
-#'   falls back to \code{list(cases_warmup = 2L, deaths_final = TRUE)}: an
-#'   ensemble saved before the field existed came from the laser-cholera engine.
+#'   the spec \code{calc_model_ensemble()} records by default:
+#'   \code{list(cases_warmup = 2L, deaths_final = FALSE)}.
 #' @return The matrix with artifact columns set to \code{NA}.
 #' @noRd
 .mosaic_mask_central_for_scoring <- function(mat, chan, spec) {
-  if (is.null(spec)) spec <- list(cases_warmup = 2L, deaths_final = TRUE)
+  if (is.null(spec)) spec <- list(cases_warmup = 2L, deaths_final = FALSE)
   if (is.null(mat)) return(mat)
   if (is.null(dim(mat))) mat <- matrix(mat, nrow = 1L)
   nc <- ncol(mat)

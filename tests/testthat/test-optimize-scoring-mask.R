@@ -95,7 +95,7 @@ test_that("masked and unmasked scoring disagree on this ensemble", {
 
 test_that("a NULL artifact_mask still applies the documented defaults", {
   # .mosaic_mask_central_for_scoring falls back to cases_warmup = 2,
-  # deaths_final = TRUE. The optimiser must inherit that fallback rather than
+  # deaths_final = FALSE. The optimiser must inherit that fallback rather than
   # skipping the mask entirely, so it matches what run_MOSAIC reports.
   ens <- make_masked_ensemble()
   ens$artifact_mask <- NULL

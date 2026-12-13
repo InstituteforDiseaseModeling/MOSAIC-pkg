@@ -12,7 +12,6 @@ plot_model_ensemble(
   title_label = "Posterior Ensemble",
   save_predictions = FALSE,
   central_method = c(cases = "median", deaths = "mean"),
-  mask_final_deaths_step = FALSE,
   n_cases_warmup_mask = 2L,
   score_idx_cases = NULL,
   score_idx_deaths = NULL,
@@ -52,17 +51,6 @@ emits a one-time deprecation warning. Default \code{FALSE}.}
 deaths) or \code{"median"} (the typical trajectory). Scalar or per-channel
 \code{c(cases=, deaths=)}; default \code{c(cases = "median", deaths = "mean")}
 (both mean from v0.98.0 to v0.100.x, both median from v0.46.1 to v0.97.x).}
-
-\item{mask_final_deaths_step}{Logical. If \code{TRUE}, blank the FINAL
-timestep of every Deaths prediction (set the predicted/CI cells to
-\code{NA}) in the exported CSV and the rendered lines. This masked a
-laser-cholera engine off-by-one in which \code{reported_deaths} was written
-at \code{[tick]} on an array of length \code{nticks + 1}, so the final slot
-was never written and read as an artificial drop-to-zero. Since v0.96.0 the
-R engine reports deaths on the same row as cases, so the default is
-\code{FALSE}; set \code{TRUE} for an ensemble from the laser-cholera engine.
-DISPLAY ONLY: the underlying ensemble arrays are untouched, so any
-R2/bias/likelihood computed upstream from the raw object is unaffected.}
 
 \item{n_cases_warmup_mask}{Integer. Number of LEADING timesteps of every
 Suspected Cases prediction excluded from the caption metrics. Default
@@ -106,7 +94,7 @@ the cases likelihood scores the complete reporting weeks inside the window,
 so its first scored week can begin up to six days later. If \code{FALSE},
 blank the predictions before the scoring window, as in the exported CSV.
 Display only: the caption metrics are computed on the scoring window either
-way, and \code{mask_final_deaths_step} applies either way.}
+way.}
 
 \item{verbose}{Logical. Print progress messages. Default \code{TRUE}.}
 }
