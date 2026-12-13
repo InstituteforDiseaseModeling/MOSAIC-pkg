@@ -62,3 +62,4 @@
 - [Location-names v1.7.0 review](project_location_names_review_v170.md) — parser sites left outside the split helper (convert_matrix_to_config first-match), O(n*L) split perf, ISO byte-identity recipe
 - [sim expected-mode review (v1.8.0)](project_sim_expected_mode_review_v180.md) — integer-site inventory, ulp-negative pro-rata trap, vacuous cov$calls test, mean-field 69x atto-fox
 - [Shelving red team (v1.9.1)](project_shelving_redteam_v191.md) — check baseline, test traps (closure-env PSOCK timing, macOS worker leak, waldo tracer), MAINT items open at 2.0.0
+- [Shelf citation sweep (2.0.0)](project_shelf_citation_sweep_v200.md) — what the claude/ acceptance grep misses, dev/specs sibling set, deliberate leftovers

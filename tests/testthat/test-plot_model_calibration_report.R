@@ -1,5 +1,5 @@
 # plot_model_calibration_report(): the calibration-diagnostics PDF rendered from
-# calibration_diagnostics.json (SCHEMA_v2 section 2) and the metric glossary.
+# calibration_diagnostics.json (dev/specs/SCHEMA_v2.md section 2) and the metric glossary.
 # Fixtures (written by the package's own writer, through
 # dev/fixtures/make_calibration_report_fixtures.R; regenerated for the 1.10.0 glossary
 # with the MOZ run on the inputs it was made on, .stub_golden_inputs()):

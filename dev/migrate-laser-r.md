@@ -49,7 +49,7 @@ Measured today, default config (`inst/extdata/config_default.json`, 40 locations
 | `reticulate::import("laser.cholera.metapop.model")`, **per worker process** | **3.28 s** |
 | Representative pure-R tick loop (22 draws + π mixing + ~30 vector ops × 1,398 ticks) | **0.144 s** |
 
-Benchmark scripts are in the session scratchpad `/tmp/claude-1000/-home-cliffk-idm-git-MOSAIC-pkg/66d66571-6a36-48b1-9d57-328a66345282/scratchpad/` (`bench_py.py`, `bench_r.R`) — throwaway; re-create under `claude/` if we want them tracked.
+Benchmark scripts are in a session scratchpad under `/tmp/` (not kept) (`bench_py.py`, `bench_r.R`) — throwaway; re-create under `claude/` if we want them tracked.
 
 At 40 patches the vectors are far too short for NumPy's per-element speed to matter. What dominates is per-tick interpreter overhead, and R's loop is *lighter* than Python's 12-phase dispatch with `perf_counter_ns` on every phase.
 
@@ -69,7 +69,7 @@ So "run it locally" is not a compromise even under the pessimistic bound — the
 
 ## 4. Workstream A — transmission engine
 
-Source of truth is the editable v0.16.1 checkout at `/home/cliffk/idm/laser/laser-cholera` (matches the wheel pinned in `inst/python/environment.yml`), importable from the `mo` conda env.
+Source of truth is an editable v0.16.1 checkout of `laser-cholera` (matches the wheel pinned in `inst/python/environment.yml`), importable from the `mo` conda env.
 
 ### 4.1 What is actually there
 
