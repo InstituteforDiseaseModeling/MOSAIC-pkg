@@ -4,7 +4,7 @@
 #' \code{T} (with \code{fit_date_stop = T}) and freezes each fit's daily psi
 #' prediction into a per-cutoff CSV under \code{dir_cache}. The frozen cache is
 #' consumed by \code{\link{run_rolling_cv}} via its \code{psi_cache} argument, so
-#' the (non-deterministic, expensive) psi fit is run exactly once per cutoff and
+#' the (expensive) psi fit is run exactly once per cutoff and
 #' the calibration backtest reuses the identical frozen psi across reruns.
 #'
 #' @details
@@ -146,11 +146,9 @@ prefit_rolling_cv_psi <- function(PATHS,
      # spec_hash matches what we would compute now.
      prior <- .rcv_psi_read_manifest(manifest_path)
 
-     # The manifest used to also stamp a laser-cholera version here. That field
-     # was write-only provenance (nothing ever read it back -- cache hits key on
-     # spec_hash), and psi is upstream of the transmission engine entirely, so
-     # the engine version was never relevant to whether a frozen psi CSV is
-     # reusable. With the engine in R it would just duplicate mosaic_version.
+     # The manifest records the MOSAIC version only. Cache hits key on
+     # spec_hash, and psi is upstream of the transmission engine, so no engine
+     # version bears on whether a frozen psi CSV is reusable.
      mosaic_ver <- as.character(utils::packageVersion("MOSAIC"))
      n_seeds    <- .rcv_spec_n_seeds(spec)
      par_seeds  <- .rcv_spec_parallel_seeds(spec)
@@ -460,13 +458,24 @@ prefit_rolling_cv_psi <- function(PATHS,
 #' The cache key otherwise covers only the cutoff and the est_suitability spec,
 #' so a change to the estimator or to the covariate-panel code that alters psi
 #' under an unchanged spec would be served from a stale cache. Bump this
-#' whenever such a change ships. v0.100.0: the drought_prob GAM lags its
-#' predictors past the label window and takes a climate_obs_stop horizon, and
-#' the lstm_v2 full in-sample refit includes the cutoff week and smooths only up
-#' to each country's covariate edge.
+#' whenever such a change ships. History:
+#' \itemize{
+#'   \item v0.100.0: the drought_prob GAM lags its predictors past the label
+#'     window and takes a climate_obs_stop horizon, and the lstm_v2 full
+#'     in-sample refit includes the cutoff week and smooths only up to each
+#'     country's covariate edge.
+#'   \item v2.0.0: changes that shipped without a bump since v0.100.0 --
+#'     the surveillance combiner prefers observed rows to imputed ones
+#'     (v0.100.0, 610e93557); compile_suitability_data() gives backfilled weeks
+#'     no target anchor and a reduced confidence weight and no longer backfills
+#'     by default (v0.101.0, dc1048068 and 802fcb062); calibrate_psi_predictions()
+#'     falls back to identity when the clamped slope is below `amp_range[1]`
+#'     (v0.102.0, 1e4a1f149) -- plus, in v2.0.0, the LSTM fit seeds Python
+#'     `random` through keras3::set_random_seed(), so every fit changes.
+#' }
 #' @keywords internal
 #' @noRd
-.MOSAIC_PSI_ALGORITHM_VERSION <- "0.100.0"
+.MOSAIC_PSI_ALGORITHM_VERSION <- "2.0.0"
 
 #' spec_hash over (fit_date_stop, modeling spec) for one cutoff.
 #'

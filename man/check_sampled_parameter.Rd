@@ -16,7 +16,10 @@ check_sampled_parameter(config_sampled, priors, param_name, location = NULL)
 \item{location}{Optional location code for location-specific parameters}
 }
 \value{
-Data frame with parameter info and sampled value
+Data frame with one row: \code{parameter}, \code{location} ("global" for a
+global parameter), \code{sampled_value}, \code{distribution} and
+\code{expected_mean}, the mean of the prior as \code{sample_from_prior()} draws it
+(truncation included; \code{NA} for gompertz, discrete_uniform and failed priors).
 }
 \description{
 Helper function to compare sampled parameter values against their prior distributions

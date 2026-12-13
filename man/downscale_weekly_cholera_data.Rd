@@ -35,8 +35,10 @@ country name.
 }
 \examples{
 \dontrun{
-  # Define paths list with the directory containing the weekly data file:
-  PATHS <- list(DATA_WHO_WEEKLY = "/path/to/your/data")
+  # Define paths list with the directory containing the weekly data file
+  # and the directory that receives the daily file:
+  PATHS <- list(DATA_WHO_WEEKLY = "/path/to/your/weekly/data",
+                DATA_WHO_DAILY  = "/path/to/your/daily/data")
 
   # Downscale the weekly cholera data to daily data:
   downscale_weekly_cholera_data(PATHS)

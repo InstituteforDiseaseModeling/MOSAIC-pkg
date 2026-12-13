@@ -136,7 +136,10 @@ weight: Cote d'Ivoire 2025 had 8 cases left over 40 weeks). The account is
 the WHO annual total (\code{DATA_WHO_ANNUAL/who_afro_annual.csv}) or,
 for a country-year without an AFRO annual row, the positive year-to-date
 total of its WHO weekly rows, which accounts only for the weeks up to WHO's
-last report of the year: it reconciles those weeks and any imputed AI run
+last report of the year. The current year's annual total is provisional
+and likewise accounts only for the weeks up to its \code{last_epiwk}
+(without one, WHO's last weekly report of the year). Such an account
+reconciles those weeks and any imputed AI run
 that touches a WHO-reported week (Somalia 2026 in the 2026-09-18 AI
 snapshot: the AI spread the WHO epidemiological update's 233 cases, which
 the three WHO weekly rows already report), and leaves alone an imputed run

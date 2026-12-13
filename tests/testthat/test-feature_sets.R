@@ -19,11 +19,15 @@ test_that("get_feature_set resolves v7.3 / v7.4 / default and rejects unknown", 
 })
 
 test_that("v7.3 features all exist in the production suitability CSV (schema-drift guard)", {
-  csv <- file.path("..", "..", "..", "MOSAIC-data", "processed", "cholera", "weekly",
+  rel <- file.path("MOSAIC-data", "processed", "cholera", "weekly",
                    "cholera_country_weekly_suitability_data.csv")
-  # also try the absolute location used in production
-  if (!file.exists(csv))
-    csv <- "/Users/johngiles/MOSAIC/MOSAIC-data/processed/cholera/weekly/cholera_country_weekly_suitability_data.csv"
+  csv <- file.path("..", "..", "..", rel)
+  # else under the project root, getOption("root_directory"); when that is
+  # unset, local_test_root() sets it for this test ($MOSAIC_ROOT or ~/MOSAIC)
+  if (!file.exists(csv)) {
+    if (is.null(getOption("root_directory"))) local_test_root()
+    csv <- file.path(getOption("root_directory"), rel)
+  }
   testthat::skip_if_not(file.exists(csv), "suitability CSV not available in this environment")
   hdr <- names(utils::read.csv(csv, nrows = 1L, stringsAsFactors = FALSE))
   missing <- setdiff(MINFEAT_V7_3_FEATURE_SET, hdr)

@@ -243,14 +243,84 @@ test_that("get_location_config works with sampled parameters", {
 })
 
 test_that("get_location_config never returns an empty (0-row) epidemic_peaks", {
-     # Regression: a 0-row epidemic_peaks (no-peak location, or filter matched
-     # nothing) JSON-round-trips WITHOUT its iso_code column and
-     # crashes laser-cholera params.py:303 (.iso_code on a column-less DataFrame). The
-     # fix nulls an empty result; the invariant is "NULL or nrow > 0", never 0-row.
+     # A 0-row epidemic_peaks (no-peak location, or filter matched nothing)
+     # JSON-round-trips as `[]`, WITHOUT its iso_code and peak_date columns, so
+     # get_location_config() nulls an empty result; the invariant is
+     # "NULL or nrow > 0", never 0-row.
      for (iso in c("ETH", "KEN", "BFA", "LBR", "NAM", "ZAF")) {
           cfg <- get_location_config(iso = iso)
           ep  <- cfg$epidemic_peaks
           expect_true(is.null(ep) || NROW(ep) > 0L,
                       info = sprintf("epidemic_peaks for %s must be NULL or non-empty", iso))
+     }
+})
+test_that("get_location_config matches location names exactly before upper-casing them", {
+     # Upper-casing every requested name turned a non-ISO location into one the
+     # config does not hold ("MOZ_Cabo_Delgado" -> "MOZ_CABO_DELGADO"), so a
+     # subnational or district config could not be subset at all. Names are now
+     # matched exactly first; an ISO3 code in any case still resolves.
+     cfg <- MOSAIC::config_simulation_epidemic
+     cfg$location_name <- c("MOZ_Cabo_Delgado", "Lusaka-1", "ETH")
+
+     one <- get_location_config(iso = "MOZ_Cabo_Delgado", config = cfg)
+     expect_identical(one$location_name, "MOZ_Cabo_Delgado")
+     expect_identical(one$N_j_initial, cfg$N_j_initial[1])
+     expect_identical(one$psi_jt, cfg$psi_jt[1, , drop = FALSE])
+
+     two <- get_location_config(iso = c("Lusaka-1", "MOZ_Cabo_Delgado"), config = cfg)
+     expect_identical(two$location_name, c("MOZ_Cabo_Delgado", "Lusaka-1"))   # config order
+     expect_identical(two$S_j_initial, cfg$S_j_initial[1:2])
+     expect_identical(two$psi_jt, cfg$psi_jt[1:2, , drop = FALSE])
+
+     expect_identical(get_location_config(iso = "eth", config = cfg)$location_name, "ETH")
+     expect_error(get_location_config(iso = "Lusaka-2", config = cfg),
+                  "not found in config: LUSAKA-2")
+})
+
+test_that("get_location_config keeps a scalar location parameter a scalar", {
+     # A location parameter may be a single value the engine applies to every
+     # location: make_simulation_config() accepts epidemic_threshold as a scalar
+     # and the engine broadcasts it (.sim_patch_vector()). Indexed by the selected
+     # positions, a scalar became NA at every selected location but the first,
+     # and run_simulation() refused the subset config.
+     cfg <- MOSAIC::config_simulation_epidemic
+     expect_length(cfg$epidemic_threshold, 1L)
+     for (keep in list(cfg$location_name[2:3], cfg$location_name[2])) {
+          sub <- get_location_config(iso = keep, config = cfg)
+          expect_identical(sub$epidemic_threshold, cfg$epidemic_threshold, info = toString(keep))
+          expect_no_error(MOSAIC::run_simulation(sub, rng = "expected", quiet = TRUE))
+     }
+     # A per-location vector is still subset.
+     cfg$epidemic_threshold <- c(1e-4, 2e-4, 3e-4)
+     expect_identical(get_location_config(iso = cfg$location_name[2:3], config = cfg)$epidemic_threshold,
+                      c(2e-4, 3e-4))
+})
+
+test_that("get_location_config subsets beta_jt_multiplier in every shape the engine accepts", {
+     # beta_jt_multiplier (v1.8.0) does not end in "_jt", so it was never subset:
+     # a 2-location subset kept the full 3-row matrix and run_simulation() then
+     # rejected its dimensions.
+     cfg <- MOSAIC::config_simulation_epidemic
+     U <- length(cfg$location_name); nT <- ncol(cfg$psi_jt)
+     keep <- cfg$location_name[c(1L, 3L)]
+     m <- matrix(seq(0.5, 1.5, length.out = U * nT), U, nT)
+     shapes <- list(rows = m, cols = t(m), frame = as.data.frame(m),
+                    vector = c(0.5, 1, 1.5), scalar = 0.8)
+     want <- list(rows = m[c(1L, 3L), , drop = FALSE], cols = t(m)[, c(1L, 3L), drop = FALSE],
+                  frame = as.data.frame(m)[c(1L, 3L), , drop = FALSE],
+                  vector = c(0.5, 1.5), scalar = 0.8)
+     sub_plain <- get_location_config(iso = keep, config = cfg)
+     beta_plain <- MOSAIC::run_simulation(sub_plain, rng = "expected", quiet = TRUE)$results$beta_jt_human
+     for (s in names(shapes)) {
+          cfg_s <- cfg
+          cfg_s$beta_jt_multiplier <- shapes[[s]]
+          sub <- get_location_config(iso = keep, config = cfg_s)
+          expect_identical(sub$beta_jt_multiplier, want[[s]], info = s)
+          res <- expect_no_error(MOSAIC::run_simulation(sub, rng = "expected", quiet = TRUE))$results
+          expect_identical(nrow(res$beta_jt_human), 2L, info = s)
+          if (s == "rows") {
+               # each kept location carries its own row of the multiplier
+               expect_equal(res$beta_jt_human, beta_plain * want$rows, tolerance = 1e-12, info = s)
+          }
      }
 })

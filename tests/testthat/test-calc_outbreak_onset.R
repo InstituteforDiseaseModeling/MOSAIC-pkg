@@ -73,6 +73,25 @@ test_that("a series with no cases or no reported week gives an empty table of th
      }
 })
 
+test_that("a series with too few reported weeks to smooth gives the empty table with a warning", {
+     # With n reported weeks the GCV score is finite only when n > gcv_gamma x min(n, 2) (the penalty
+     # leaves a straight line, two degrees of freedom), so at the default 1.4 one or two weeks cannot
+     # be smoothed; the full-series smooth used to stop with "The smoother failed at every lambda".
+     wk <- as.Date("2020-01-06") + 7 * (0:9)
+     cols <- c("outbreak_id", "onset_week", "detection_week", "peak_week", "end_week", "complete",
+               "left_censored", "duration_weeks", "total_cases", "peak_cases", "peak_smoothed",
+               "threshold_cases", "threshold_per100k", "method", "mode", "source")
+     for (cs in list(7, c(5, 10), c(5, rep(NA, 8), 10))) {
+          expect_warning(z <- calc_outbreak_onset(cs, wk[seq_along(cs)], 1e6), "too few reported weeks to smooth")
+          expect_identical(names(z), cols)
+          expect_equal(nrow(z), 0L)
+          expect_equal(nrow(attr(z, "series")), length(cs))
+     }
+     # three weeks are enough at the default gcv_gamma, not at 1.5
+     expect_no_warning(calc_outbreak_onset(c(5, 10, 20), wk[1:3], 1e6))
+     expect_warning(calc_outbreak_onset(c(5, 10, 20), wk[1:3], 1e6, gcv_gamma = 1.5), "too few reported weeks")
+})
+
 test_that("one clean wave gives one outbreak whose onset precedes its peak, by both rules and modes", {
      x <- .wave_series()
      g <- calc_outbreak_onset(x$cases, x$week_start, 1e6)

@@ -93,6 +93,12 @@ column names that \code{\link{process_EMDAT_data}} expects, and writes a
 date-stamped CSV into \code{PATHS$DATA_EMDAT_RAW}. Also appends a row to
 that directory's \code{PROVENANCE.md} ledger.
 }
+\details{
+A pull that ends before the \code{total_available} count the API reports
+is an error: nothing is written or logged, so a truncated pull can never
+become the newest extract. All three sources write their file atomically
+(to a temporary file beside the target, then renamed into place).
+}
 \section{Getting an API key}{
 
 The endpoint requires an \code{Authorization} header; an unauthenticated

@@ -29,12 +29,6 @@ plot_mobility <- function(PATHS, suffix = "") {
      .fig <- function(f) .mosaic_suffix_path(file.path(PATHS$DOCS_FIGURES, f), suffix)
 
 
-     requireNamespace('ggplot2')
-     requireNamespace('reshape2')
-     requireNamespace('dplyr')
-     requireNamespace('sf')
-     requireNamespace('cowplot')
-
      message("Loading mobility data...")
 
      data_flights <- utils::read.csv(file.path(PATHS$DATA_OAG, "oag_africa_2017_mean_daily.csv"), stringsAsFactors = FALSE)
@@ -233,7 +227,7 @@ plot_mobility <- function(PATHS, suffix = "") {
           ggplot(tau_df, aes(x = mean, y = reorder(iso3, mean))) +
           geom_vline(xintercept = mean(tau_df$mean), linetype=2, color='red') +
           geom_point(size=2.5, shape=21, fill="black") +  # Black circles for the mean
-          geom_errorbarh(aes(xmin = Q2.5, xmax = Q97.5), height = 0, linewidth=0.75) +  # Error bars for CI
+          geom_errorbar(aes(xmin = Q2.5, xmax = Q97.5), width = 0, orientation = "y", linewidth=0.75) +  # Error bars for CI
           xlab("Mean daily probability of travel") +
           ylab(NULL) +
           theme_minimal() +

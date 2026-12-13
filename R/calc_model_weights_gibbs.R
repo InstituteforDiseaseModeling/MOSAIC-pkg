@@ -141,8 +141,8 @@ calc_model_weights_gibbs <- function(x, eta, verbose = FALSE, ...) {
 
      if (isTRUE(verbose)) {
           rng <- range(x)
-          H   <- -sum(ifelse(w > 0, w * log(w), 0))
-          eff <- exp(H)  # effective number of models (perplexity)
+          eff <- calc_model_ess(w, method = "perplexity")  # effective number of models
+          H   <- log(eff)
           message(sprintf("Gibbs weights with eta = %.6g", eta))
           message(sprintf("Input range: min = %.6g, max = %.6g, spread = %.6g", rng[1], rng[2], diff(rng)))
           message(sprintf("Stabilization: subtract min(x) = %.6g before exponentiation.", x_min))

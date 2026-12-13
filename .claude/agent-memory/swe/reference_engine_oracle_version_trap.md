@@ -7,7 +7,7 @@ metadata:
 
 # The on-disk Python oracle is the WRONG VERSION
 
-`/Users/johngiles/MOSAIC/laser-cholera/` is checked out at **`v0.13.1`** (detached
+`~/MOSAIC/laser-cholera/` is checked out at **`v0.13.1`** (detached
 HEAD). The R engine in `R/sim_components.R` was ported from **`v0.16.1`**, commit
 `06938c1513b1c4d38fc902b62d1954ba4449ebe3` — which is what
 `tests/testthat/fixtures/ORACLE.md` records and what the replay fixtures were
@@ -15,7 +15,7 @@ generated from. Verify with `grep '^version' pyproject.toml`.
 
 **Read the real oracle with `git show`, never by opening the file:**
 ```sh
-cd /Users/johngiles/MOSAIC/laser-cholera
+cd ~/MOSAIC/laser-cholera
 git show "06938c1513b1c4d38fc902b62d1954ba4449ebe3:src/laser/cholera/metapop/infectious.py"
 ```
 The commit is in the local object store even though it is not checked out. Paths

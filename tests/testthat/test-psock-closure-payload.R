@@ -25,7 +25,10 @@ test_that("no anonymous function is passed straight to a PSOCK call", {
 
 test_that("the subset optimiser ships a small block function and gives the serial result", {
   skip_on_cran()
-  skip_if(MOSAIC:::.psi_is_dev_namespace(), "PSOCK workers cannot load a load_all() namespace")
+  # The workers library(MOSAIC) the installed build, so under devtools::test()
+  # this runs only when that build is the one under test.
+  skip_if_testthat_parallel()
+  skip_if_installed_build_stale()
 
   # make_mock_ensemble() / make_mock_likelihoods() come from test-optimize_ensemble_subset.R;
   # build an ensemble whose arrays dwarf any legitimate block-function payload.
@@ -45,10 +48,16 @@ test_that("the subset optimiser ships a small block function and gives the seria
   lik <- -100 - seq(0, by = 0.5, length.out = n_params)
   array_bytes <- length(serialize(arr, NULL))
 
+  # Measured without source references. Under load_all() the block function
+  # carries a srcref, and serialising it ships the source file with its parse
+  # data: 455 KB here against 2.5 KB without (34 KB from an install built with
+  # R_KEEP_PKG_SOURCE=yes, as CI's is). That is a fixed cost, not the frame
+  # capture guarded here, which grows with the arrays.
   sizes <- new.env()
   sizes$fun <- numeric(0)
   trace("parLapply", where = asNamespace("parallel"), print = FALSE,
-        tracer = bquote(assign("fun", c(get("fun", envir = .(sizes)), length(serialize(fun, NULL))),
+        tracer = bquote(assign("fun", c(get("fun", envir = .(sizes)),
+                                        length(serialize(utils::removeSource(fun), NULL))),
                                envir = .(sizes))))
   on.exit(untrace("parLapply", where = asNamespace("parallel")), add = TRUE)
 

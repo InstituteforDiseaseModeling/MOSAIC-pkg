@@ -74,14 +74,17 @@ written to a temporary file then renamed, so an interrupted render never
 leaves a truncated report. The notation writes the likelihood of draw
 \eqn{i} as \eqn{L_i} (no script l: the PDF fonts have no glyph for it).
 A run made before MOSAIC 1.4.0 has no
-\code{calibration_diagnostics.json}; its figures carry the notice from
-\code{.mosaic_calibration_report_legacy_notice()} in place of a status.
+\code{calibration_diagnostics.json}: \code{render_MOSAIC_figures()} draws
+a one-page notice in its place, worded by the glossary's
+\code{report$legacy}, as it does for a later run whose file is missing or
+unreadable.
 }
 \examples{
 \dontrun{
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
 plot_model_calibration_report(
   file.path(dir_output, "3_results", "calibration_diagnostics.json"),
-  dir_output = file.path(dir_output, "3_results", "figures"))
+  dir_output = file.path(dir_output, "3_results", "figures", "diagnostics"))
 }
 
 }

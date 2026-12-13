@@ -87,23 +87,6 @@ test_that("a heavy-tailed run reaches a 150k cap in about 20 checks, not 290", {
   expect_lte(checks, 35L)            # 10 minimum-run batches + ~20 geometric
 })
 
-test_that("calc_bookend_batch_size keeps its pre-1.4.0 behaviour, deprecated, and run_MOSAIC never calls it", {
-  rm(list = ls(MOSAIC:::.mosaic_once), envir = MOSAIC:::.mosaic_once)
-  n <- c(1000, 2000, 3000, 4000, 5000)
-  hist <- lapply(n, function(k) list(total_sims = k, threshold_ess = 0.05 * k))
-  expect_warning(res <- calc_bookend_batch_size(hist, target_ess = 1000, max_total_sims = 1e6,
-                                                target_r_squared = 0.9), "deprecated since MOSAIC 1.4.0")
-  expect_identical(res$phase, "predictive")
-  expect_identical(res$model, "linear")
-  expect_equal(res$batch_size, ceiling((20000 - 5000) * 1.05))
-  expect_identical(names(formals(calc_bookend_batch_size)),
-                   c("ess_history", "target_ess", "max_total_sims", "target_r_squared"))
-  # no run_MOSAIC path uses the deprecated export
-  for (f in list(MOSAIC::run_MOSAIC, MOSAIC:::.mosaic_next_batch_size,
-                 MOSAIC:::.mosaic_convergence_check_update_state, MOSAIC:::.mosaic_reconstruct_state))
-    expect_false(grepl("calc_bookend_batch_size", paste(deparse(f), collapse = " "), fixed = TRUE))
-})
-
 # ---- next-batch sizing in the run loop --------------------------------------------
 
 test_that("batches are batch_size_adaptive until both minimum run lengths are met, then projected", {

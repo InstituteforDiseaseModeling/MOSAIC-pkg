@@ -17,27 +17,39 @@
 #   4. sporadic   Mostly quiet; several small, self-limiting clusters (5 years).
 #   5. rare       Long quiet period punctuated by ONE large outbreak (8 years).
 #
-#   KNOWN LIMITATION: "sporadic" and "rare" were tuned at v0.37 on the former
-#   Python engine. Under the per-capita environmental dose-response (v0.89.0)
-#   their seeded infections die out before the first suitability trigger for
-#   most seeds, so they produce no outbreaks; the script warns when a setting
-#   returns zero cases. Treat their output as unusable until they are re-tuned.
-#
 #   "epidemic" and "endemic" use the validated configs that ship with MOSAIC
 #   (config_simulation_epidemic / config_simulation_endemic). "recurring",
 #   "sporadic" and "rare" are built here with build_regime_config() to show how
 #   to construct custom settings by tuning a handful of transmission levers.
 #
+#   "sporadic" and "rare" model a population with little immunity
+#   (S_prop = 0.9) in which most transmission is environmental. The model has
+#   no importation, so the pathogen has to survive the quiet years in the
+#   patches themselves: a long-lived environmental reservoir carries it as
+#   scattered single cases, and transient suitability bumps (floods) multiply
+#   environmental transmission and ignite the clusters (sporadic, R0 about 0.7
+#   between floods) or the one large outbreak (rare, R0 about 1.2 between
+#   floods, so the reservoir also sustains itself). Over 101 seeds (SEED and
+#   1-100), sporadic has a cluster at four or five of its five floods in every
+#   seed, and rare has its one large outbreak in mid-2023 in 98 seeds (in 2 the
+#   infection dies out before the flood, in 1 the outbreak stays small).
+#
 # How the settings are produced (the levers)
 #   * beta_hum / beta_env   human-to-human and environment-to-human transmission.
-#                           Keep the base subcritical (R0 < 1) for sporadic/rare
-#                           so nothing self-ignites between triggers.
-#   * amp_beta              seasonal forcing amplitude (annual sinusoid on beta).
-#   * psi_jt                environmental suitability over time. A transient
-#                           "bump" (e.g. a flood) is what ignites sporadic
-#                           clusters and the single rare flare.
-#   * decay_days_long       environmental reservoir persistence. Longer = embers
-#                           survive longer, so a late trigger can still ignite.
+#   * amp_beta              seasonal forcing amplitude (annual sinusoid on beta_hum).
+#   * psi_jt                environmental suitability over time. beta_env is
+#                           scaled by psi / mean(psi), so a transient "bump"
+#                           (e.g. a flood) multiplies environmental transmission;
+#                           it ignites the sporadic clusters and the rare flare.
+#   * kappa                 half-saturation of the per-capita environmental dose
+#                           W/N (MOSAIC >= v0.89.0); lower = stronger. At the
+#                           default 1e5 the environmental route is effectively
+#                           off in patches this small; sporadic and rare use 100.
+#   * decay_days_long /     environmental reservoir survival, from 1 day at
+#     decay_shape_1         psi = 0 to decay_days_long at psi = 1 through
+#                           pbeta(psi, decay_shape_1, 1). A small decay_shape_1
+#                           keeps survival long even at low suitability, which
+#                           is what carries sporadic and rare between floods.
 #   * epsilon               immunity waning rate (R -> S). Faster waning
 #                           replenishes susceptibles and sustains recurring waves.
 #   * omega_1 / omega_2     vaccine-derived immunity waning.
@@ -150,13 +162,17 @@ day_index <- function(start, when) as.integer(as.Date(when) - as.Date(start)) + 
 # 2. Build a simulation config for a custom transmission setting
 # -----------------------------------------------------------------------------
 # Returns a validated config list (via make_simulation_config) ready for run_simulation().
-# S_prop / V1_prop may be scalar (shared) or length-3 (per patch).
+# S_prop / V1_prop may be scalar (shared) or length-3 (per patch). kappa and
+# decay_shape_1 default to the values "recurring" uses; at kappa = 1e5 the
+# environmental route is effectively off in patches this small (see the levers
+# in the header).
 
 build_regime_config <- function(date_start, date_stop,
                                  beta_hum, beta_env, amp_beta,
                                  psi_fun, decay_days_long,
                                  omega_1, omega_2, epsilon,
                                  S_prop, V1_prop, I_seed_counts,
+                                 kappa = 1e5, decay_shape_1 = 1,
                                  seed = 999999999L) {
   set.seed(seed)
   t     <- seq.Date(as.Date(date_start), as.Date(date_stop), by = "day")
@@ -216,9 +232,9 @@ build_regime_config <- function(date_start, date_stop,
     theta_j = setNames(rep(0.35, N_LOC), J), psi_jt = psi_jt,
     psi_star_a = rep(1, N_LOC), psi_star_b = rep(0, N_LOC),
     psi_star_z = rep(1, N_LOC), psi_star_k = rep(0, N_LOC),
-    zeta_1 = 7.5, zeta_2 = 2.5, kappa = 1e5,
+    zeta_1 = 7.5, zeta_2 = 2.5, kappa = kappa,
     decay_days_short = 1, decay_days_long = decay_days_long,
-    decay_shape_1 = 1, decay_shape_2 = 1,
+    decay_shape_1 = decay_shape_1, decay_shape_2 = 1,
     reported_cases = mat_na, reported_deaths = mat_na
   )
   do.call(MOSAIC::make_simulation_config, args)
@@ -253,31 +269,47 @@ settings <- list(
       S_prop = 0.40, V1_prop = 0.05, I_seed_counts = c(5, 5, 5))
   ),
 
+  # sporadic and rare: decay_shape_1 and decay_days_long lie inside the decay
+  # priors of MOSAIC-docs/04-model-description.Rmd (eq:decay-priors: shape in
+  # [0.1, 10], survival at high suitability up to 425 days); epsilon is the
+  # priors_default mean waning rate (0.00039/day, about 7 years of immunity);
+  # S_prop = 0.9 describes a population that has seen little cholera. kappa is
+  # in the toy's own shedding units (zeta_1 = 7.5, zeta_2 = 2.5 per day), not
+  # comparable with the production kappa prior.
+  #
+  # R0 at baseline suitability (S = N) is about 0.7 (0.55 to 0.85 across the
+  # patches), four fifths of it environmental, so nothing self-ignites; each
+  # flood raises the environmental part about 30-fold at its peak.
   sporadic = list(
     label = "Sporadic",
     description = "Mostly quiet with several small, self-limiting clusters (5 years).",
     config = build_regime_config(
       "2020-01-01", "2024-12-31",
-      beta_hum = c(0.06, 0.09, 0.075), beta_env = c(0.05, 0.06, 0.055), amp_beta = 0.30,
-      psi_fun = psi_multibump(base = 0.08, height = 0.25, width = 10,
+      beta_hum = c(0.0048, 0.0069, 0.0055), beta_env = c(0.125, 0.187, 0.156), amp_beta = 0.10,
+      psi_fun = psi_multibump(base = 0.03, height = 0.45, width = 12,
         peak_days = day_index("2020-01-01",
           c("2020-05-01", "2021-03-01", "2022-07-01", "2023-05-01", "2024-09-01"))),
-      decay_days_long = 120,
-      omega_1 = 0.0056, omega_2 = 0.0033, epsilon = 0.0006,
-      S_prop = 0.45, V1_prop = 0.10, I_seed_counts = c(2, 2, 2))
+      decay_days_long = 150, decay_shape_1 = 0.25,  # reservoir survives ~2 months at low psi
+      kappa = 100,
+      omega_1 = 0.0056, omega_2 = 0.0033, epsilon = 0.0004,
+      S_prop = 0.90, V1_prop = 0.02, I_seed_counts = c(10, 10, 10))
   ),
 
+  # R0 at baseline suitability (S = N) is about 1.2 (0.95 to 1.4 across the
+  # patches), four fifths of it environmental; the flood in mid-2023 raises the
+  # environmental part about 45-fold at its peak.
   rare = list(
     label = "Rare outbreak",
     description = "Long quiet period punctuated by one large outbreak (8 years).",
     config = build_regime_config(
       "2018-01-01", "2025-12-31",
-      beta_hum = c(0.042, 0.063, 0.0525), beta_env = c(0.0245, 0.0315, 0.028), amp_beta = 0.25,
-      psi_fun = psi_bump(base = 0.06, height = 0.92,
+      beta_hum = c(0.0081, 0.0117, 0.0093), beta_env = c(0.058, 0.087, 0.072), amp_beta = 0.10,
+      psi_fun = psi_bump(base = 0.03, height = 0.95,
         peak_day = day_index("2018-01-01", "2023-06-01"), width = 55),
-      decay_days_long = 365,   # persistent reservoir keeps embers alive until the trigger
-      omega_1 = 0.0056, omega_2 = 0.0033, epsilon = 0.0008,
-      S_prop = 0.55, V1_prop = 0.05, I_seed_counts = c(2, 2, 2))
+      decay_days_long = 365, decay_shape_1 = 0.1,   # reservoir survives ~9 months at low psi
+      kappa = 100,
+      omega_1 = 0.0056, omega_2 = 0.0033, epsilon = 0.0004,
+      S_prop = 0.90, V1_prop = 0.02, I_seed_counts = c(5, 5, 5))
   )
 )
 
@@ -340,15 +372,19 @@ for (key in names(settings)) {
                   key, key))
 }
 
-# A regime that goes extinct before its trigger writes an all-zero CSV and a
-# flat figure; say so loudly instead of handing that on as scenario data.
-dead <- vapply(summary_rows, function(r) r$total_cases == 0, logical(1))
+# A regime that goes extinct before its trigger writes a CSV and figure that
+# are flat after the few seeded cases; say so loudly instead of handing that on
+# as scenario data.
+dead <- vapply(aggregate_cases, function(a) {
+  !any(a$total[a$dates > a$dates[1] + 90] > 0, na.rm = TRUE)
+}, logical(1))
 if (any(dead)) {
   warning(sprintf(paste0(
-    "Setting(s) %s produced zero reported cases: the seeded infections died out ",
-    "before any suitability trigger, so their CSVs and figures are flat. Re-tune ",
-    "the transmission levers for these settings before using their output."),
-    paste(names(summary_rows)[dead], collapse = ", ")), call. = FALSE)
+    "Setting(s) %s produced no reported cases after their first 90 days: the ",
+    "seeded infections died out before any suitability trigger, so their CSVs ",
+    "and figures are flat. Re-tune the transmission levers for these settings, ",
+    "or try another SEED, before using their output."),
+    paste(names(aggregate_cases)[dead], collapse = ", ")), call. = FALSE)
 }
 
 # -----------------------------------------------------------------------------

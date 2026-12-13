@@ -49,8 +49,8 @@ test_that("the projection adds the broadcast to the array budget", {
   expect_gt(base, 0)
   expect_equal(with_bcast - base, 7.5, tolerance = 1e-9)
   # default is 0, so existing callers are unchanged
-  expect_identical(p(40L, 1398L, 114L, 10L, 0L, FALSE),
-                   p(40L, 1398L, 114L, 10L, 0L, FALSE, broadcast_gb = 0))
+  expect_identical(p(40L, 1398L, 114L, 10L, 0L),
+                   p(40L, 1398L, 114L, 10L, 0L, broadcast_gb = 0))
 })
 
 test_that("the warning fires on the broadcast alone and names the number", {

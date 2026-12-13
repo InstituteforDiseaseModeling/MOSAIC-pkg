@@ -179,7 +179,9 @@ install_dependencies <- function(force = FALSE) {
      # -----------------------------------------------------------------------
 
      paths <- MOSAIC::get_python_paths()
-     Sys.setenv(RETICULATE_PYTHON = paths$norm)
+     # bin/python itself, the interpreter use_condaenv() requests: its symlink
+     # target would make reticulate ignore the request with a warning.
+     Sys.setenv(RETICULATE_PYTHON = paths$exec)
      reticulate::use_condaenv(paths$env, required = TRUE)
      config <- reticulate::py_config()
 

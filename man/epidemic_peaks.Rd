@@ -86,7 +86,7 @@ head(epidemic_peaks)
 # Countries with epidemic data
 unique(epidemic_peaks$iso_code)
 
-# Recent peaks (2024-2025)
+# Peaks since 2024
 recent_peaks <- epidemic_peaks[epidemic_peaks$peak_date >= as.Date("2024-01-01"), ]
 table(recent_peaks$iso_code)
 

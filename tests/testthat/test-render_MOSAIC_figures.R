@@ -141,3 +141,66 @@ test_that("render_MOSAIC_figures warns + skips a schema-incompatible artifact", 
     "schema"
   )
 })
+
+# A figure that could not be drawn was only a warning, and the return value
+# marked its group TRUE ("attempted"), so a run read through run.log lost it
+# without trace (shelf review 2026-12, DOC-4).
+test_that("a figure the render could not draw is returned in the failures attribute and still warned", {
+  skip_if_not_installed("ggplot2")
+  root <- withr::local_tempdir()
+  dirs <- build_min_dir_output(root)
+  testthat::local_mocked_bindings(
+    calc_model_ensemble = function(...) stop("P5 VIOLATION"),
+    run_simulation      = function(...) stop("P5 VIOLATION"),
+    sample_parameters   = function(...) stop("P5 VIOLATION"),
+    plot_model_ppc      = function(...) stop("ppc broke")
+  )
+  expect_warning(
+    res <- render_MOSAIC_figures(root, which = c("predictions", "ppc"), verbose = FALSE),
+    "PPC plot failed: ppc broke"
+  )
+  expect_true(all(res[c("predictions", "ppc")]))
+  failures <- attr(res, "failures")
+  expect_s3_class(failures, "data.frame")
+  expect_identical(failures$group, "ppc")
+  expect_identical(failures$message, "PPC plot failed: ppc broke")
+
+  # Every figure drawn: zero rows. Nothing rendered (plots = FALSE): zero rows.
+  ok <- render_MOSAIC_figures(root, which = "predictions", verbose = FALSE)
+  expect_identical(nrow(attr(ok, "failures")), 0L)
+  off <- render_MOSAIC_figures(root, plots = FALSE, verbose = FALSE)
+  expect_identical(nrow(attr(off, "failures")), 0L)
+})
+
+test_that("figures a run has no data for by design are skipped, not failures", {
+  skip_if_not_installed("ggplot2")
+  root <- withr::local_tempdir()
+  dirs <- MOSAIC:::.mosaic_ensure_dir_tree(root, clean_output = FALSE)
+  cfg <- jsonlite::fromJSON(system.file("extdata", "config_default.json", package = "MOSAIC"),
+                            simplifyVector = TRUE)
+  one <- c("location_name", "longitude", "latitude", "N_j_initial", "tau_i")
+  for (f in one) cfg[[f]] <- cfg[[f]][1]
+  jsonlite::write_json(cfg, file.path(dirs$inputs, "config.json"), auto_unbox = TRUE, digits = NA)
+  wj <- function(capture) jsonlite::write_json(
+    list(control = list(predictions = list(central_method = "median",
+                                           capture_trajectories = capture))),
+    file.path(dirs$inputs, "control.json"), auto_unbox = TRUE)
+  testthat::local_mocked_bindings(
+    calc_mobility_flux = function(...) stop("P5 VIOLATION: a single location has no mobility")
+  )
+
+  # Single location, trajectories not captured: neither is a failure.
+  wj(FALSE)
+  w <- testthat::capture_warnings(
+    res <- render_MOSAIC_figures(root, which = c("spatial", "trajectories"), verbose = FALSE))
+  expect_false(any(grepl("mobility|trajectories", w)))
+  expect_false(any(attr(res, "failures")$group == "trajectories"))
+  expect_false(any(grepl("mobility", attr(res, "failures")$message)))
+
+  # Capture on and no artifact: the trajectories could not be drawn.
+  wj(TRUE)
+  w <- testthat::capture_warnings(
+    res <- render_MOSAIC_figures(root, which = "trajectories", verbose = FALSE))
+  expect_true(any(grepl("trajectories: artifact not found", w)))
+  expect_identical(attr(res, "failures")$group, "trajectories")
+})

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Create ~/bin/r-mosaic-{R,Rscript} on a MOSAIC compute VM (dugong or hedgehog).
 #
-# This is the TRACKED, canonical generator. It supersedes the gitignored
-# claude/dugong_setup/make_wrappers_dugong.sh -- keep changes here.
+# This is the TRACKED, canonical generator. It supersedes make_wrappers_dugong.sh,
+# an earlier copy kept with the owner's private VM notes outside the repository --
+# keep changes here.
 #
 # The wrappers do two things:
 #

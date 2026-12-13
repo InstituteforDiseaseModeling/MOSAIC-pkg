@@ -25,11 +25,21 @@
 #'     its shape relative to the model).
 #'   \item \strong{inflated} — the corrected logit-sd exceeds
 #'     \code{amp_range[2]} times the input prediction's logit-sd (amplitude blown
-#'     up relative to the model).
+#'     up relative to the model) by more than 0.03. That margin is the largest
+#'     overshoot of the amplitude ceiling in
+#'     \code{\link{calibrate_psi_predictions}}, which blends an inflated fit
+#'     toward identity with a weight on a 0.02 grid: the blended amplitude ratio
+#'     is \eqn{1 + w(a - 1)}, so one grid step moves it by at most 0.06 at the
+#'     default slope clamp \eqn{a \le 4}, and the nearest grid point lands at
+#'     most half a step above the ceiling.
 #' }
 #' When \code{pred_col} is supplied and present, the relative checks use the
 #' input prediction as the reference amplitude; otherwise only the absolute
-#' collapse check applies.
+#' collapse check applies. A collapsed country whose input prediction is itself
+#' near-constant (logit-sd below \code{collapse_abs}, e.g. pinned at the seed
+#' ensemble's 0.01 clamp) is reported in the warning as flat model output, not
+#' as a distortion by the bias correction; its \code{flag} is still
+#' \code{"collapsed"}.
 #'
 #' @param psi_df Data frame with at least \code{iso_code} and \code{psi_col}.
 #' @param psi_col Name of the produced suitability column (default \code{"psi"}).
@@ -37,8 +47,8 @@
 #'   the reference amplitude (default \code{"pred_smooth"}); ignored if absent.
 #' @param amp_range Length-2 numeric \code{c(lo, hi)}; a country is flagged
 #'   \code{collapsed} when its logit-sd ratio to the reference is below
-#'   \code{lo}, and \code{inflated} when above \code{hi} (default
-#'   \code{c(0.5, 2)}).
+#'   \code{lo}, and \code{inflated} when above \code{hi} by more than 0.03 (see
+#'   Details; default \code{c(0.5, 2)}).
 #' @param collapse_abs Absolute logit-sd floor; a country below it is flagged
 #'   \code{collapsed} regardless of the reference (default 0.02).
 #' @param eps Clamp applied before \code{qlogis} (default 1e-6).
@@ -75,6 +85,11 @@ check_psi_amplitude <- function(psi_df,
      have_ref <- !is.null(pred_col) && length(pred_col) == 1L &&
           pred_col %in% names(psi_df)
 
+     # Largest overshoot of calibrate_psi_predictions()'s amplitude ceiling: half
+     # a step of its 0.02 blend grid times the default slope clamp's excess,
+     # 0.5 * 0.02 * (4 - 1). A ratio within it is the ceiling, not an inflation.
+     inflate_tol <- 0.5 * 0.02 * (4 - 1)
+
      isos  <- unique(psi_df$iso_code)
      rows  <- vector("list", length(isos))
      for (i in seq_along(isos)) {
@@ -86,7 +101,7 @@ check_psi_amplitude <- function(psi_df,
 
           collapsed <- (is.finite(sd_psi) && sd_psi < collapse_abs) ||
                (is.finite(ratio) && ratio < amp_range[1])
-          inflated  <- is.finite(ratio) && ratio > amp_range[2]
+          inflated  <- is.finite(ratio) && ratio > amp_range[2] + inflate_tol
           flag <- if (isTRUE(collapsed)) "collapsed" else
                   if (isTRUE(inflated))  "inflated"  else "ok"
 
@@ -105,12 +120,26 @@ check_psi_amplitude <- function(psi_df,
 
      flagged <- diag[diag$flag != "ok", , drop = FALSE]
      if (isTRUE(warn) && nrow(flagged) > 0L) {
-          parts <- sprintf("%s (%s, amp_ratio=%.2f)",
-                           flagged$iso_code, flagged$flag,
-                           flagged$amp_ratio)
-          warning(sprintf(
-               "check_psi_amplitude: %d country/countries have distorted psi amplitude (collapsed or inflated): %s. Inspect the bias correction (see calibrate_psi_predictions diagnostics).",
-               nrow(flagged), paste(parts, collapse = "; ")), call. = FALSE)
+          # A collapsed country whose input prediction is itself near-constant has
+          # flat psi whatever the correction did: name that cause instead.
+          flat <- flagged$flag == "collapsed" &
+               is.finite(flagged$sd_ref_logit) & flagged$sd_ref_logit < collapse_abs
+          msg <- character(0)
+          if (any(!flat)) {
+               d <- flagged[!flat, , drop = FALSE]
+               msg <- c(msg, sprintf(
+                    "%d country/countries have distorted psi amplitude (collapsed or inflated): %s. Inspect the bias correction (see calibrate_psi_predictions diagnostics).",
+                    nrow(d), paste(sprintf("%s (%s, amp_ratio=%.2f)", d$iso_code,
+                                           d$flag, d$amp_ratio), collapse = "; ")))
+          }
+          if (any(flat)) {
+               msg <- c(msg, sprintf(
+                    "%d country/countries have flat model output (ensemble clamp): %s. Their input prediction is itself near-constant (logit-sd below collapse_abs = %g), so the flat psi is not caused by the bias correction.",
+                    sum(flat), paste(flagged$iso_code[flat], collapse = ", "),
+                    collapse_abs))
+          }
+          warning(paste("check_psi_amplitude:", paste(msg, collapse = " ")),
+                  call. = FALSE)
      }
      invisible(diag)
 }

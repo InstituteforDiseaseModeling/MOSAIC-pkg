@@ -35,7 +35,6 @@ from vectors of longitude (\code{x}) and latitude (\code{y}), either by
 planar approximation or great-circle (Haversine) formula.
 }
 \examples{
-\dontrun{
 # Sample lon/lat for three cities
 lon <- c(-122.33, -118.24, -74.00)
 lat <- c(  47.61,   34.05,   40.71)
@@ -50,6 +49,5 @@ D_planar <- get_distance_matrix(lon, lat, id, method = "planar")
 # Inspect results
 print(D_spherical)
 print(D_planar)
-}
 
 }

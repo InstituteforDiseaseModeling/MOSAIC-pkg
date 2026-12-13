@@ -140,7 +140,7 @@ process_EMDAT_data <- function(PATHS) {
      }
 
      # MOSAIC AFRO country filter (package data)
-     iso_keep <- get("iso_codes_mosaic", envir = asNamespace("MOSAIC"))
+     iso_keep <- MOSAIC::iso_codes_mosaic
 
      # Restrict to MOSAIC AFRO ISOs with a valid start year once, then split
      # the hazard-specific filters from the shared frame so the flood and

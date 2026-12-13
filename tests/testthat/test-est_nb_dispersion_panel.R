@@ -315,7 +315,9 @@ test_that("config_default's censored cases fits take the shipped panel trend in 
      # its 95% interval of the bound (k_raw 0.117), the trend's 1.34 where it
      # resolved to 0.117, 0.120 and 0.128 under the 0.103.0 development builds.
      # The locations come from the panel table, so a rebuild changes which, not
-     # the rule.
+     # the rule. When a rebuild leaves no censored cases fit this test skips; the
+     # rule itself stays covered by the two synthetic tests above (a fit clamped
+     # at the lower bound, and one within its 95% interval of it).
      t0 <- .panel_table()
      cl <- which(MOSAIC:::.nb_disp_censored(t0$status) & is.finite(t0$mean_weekly) & t0$mean_weekly > 0)
      skip_if_not(length(cl) > 0L, "no config_default location has a censored cases fit")

@@ -656,7 +656,10 @@ test_that("rescaled imputed rows under half a case are emptied, not left as weig
      ai <- list(w = c(1:29, 35:45, 53:62, 63:67, 68:77, 85:104),
                 cases = c(rep(12.8, 40), rep(20, 10), rep(6, 5), rep(1, 30)), deaths = 0.1,
                 cw = 0.5, method = "fourier_country_k1")
-     annual <- data.frame(iso_code = "CIV", year = c(2023, 2024), cases_total = c(510, 526))
+     # 2024 is the latest year here, so its total is provisional and covers the weeks
+     # to its last_epiwk: the year's last week, so every 2024 row is reconciled.
+     annual <- data.frame(iso_code = "CIV", year = c(2023, 2024), cases_total = c(510, 526),
+                          last_epiwk = c("2023-12-25", "2024-12-23"))
      fx <- .combiner_fixture(who = who, ai = ai, annual = annual, iso = "CIV")
      res <- .run_combiner(fx$P)
      out <- res$out
@@ -763,6 +766,58 @@ test_that("a current-year annual total equal to the WHO weekly sum accounts only
      expect_equal(sum(res$out$cases[yr == 2026], na.rm = TRUE), 36 + 6 * 11)
      expect_equal(sum(res$adj$rule == "imputed_dropped_annual_accounted"), 6L)
      expect_true(all(grepl("^WHO annual total 500", res$adj$detail[res$adj$rule == "imputed_dropped_annual_accounted"])))
+})
+
+test_that("a current-year annual total that differs from the WHO weekly sum covers only the weeks to its last_epiwk", {
+     # WHO's weekly rows report 100 cases, January to the week of 9 March 2026. The
+     # dashboard annual total, downloaded later, is 106 to the week of 30 March. An
+     # imputed run of 60 over 16-30 March falls inside that account and keeps the 6
+     # cases of the gap; a June-August run (another source) lies after it and is kept.
+     # A total more than one case away from the weekly sum used to be read as a
+     # whole-year count, which emptied both runs.
+     wk_who <- seq(as.Date("2026-01-05"), by = 7, length.out = 10)
+     wk_mar <- seq(as.Date("2026-03-16"), by = 7, length.out = 3)
+     wk_jun <- seq(as.Date("2026-06-01"), by = 7, length.out = 13)
+     mk <- function(ds, cases, src, meth, tier) data.frame(
+          iso_code = "ZMB", date_start = ds, cases = cases, deaths = 0, source = src, source_deaths = src,
+          confidence_weight = if (tier == 3L) 0.5 else 1, disaggregation_method = meth, .tier = tier,
+          .run_overlaps_who = FALSE, stringsAsFactors = FALSE)
+     dedup <- rbind(mk(wk_who, 10, "WHO", NA, 1L), mk(wk_mar, 20, "AI", "fourier_country_k1", 3L),
+                    mk(wk_jun, 20, "AI", "fourier_country_k1", 3L))
+     ww <- MOSAIC:::.who_weekly_year_totals(data.frame(iso_code = "ZMB", date_start = wk_who, cases = 10))
+     imputed <- function(annual) {
+          out <- MOSAIC:::.cap_imputed_to_annual_account(dedup, annual, ww)$data
+          c(mar = sum(out$cases[out$date_start %in% wk_mar], na.rm = TRUE),
+            jun = sum(out$cases[out$date_start %in% wk_jun], na.rm = TRUE))
+     }
+     expect_equal(imputed(data.frame(iso_code = "ZMB", year = 2026L, cases_total = 106, last_epiwk = "2026-03-30")),
+                  c(mar = 6, jun = 260))
+     # without last_epiwk, WHO's last weekly report of the year bounds the account
+     expect_equal(imputed(data.frame(iso_code = "ZMB", year = 2026L, cases_total = 106)), c(mar = 60, jun = 260))
+     # a completed year's total still counts for the whole year: 6 left over 16 rows,
+     # under half a case each, so every imputed row is emptied
+     expect_equal(imputed(data.frame(iso_code = "ZMB", year = c(2026L, 2027L), cases_total = c(106, 5),
+                                     last_epiwk = c("2026-03-30", "2027-01-04"))), c(mar = 0, jun = 0))
+})
+
+test_that("the combiner reads last_epiwk from the WHO annual file (ZWE 2026)", {
+     # WHO weekly: 36 cases in weeks 157-159 (to 2026-01-12). The annual file, a later
+     # download, has 40 to the week of 2026-01-26 (week 161). Imputed weeks 160-161 fall
+     # inside it and keep the 4-case gap; the run of weeks 175-180 is after it and kept.
+     fx <- .combiner_fixture(iso = "ZWE")
+     who <- .who_processed(fx, 157:159, c(12, 12, 12), 0, iso = "ZWE")
+     ai <- list(w = c(160:161, 175:180), cases = c(10, 10, rep(11, 6)), deaths = 0, cw = 0.68,
+                method = "fourier_country_k3")
+     annual <- data.frame(iso_code = "ZWE", year = 2026, cases_total = 40, last_epiwk = "2026-01-26")
+     fx <- .combiner_fixture(who = who, ai = ai, annual = annual, iso = "ZWE")
+     res <- .run_combiner(fx$P)
+     out <- res$out
+     yr <- as.integer(format(out$date_start + 3, "%Y"))
+     expect_equal(out$cases[out$date_start %in% as.Date(c("2026-01-19", "2026-01-26"))], c(2, 2))
+     expect_equal(sum(out$cases[yr == 2026], na.rm = TRUE), 36 + 4 + 6 * 11)
+     scaled <- res$adj[res$adj$rule == "imputed_scaled_annual_residual", ]
+     expect_equal(nrow(scaled), 2L)
+     expect_true(all(grepl("^WHO annual total \\(current year, to the week of 2026-01-26\\) 40", scaled$detail)))
 })
 
 test_that("inferred zeros are imputed: a WHO week wins, an exhausted account keeps them, the daily file carries their weight (v1.0.1)", {

@@ -115,8 +115,9 @@ test_that("no roxygen block hand-escapes a percent sign", {
      # download_WB_data (dropped \details) and plot_mobility_fused (broke
      # \describe, producing an install-time WARNING).
      skip_on_cran()
-     root <- tryCatch(rprojroot::find_package_root_file(), error = function(e) NA_character_)
-     skip_if(is.na(root), "package source not available")
+     # Tests run in tests/testthat, so a source checkout is two levels up.
+     root <- normalizePath(testthat::test_path("..", ".."), mustWork = FALSE)
+     skip_if_not(dir.exists(file.path(root, "R")), "package source not available")
      rfiles <- list.files(file.path(root, "R"), pattern = "\\.R$", full.names = TRUE)
      skip_if(length(rfiles) == 0L, "no R/ sources")
      offenders <- Filter(function(f) {

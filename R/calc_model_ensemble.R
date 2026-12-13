@@ -74,7 +74,6 @@
 .mosaic_ensemble_ram_projection_gb <- function(n_locations, n_time_points,
                                                n_param_sets, n_stoch,
                                                n_capture_channels = 0L,
-                                               capture_in_gather = FALSE,
                                                broadcast_gb = 0,
                                                n_obs_arrays = 0L,
                                                n_record_extra = 0L) {
@@ -94,15 +93,7 @@
   # [n_loc x n_time x n_param x n_stoch] array the channel-by-channel reduce
   # builds-and-frees one channel at a time -- FLAT in the channel count (the
   # scratch DISK footprint, not RAM, scales with n_capture_channels).
-  #
-  # `capture_in_gather` existed for the removed Dask backend, whose gathered
-  # result list transiently held all n_capture_channels per record on the client
-  # before streaming them to scratch. The local path never does this, so the
-  # term is always zero now; the argument is kept so the RAM model stays
-  # explicit about what it is and is not counting.
   capture_gb <- if (n_capture_channels > 0L) one_array_gb else 0
-  if (isTRUE(capture_in_gather))
-    list_gb <- list_gb + as.numeric(n_capture_channels) * one_array_gb
   # `broadcast_gb` is the clusterExport of param_configs to every worker. It
   # belongs in the SAME budget as the arrays above because the only backend left
   # is local PSOCK: the workers are processes on this host, so their copies come
@@ -145,14 +136,12 @@
 .mosaic_ensemble_check_ram <- function(n_locations, n_time_points, n_param_sets,
                                        n_stoch, total_ram_gb = NULL,
                                        n_capture_channels = 0L,
-                                       capture_in_gather = FALSE,
                                        broadcast_gb = 0,
                                        n_obs_arrays = 0L,
                                        n_record_extra = 0L) {
   proj_gb <- .mosaic_ensemble_ram_projection_gb(n_locations, n_time_points,
                                                 n_param_sets, n_stoch,
                                                 n_capture_channels,
-                                                capture_in_gather,
                                                 broadcast_gb,
                                                 n_obs_arrays,
                                                 n_record_extra)
@@ -202,6 +191,13 @@
 # socket reports readable (EOF / reset) is caught per-task and recorded as a
 # failed result so the run degrades gracefully on the survivors.
 #
+# Callers reuse one cluster across calls (run_MOSAIC()'s adaptive batches), so
+# a worker that died in an earlier call is still in `cl`. Each call therefore
+# finds such workers before sending anything, and a task whose send fails is
+# requeued for another worker: writing to a dead worker's socket raises
+# "ignoring SIGPIPE signal" / "error writing to connection", which would
+# otherwise end the call, and the run with it.
+#
 # `socketSelect` is base R. The PSOCK send/recv primitives are accessed via
 # `getFromNamespace()` (R CMD check clean; they are stable internal entry
 # points used by parallel's own clusterApplyLB).
@@ -227,15 +223,25 @@
   }
 
   # dead[w] = TRUE once worker w's process is known to have crashed; such a
-  # worker is never sent another task.
-  dead <- logical(n_workers)
+  # worker is never sent another task. It starts with the workers that died
+  # before this call.
+  dead <- .mosaic_cluster_dead_workers(cl)
 
   dispatch_to_idle <- function() {
     # Send queued tasks to any worker that is alive AND idle.
     idle <- which(is.na(node_task) & !dead)
     for (w in idle) {
       if (next_task > n) break
-      sendCall(cl[[w]], fun, list(X[[next_task]]), tag = next_task)
+      # A failed send means the worker has died: retire it and leave the task
+      # queued for the next idle worker.
+      sent <- tryCatch({
+        sendCall(cl[[w]], fun, list(X[[next_task]]), tag = next_task)
+        TRUE
+      }, error = function(e) FALSE)
+      if (!sent) {
+        dead[w] <<- TRUE
+        next
+      }
       node_task[w] <<- next_task
       next_task <<- next_task + 1L
     }
@@ -315,6 +321,27 @@
     dispatch_to_idle()
   }
   results
+}
+
+# Which workers of a PSOCK cluster have died? Called when nothing is in flight:
+# an idle live worker has nothing to send, so its socket is not readable, while
+# a dead worker's socket reads as end of file. Anything else readable is a
+# result an earlier, interrupted call never read; it is read and discarded, so
+# it cannot pass for the answer to the next request. Nothing is written to any
+# worker: a write to a dead one fails, or raises "ignoring SIGPIPE signal".
+# Used by the gather above at the start of every call, and by run_MOSAIC() on a
+# cluster the caller supplies, both of which may hold workers that died earlier.
+.mosaic_cluster_dead_workers <- function(cl) {
+  dead <- logical(length(cl))
+  if (!length(cl)) return(dead)
+  recvData <- utils::getFromNamespace("recvData", "parallel")
+  pending <- tryCatch(
+    socketSelect(lapply(cl, function(node) node$con), write = FALSE, timeout = 0),
+    error = function(e) logical(length(cl)))
+  for (w in which(pending)) {
+    if (inherits(tryCatch(recvData(cl[[w]]), error = function(e) e), "error")) dead[w] <- TRUE
+  }
+  dead
 }
 
 # Warn about the failure records .mosaic_cluster_lapply_robust() substitutes for
@@ -525,11 +552,9 @@
 #'   element so downstream scoring (R2/bias) can exclude these positions. Set to
 #'   \code{0L} to record "no cases warm-up mask".
 #' @param mask_final_deaths_step Logical. If \code{TRUE}, record that the FINAL
-#'   deaths timestep is a structural zero to exclude from scoring. That was true
-#'   of the laser-cholera engine (\code{reported_deaths} written at tick and
-#'   leading-trimmed, so the last slot was never written; laser-cholera issue #82).
-#'   Since v0.96.0 the R engine reports deaths on the same row as cases, and the
-#'   post-hoc death redraw fills the final column, so the default is \code{FALSE}.
+#'   deaths timestep is to be excluded from scoring. Default \code{FALSE}: the
+#'   engine reports deaths on the same row as cases, and the post-hoc death
+#'   redraw fills the final column, so the final step is a real value.
 #'   This value is NOT applied to any returned series here; it is recorded in the
 #'   returned \code{artifact_mask} element for downstream scoring.
 #' @param score_idx_cases,score_idx_deaths Integer (1-based). Per-channel scored
@@ -838,10 +863,9 @@ calc_model_ensemble <- function(config,
 
     n_param_sets <- length(parameter_seeds)
 
-    # Generate configs from seeds for simulation. The Dask backend used to
-    # hand in pre-gathered results here and skip sampling entirely; with
-    # only the local path left, sampling always happens.
-    # Full sampling mode: generate configs from seeds for simulation
+    # Sample one config per seed here, so a seed whose draw fails is dropped
+    # with its weight before anything is simulated. Parallel workers rebuild
+    # the same configs from the seeds (.mosaic_ensemble_member_config()).
     if (is.null(priors)) stop("priors required when using parameter_seeds")
     if (is.null(PATHS)) stop("PATHS required when using parameter_seeds")
 
@@ -999,9 +1023,6 @@ calc_model_ensemble <- function(config,
                              n_simulations_per_config,
                              n_capture_channels = if (isTRUE(capture_trajectories))
                                length(trajectory_channels) else 0L,
-                             # Local PSOCK spills at sim time (flat), so nothing
-                             # is ever held in a gather step.
-                             capture_in_gather = FALSE,
                              # Seeds mode exports the base config once per
                              # worker (one config's size); direct mode
                              # exports every config.
@@ -1089,11 +1110,9 @@ calc_model_ensemble <- function(config,
     # Workers load the same MOSAIC build as this parent (no hardcoded path).
     .parent_libs <- .libPaths()
     parallel::clusterExport(cl, ".parent_libs", envir = environment())
-    # The worker preamble is now just "load MOSAIC and pin threads". Before the
-    # R engine it also imported laser.cholera and parked the module in each
-    # worker's .GlobalEnv, which is why .mosaic_ensemble_sim_task() used to
-    # look for an `lc` binding there; the R engine is reached through
-    # run_simulation() from the loaded namespace, so there is nothing to preload.
+    # The worker preamble loads MOSAIC and pins threads; the engine is reached
+    # through run_simulation() from the loaded namespace, so there is nothing
+    # else to preload.
     parallel::clusterEvalQ(cl, {
       .libPaths(unique(c(.parent_libs, .libPaths())))
       library(MOSAIC)

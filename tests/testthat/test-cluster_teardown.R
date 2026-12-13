@@ -33,8 +33,7 @@
 
 # A worker wedged well past the gather's idle timeout, exactly as
 # test-ensemble_cluster_robust.R's unresponsive-worker test creates one. The
-# sleep is bounded rather than the 600s the real test uses, so a failure here
-# cannot leave a ten-minute orphan behind.
+# sleep is bounded, so a failure here cannot leave a long-lived orphan behind.
 wedge_one_worker <- function(cl) {
   g <- function(i) { if (i == 1L) Sys.sleep(45); i }
   invisible(tryCatch(
@@ -98,4 +97,61 @@ test_that("stop_cluster_hard() is a no-op on pids that are not PSOCK workers", {
   stop_cluster_hard(cl, c(pids, Sys.getpid()))
   expect_true(TRUE)   # reaching here at all is the assertion
   expect_equal(psock_alive(pids), 0L)
+})
+
+test_that("a dead worker does not stop the teardown of the workers after it", {
+  # stopCluster() writes a shutdown message to each worker in turn and gives up
+  # at the first write that fails. Once the master has written to a dead worker
+  # (as the gather did when it sent a task to one) and read its end of file, the
+  # next write raises "ignoring SIGPIPE signal", so every worker after the dead
+  # one kept running. pids = integer(0) leaves out the Linux SIGKILL, so the
+  # shutdown messages alone are tested, on every platform.
+  skip_if_testthat_parallel()
+  skip_on_os("windows")
+  cl <- parallel::makeCluster(3L, type = "PSOCK")
+  pids <- cluster_worker_pids(cl)
+  alive <- function() vapply(pids, function(p) isTRUE(tools::pskill(p, 0L)), logical(1))
+  on.exit(for (p in pids[alive()]) tools::pskill(p, tools::SIGKILL), add = TRUE)
+
+  tools::pskill(pids[1], tools::SIGKILL)
+  expect_true(wait_for(function() !alive()[1]))
+  sendCall <- utils::getFromNamespace("sendCall", "parallel")
+  recvData <- utils::getFromNamespace("recvData", "parallel")
+  try(sendCall(cl[[1]], function() 1, list()), silent = TRUE)
+  expect_error(recvData(cl[[1]]))
+
+  n_open <- nrow(showConnections())
+  MOSAIC:::.mosaic_stop_cluster(cl, pids = integer(0))
+  expect_identical(nrow(showConnections()), n_open - 3L)   # each worker's connection is closed
+  expect_true(wait_for(function() !any(alive())))
+})
+
+test_that("make_mosaic_cluster stops its workers when their initialisation fails", {
+  # A failed initialisation (here: a root directory that does not exist, so
+  # set_root_directory() stops on every worker) left the workers running: the
+  # caller never receives the cluster that would stop them. The cluster is
+  # captured through a wrapper around parallel::makeCluster() so the test can
+  # see its workers; holding it also keeps garbage collection from closing
+  # their connections behind the test's back.
+  skip_on_cran()
+  skip_if_testthat_parallel()
+  skip_on_os("windows")
+  make_cluster <- parallel::makeCluster
+  cl <- NULL
+  pids <- integer(0)
+  local_mocked_bindings(makeCluster = function(...) {
+    cl <<- make_cluster(...)
+    pids <<- cluster_worker_pids(cl)
+    cl
+  }, .package = "parallel")
+  alive <- function() vapply(pids, function(p) isTRUE(tools::pskill(p, 0L)), logical(1))
+  on.exit({
+    for (p in pids[alive()]) tools::pskill(p, tools::SIGKILL)
+    for (node in cl) try(close(node$con), silent = TRUE)
+  }, add = TRUE)
+
+  withr::local_options(list(root_directory = file.path(tempdir(), "no_such_mosaic_root")))
+  expect_error(suppressMessages(make_mosaic_cluster(n_cores = 2L)), "Cannot find root")
+  expect_length(pids, 2L)
+  expect_true(wait_for(function() !any(alive())))
 })

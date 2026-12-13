@@ -796,7 +796,7 @@
     }
   },
   "provenance": {
-    "source_csv": "/home/jgiles/psi_v190/panel_E/cholera_country_weekly_suitability_data.csv",
+    "source_csv": "~/psi_v190/panel_E/cholera_country_weekly_suitability_data.csv",
     "source_csv_md5": "481acfd1827cff84722f99ff14f6babe",
     "source_csv_bytes": 229366997,
     "source_csv_mtime": "2026-12-03 13:08:39",

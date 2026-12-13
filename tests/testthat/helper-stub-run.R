@@ -2,14 +2,16 @@
 # (test-posterior-stub-runs.R). The engine is replaced by a deterministic stub
 # whose output depends on the sampled beta_j0_tot and psi_star_a, so draws
 # differ and the likelihood ranks them. The run is sequential: a mocked binding
-# exists only in this process.
+# exists only in this process. dev/fixtures/make_calibration_report_fixtures.R
+# uses it for the MOZ calibration-report fixture.
 #
-# claude/weights_investigation/scripts/19_golden_stub_fixture.R sources this
-# file against the v1.2.1 source tree to produce
-# fixtures/stub_posterior_golden_v121.rds, and
-# claude/plan_convergence/ws2_golden_v130.R sources its WS1-era copy against the
-# v1.3.0 tree for fixtures/stub_posterior_golden_v130.rds, so each fixture and
-# its test run the same calibration.
+# The two golden fixtures are frozen snapshots of older releases and are not
+# regenerated. fixtures/stub_posterior_golden_v121.rds is
+# .stub_posterior_snapshot() of .stub_run_mosaic(mode = "fixed") run on the
+# MOSAIC 1.2.1 source tree (commit ba71c4e7d) with this file sourced into it;
+# fixtures/stub_posterior_golden_v130.rds is the same on the 1.3.0 tree (commit
+# 7ccdb0caf) with this file as it stood then. The scripts that made them are not
+# in the repository. Each fixture and its test run the same calibration.
 
 # The inputs the golden fixtures (stub_posterior_golden_v121.rds, _v130.rds) were made
 # on: config_default v7.1 and priors_default v18.1, MOZ only. Frozen at the
@@ -20,12 +22,15 @@
 
 .stub_run_mosaic <- function(dir_output, weighting = NULL, mode = c("fixed", "auto"),
                              n_sims = 150L, optimize_subset = NULL, targets_extra = list(),
-                             plots = FALSE, ll_mode = c("normal", "onegood"),
+                             plots = FALSE, ll_mode = c("normal", "onegood", "allfail"),
                              calib_extra = list(), predictions_extra = list(), keep_tier = FALSE,
                              assign_targets = FALSE, resume = FALSE, clean_output = NULL,
-                             io_extra = list(), iso = "MOZ", inputs = NULL) {
+                             io_extra = list(), iso = "MOZ", inputs = NULL, cluster = NULL) {
   mode <- match.arg(mode)
   ll_mode <- match.arg(ll_mode)
+  # `cluster` goes to run_MOSAIC(cluster =). Its workers would run the real
+  # engine (the stub is mocked in this process only), so a test that passes one
+  # stops the run before it simulates.
   # `inputs` (list(config, priors)) replaces the shipped config_default and
   # priors_default. The golden comparisons pass .stub_golden_inputs(), the MOZ
   # inputs their fixtures were made on, so a rebuild of the data objects does
@@ -42,6 +47,8 @@
   od <- matrix(as.numeric(config$reported_deaths), nrow = n_loc)
   oc[!is.finite(oc)] <- 0; od[!is.finite(od)] <- 0
   fake_engine <- function(config, seed = NULL, quiet = FALSE, ...) {
+    # "allfail": the engine rejects every simulation, so no draw is valid.
+    if (identical(ll_mode, "allfail")) stop("stub engine: every simulation fails")
     s <- if (!is.null(seed)) as.numeric(seed)[1] else 1
     b <- tryCatch(as.numeric(config$beta_j0_tot)[1], error = function(e) 0); if (!is.finite(b)) b <- 0
     g <- tryCatch(as.numeric(config$psi_star_a)[1], error = function(e) 1); if (!is.finite(g)) g <- 1
@@ -81,7 +88,7 @@
   res <- testthat::with_mocked_bindings(
     suppressWarnings(suppressMessages(run_MOSAIC(config = config, priors = priors,
                                                  dir_output = dir_output, control = control,
-                                                 resume = resume))),
+                                                 resume = resume, cluster = cluster))),
     run_simulation = fake_engine, .package = "MOSAIC")
   # run_MOSAIC()'s return value rides along as an attribute.
   invisible(structure(dir_output, result = res))

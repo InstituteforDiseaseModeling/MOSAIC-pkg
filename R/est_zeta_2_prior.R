@@ -57,8 +57,8 @@
 #' qualitative and directionally supports a small `zeta_2` / large
 #' `zeta_ratio`, but it does not give a quantitative value. It is therefore
 #' NOT included as a fitted row - treating a qualitative claim as
-#' quantitative data would masquerade ignorance as evidence. See
-#' `claude/zeta_priors_update/zeta_sources/12_King_2008_Nature_inapparent.md`.
+#' quantitative data would masquerade ignorance as evidence. See King et al.
+#' (2008) under References.
 #'
 #' \strong{Leave-Nelson-out sensitivity.} `$sensitivity$leave_nelson_out`
 #' returns the fit using only the Kaper review rows. This fit has effective
@@ -115,9 +115,6 @@
 #' @export
 
 est_zeta_2_prior <- function(PATHS) {
-
-     requireNamespace("ggplot2")
-     requireNamespace("cowplot")
 
      #--------------------------------------------------------------------------
      # 1. Literature meta-analysis table

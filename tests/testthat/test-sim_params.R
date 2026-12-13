@@ -241,8 +241,8 @@ test_that("sigma outside [0, 1] is rejected, and a per-patch sigma is too", {
 # `params.py:584` does `params.epidemic_peaks.iso_code` after building a
 # DataFrame, which raises AttributeError when the peak list is empty -- so a
 # config truncated to a window or a location with no recorded peak cannot be run
-# by the Python engine at all (claude/oracle/truncate_config.py deletes the key
-# to work around it; see fixtures/ORACLE.md).
+# by the Python engine at all (the fixture harness deleted the key to work
+# around it; see fixtures/ORACLE.md).
 #
 # The R engine does not consume epidemic_peaks: peak-based scoring lives in
 # calc_model_likelihood(), not in the transmission model. These tests pin that,

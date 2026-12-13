@@ -76,8 +76,8 @@ plot_rho_care_seeking_params <- function(PATHS) {
                             colour = source, size = rel_weight)) +
           ggplot2::geom_vline(xintercept = pooled_mean, linetype = "dashed",
                               colour = "grey40", linewidth = 0.5) +
-          ggplot2::geom_errorbarh(ggplot2::aes(xmin = ci_lo, xmax = ci_hi),
-                                  height = 0.2, linewidth = 0.7) +
+          ggplot2::geom_errorbar(ggplot2::aes(xmin = ci_lo, xmax = ci_hi),
+                                 width = 0.2, orientation = "y", linewidth = 0.7) +
           ggplot2::geom_point() +
           ggplot2::scale_colour_manual(values = src_colours, name = "Stratum") +
           ggplot2::scale_size_continuous(range = c(3, 6),

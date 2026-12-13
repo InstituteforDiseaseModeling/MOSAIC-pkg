@@ -2,7 +2,7 @@
   "schema_version": "2",
   "schema_revision": "1.5.1",
   "run": {
-    "mosaic_version": "1.5.1",
+    "mosaic_version": "2.0.0",
     "locations": ["AGO", "BDI", "CMR", "COD", "ETH", "KEN", "MOZ", "MWI", "TZA", "ZMB"],
     "n_locations": 10,
     "mode": "auto",
@@ -16,6 +16,10 @@
     "n_iter_ensemble": 10,
     "date_start": "2024-01-01",
     "date_stop": "2024-06-30",
+    "score_start": {
+      "cases": "2024-01-22",
+      "deaths": "2024-01-22"
+    },
     "n_simulations_requested": null,
     "max_simulations_total": 3000,
     "min_ensemble_members": 30,
@@ -24,7 +28,7 @@
       "cases": "median",
       "deaths": "mean"
     },
-    "glossary_version": "1.5.1"
+    "glossary_version": "2.0.0"
   },
   "status": {
     "convergence_status": "red",
@@ -146,9 +150,9 @@
     "n_locations": 10,
     "alpha_per_location": 1,
     "ess_untempered_frac": 0.000333333333333333,
-    "sims_projected_for_green": 89744.9897272884,
+    "sims_projected_for_green": 89744.9897272883,
     "projection_reliable": false,
-    "ess_all": 37.6199183203783,
+    "ess_all": 37.6199183203784,
     "ess_all_target": 1000,
     "ess_best": 15.3332423083657,
     "ess_best_target": 200,
@@ -164,7 +168,7 @@
     "flat_likelihood": false,
     "ess_growth_slope": 0.45,
     "sims_used": 3000,
-    "sims_projected_for_target": 79744.9897272884,
+    "sims_projected_for_target": 79744.9897272883,
     "budget_exhausted": true,
     "ess_path": [
       {
@@ -575,7 +579,7 @@
       "cap": 3000,
       "display": "3,000",
       "sub_display": "of 3,000",
-      "target": 89744.9897272884,
+      "target": 89744.9897272883,
       "target_display": "green: ~90k",
       "target_note": "(indicative)",
       "status": "at_cap",

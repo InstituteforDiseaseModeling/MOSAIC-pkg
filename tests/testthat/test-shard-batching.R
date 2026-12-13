@@ -113,14 +113,45 @@ test_that("one failed simulation does not cost its chunk-mates", {
     .package = "MOSAIC"
   )
 
-  ok <- MOSAIC:::.mosaic_run_simulation_chunk(
-    sim_ids = 1:6, dir_cal_samples = d, io = test_io())
+  # The error is signalled as a recorded failure, not dropped (SWE-3).
+  expect_warning(
+    ok <- MOSAIC:::.mosaic_run_simulation_chunk(
+      sim_ids = 1:6, dir_cal_samples = d, io = test_io()),
+    "Simulation 5 failed: engine blew up", class = "mosaic_sim_failure")
 
   expect_identical(ok, c(TRUE, TRUE, FALSE, TRUE, FALSE, TRUE))
   expect_identical(sum(ok), 4L)
 
   got <- as.data.frame(arrow::read_parquet(file.path(d, list.files(d))))
   expect_identical(as.integer(got$sim), c(1L, 2L, 4L, 6L))
+})
+
+test_that("a chunk counts the rows it wrote whose likelihood is not finite", {
+  # A row on disk is a completed simulation, but an NA or -Inf likelihood has
+  # no posterior weight; the batch line called such rows successful (2026-12
+  # shelf review, round 2).
+  d <- withr::local_tempdir()
+  ll <- c(-1, NA, -Inf, -2, NA)
+  local_mocked_bindings(
+    .mosaic_run_simulation_worker = function(sim_id, ...) {
+      if (sim_id == 4L) return(NULL)               # draw rejected: no row
+      matrix(c(sim_id, 1, sim_id, NA, ll[sim_id]), nrow = 1,
+             dimnames = list(NULL, c("sim", "iter", "seed_sim",
+                                     "seed_iter", "likelihood")))
+    },
+    .package = "MOSAIC"
+  )
+
+  ok <- MOSAIC:::.mosaic_run_simulation_chunk(
+    sim_ids = 1:5, dir_cal_samples = d, io = test_io())
+
+  expect_identical(as.vector(ok), c(TRUE, TRUE, TRUE, FALSE, TRUE))
+  expect_identical(attr(ok, "mosaic_nonfinite"), 3L)
+  tally <- MOSAIC:::.mosaic_batch_tally(list(ok), 5L)
+  expect_identical(tally[c("written", "finite", "nonfinite", "failed")],
+                   list(written = 4L, finite = 1L, nonfinite = 3L, failed = 1L))
+  expect_identical(tally$text, paste0("1/5 simulations with a finite likelihood (20.0%), ",
+                                      "3 with a non-finite likelihood, 1 failed"))
 })
 
 test_that("a chunk whose simulations all fail writes nothing", {

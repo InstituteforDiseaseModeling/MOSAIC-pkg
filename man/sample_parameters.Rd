@@ -16,7 +16,7 @@ sample_parameters(
 )
 }
 \arguments{
-\item{PATHS}{A list containing paths to various directories. If NULL, will use get_paths().}
+\item{PATHS}{Unused, and accepted so existing calls keep working: sampling reads no file, so no MOSAIC root directory is needed.}
 
 \item{priors}{A priors list object. If NULL, will use MOSAIC::priors_default.}
 
@@ -65,10 +65,14 @@ literature record and for sensitivity runs; set TRUE to re-enable the draw.
 \item sample_p_beta: Proportion of human-to-human transmission (default TRUE)
 \item sample_tau_i: Diffusion (default TRUE)
 \item sample_theta_j: WASH coverage (default TRUE)
-\item sample_a_1_j: Seasonality (default TRUE)
-\item sample_a_2_j: Seasonality (default TRUE)
-\item sample_b_1_j: Seasonality (default TRUE)
-\item sample_b_2_j: Seasonality (default TRUE)
+\item sample_a_1_j: Seasonality, cosine coefficient of the first
+harmonic (default TRUE). See Seasonal envelope below.
+\item sample_a_2_j: Seasonality, cosine coefficient of the second
+harmonic (default TRUE)
+\item sample_b_1_j: Seasonality, sine coefficient of the first
+harmonic (default TRUE)
+\item sample_b_2_j: Seasonality, sine coefficient of the second
+harmonic (default TRUE)
 \item sample_epidemic_threshold: Location-specific case-reporting PPV switch threshold (default TRUE)
 \item sample_delta_reporting_cases: Symptom-onset-to-case reporting delay in days (default TRUE)
 \item sample_psi_star_a: Suitability calibration shape/gain (default TRUE)
@@ -90,8 +94,11 @@ transform is never applied twice.
 \item sample_initial_conditions: Initial condition proportions (default TRUE).
 V1, V2, E, I and R are drawn from their per-location priors and S is
 the residual, so the \code{prop_S_initial} prior is not used.
-\item ic_moment_match: Derive E/I from observed week-1 cases and the sampled
-reporting chain (sigma, rho, chi_endemic, iota). Only active when
+\item ic_moment_match: Derive E and I from the first week of reported
+cases that starts within the first 28 days of the window and the sampled
+reporting chain (sigma, rho, chi_endemic, iota, gamma_1, gamma_2), as the
+stocks in balance with that incidence; a location with no reported case
+in its first 28 days keeps its prior E and I. Only active when
 sample_initial_conditions is TRUE. (default FALSE)
 }
 If NULL, the defaults listed above are used: every parameter is sampled
@@ -124,6 +131,31 @@ This function samples parameter values from prior distributions and creates a MO
 with the sampled values. It supports all distribution types used in MOSAIC priors and provides
 explicit control over which parameters to sample.
 }
+\section{Seasonal envelope}{
+
+The four seasonal coefficients set the human transmission rate
+\code{beta_jt_human = beta_j0_hum * (1 + f(t))}, with
+\code{f(t) = a_1 cos(2 pi t/p) + b_1 sin(2 pi t/p) + a_2 cos(4 pi t/p) +
+b_2 sin(4 pi t/p)} and t the calendar day of the year. Each coefficient is
+drawn independently from its per-location Normal prior and the draw is not
+constrained. At the prior means the envelope \code{1 + f(t)} is at least 0.1
+all year (\code{est_seasonal_dynamics()}), but a draw can take it below zero
+for part of the year: with \code{priors_default} v19.0 this happens in about
+a third of draws averaged over the 40 locations (0 to 72 percent by
+location; Mozambique 22, Malawi 38), for 33 days of the year in the median
+such draw (61 at the 90th percentile). The model specification accepts this
+rather than narrowing the priors (\code{04-model-description.Rmd},
+Seasonality). The engine clamps the human force of infection at zero on
+those days, so the draw has no human-to-human transmission there while
+environmental transmission continues, and the run's \code{beta_jt_human}
+result channel is zero there. The clamp raises the year's mean human rate
+above \code{beta_j0_hum} by 0.6 percent in the median such draw (3.4 percent
+at the 90th percentile). Calibration neither favours nor avoids these
+draws: in the v2026-11.30 national calibrations their share among the
+ensemble members (26 percent averaged over 28 countries) equals their share
+among all draws (26 percent).
+}
+
 \examples{
 \dontrun{
 # Sample all parameters (default)

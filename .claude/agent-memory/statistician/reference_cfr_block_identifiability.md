@@ -5,7 +5,7 @@ metadata:
   type: reference
 ---
 
-Measured 2026-09-23 on `/Users/johngiles/MOSAIC/output/ETH_prod093_50k` (50k draws, ETH,
+Measured 2026-09-23 on `~/MOSAIC/output/ETH_prod093_50k` (50k draws, ETH,
 a **v0.93.0** run from branch `feature/nb-dispersion-glmnb`) plus direct `run_simulation()`
 profiles. Scripts: `MOSAIC-pkg/claude/cfr_review/s1..s12_*.R`; report `04_identifiability.md`.
 

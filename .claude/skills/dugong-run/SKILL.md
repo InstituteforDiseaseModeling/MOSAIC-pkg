@@ -18,8 +18,9 @@ description: >
 Canonical reference: `vm/DUGONG.md`. Helpers shared with hedgehog: `vm/launch_mosaic.R`
 (single/multi-country), `vm/launch_mosaic_individual.R` (per-country loop with resume + compression),
 `vm/pull_results.sh` (parameterized — set `HEDGEHOG_HOST=dugong`), `R/presets.R`.
-Provisioning scripts that built this node: `claude/dugong_setup/` (`install_dugong*.sh`,
-`build_venv_dugong.sh`, `make_wrappers_dugong.sh`, `smoke_dugong.R`).
+Provisioning scripts that built this node (laptop only, gitignored): `claude/dugong_setup/`
+(`install_dugong*.sh`, `build_venv_dugong.sh`, `smoke_dugong.R`); the wrapper generator is the tracked
+`vm/make_wrappers.sh`, which supersedes `make_wrappers_dugong.sh`.
 
 > **Cost rule (mandatory).** dugong is billed for every hour it is running, busy or idle, and an
 > idle dugong is the most common waste. An agent that starts dugong owns stopping it:
@@ -42,15 +43,16 @@ Provisioning scripts that built this node: `claude/dugong_setup/` (`install_dugo
 | Size | 176 cores / 1.5 TiB | 120 cores / 448 GB |
 | OS | Ubuntu 24.04 | Ubuntu 20.04 |
 | Allocation | **deallocated when idle**: `vm/dugong_power.sh up` / `down` (§0b) | deallocated between runs (`az vm start`) |
-| SSH target | **IP-pinned** `52.183.44.192` (no DNS/PTR; kept across 3 stop/start cycles) | FQDN `hedgehog.westus2.cloudapp.azure.com` |
+| SSH target | alias `dugong`, **IP-pinned** (no DNS name; the IP has survived stop/start so far) | alias `hedgehog`, keyed on its Azure DNS name |
 | Wrapper reason | **libexpat** symbol clash | **GLIBCXX_3.4.29** missing |
 
 ## 0. Prerequisites (verify; set up only if missing)
 - **Is it up?** `vm/dugong_power.sh status` (exit 0 = up). If not, `vm/dugong_power.sh up` (§0b).
-- **SSH to dugong:** `ssh -o BatchMode=yes dugong 'whoami'` → `jgiles`. If the alias is missing, add the
-  `Host dugong` block from `vm/DUGONG.md` to `~/.ssh/config` (keyed on the IP `52.183.44.192` —
-  no DNS resolves). If dugong is up but refuses your key, it was redeployed (fresh host key / wiped
-  `authorized_keys`) → re-register from the Mac: `ssh-copy-id -i ~/.ssh/id_ed25519.pub dugong`.
+- **SSH to dugong:** `ssh -o BatchMode=yes dugong whoami` prints your user there. If the alias is
+  missing, add a `Host dugong` block to `~/.ssh/config`, keyed on the IP (no DNS name resolves). The
+  IP and user stay out of this public repo: the owner's copy is in `MOSAIC-notes/infra/VMS.md`
+  (laptop only), otherwise ask the team. If dugong is up but refuses your key, it was redeployed (fresh
+  host key / wiped `authorized_keys`) → re-register from the Mac: `ssh-copy-id -i ~/.ssh/id_ed25519.pub dugong`.
 - **SSH to the admin server** (only to start/stop): `ssh -o BatchMode=yes dugong-admin true`. The
   `Host dugong-admin` block (its address and your user there come from the team) lives only in your
   `~/.ssh/config`; never put them in this public repo. Set it up once: `ssh dugong-admin` (accept the
@@ -111,7 +113,8 @@ dugong is Ubuntu 24.04 (modern `libstdc++`, so NO GLIBCXX problem), but R links 
 XML_SetAllocTrackerActivationThreshold`**. Only an `LD_PRELOAD` of the venv libexpat fixes it. Run R
 via `~/bin/r-mosaic-Rscript` (batch) or `~/bin/r-mosaic-R` (interactive). `check_dependencies()` and
 TensorFlow-only work PASS without the wrapper (they skip the pyexpat worker path) — which masks
-the bug, so use the wrapper anyway. Recreate it with `claude/dugong_setup/make_wrappers_dugong.sh` if lost.
+the bug, so use the wrapper anyway. Recreate it with `bash vm/make_wrappers.sh` if lost (the old
+`claude/dugong_setup/make_wrappers_dugong.sh` lacks `--max-connections`).
 
 > **Unverified, worth testing:** this whole `LD_PRELOAD` dance exists because PSOCK workers imported
 > Python. Since v0.68.0 calibration workers are pure R and import nothing, so the wrapper may be
@@ -201,7 +204,8 @@ Retired in MOSAIC 1.4.0 (warned and ignored when set): `max_batches` / `max_batc
 `target_r2` / `target_r2_adaptive`, `max_batches_predictive`, `targets$ESS_param`, `ESS_param_prop`,
 `batch_ratio_max`, `weights$floor`, `io$verbose_weights`. Adaptive mode stops on the convergence
 status (`targets$ESS_best`, default 200, and `targets$status_thresholds`), after `min_batches_adaptive`
-and `min_draws` (5,000), or at `max_simulations_total` (150,000). `ESS_best` now means the ensemble
+and `min_draws` (5,000), at `max_simulations_total` (150,000), or after `min_batches_adaptive` batches
+with no finite likelihood. `ESS_best` now means the ensemble
 ESS target (it was the tier target, 100, in 1.3.x): setting it warns. `min/max_best_subset` apply
 only under `posterior_weighting = "saturated"`; the best-fit ensemble is bounded by
 `min/max_ensemble_members` (30 / 1,000).
@@ -239,7 +243,7 @@ override it for a plain run, which writes one level up. `--list` lists remote ar
 ## 7. Smoke test before any large run
 Stage a tiny job (`iso="MOZ"`, `n_simulations=100L`, `n_iterations=1L`, `n_cores=8L`), launch via §3,
 confirm it reaches a completion summary and writes `2_calibration/diagnostics/`, pull and inspect.
-Only then launch the full calibration. (`claude/dugong_setup/smoke_dugong.R` is a ready template.)
+Only then launch the full calibration. (`claude/dugong_setup/smoke_dugong.R`, laptop only, is a ready template.)
 
 ## 8. Troubleshooting
 | Symptom | Cause | Fix |

@@ -7,13 +7,15 @@
 # per-country daily SMOOTHING + cross-seed aggregation (pure R, in the parent).
 # Seeds are independent, so the fit can run serially (default) or across
 # thread-pinned PSOCK workers (arch_control$parallel_seeds > 1; see §7 of the
-# plan). Reproducibility is at the POOLED-ensemble level, NOT per seed: the
-# pooled psi (logit-median over seeds) is statistically equivalent across
-# execution modes, but the PER-SEED draws are NOT bitwise-identical between
-# serial and parallel (or between different worker/thread counts). Changing the
-# TF thread count changes the float reduction order, which compounds the
-# recurrent_dropout non-determinism — so two seeds with the "same" integer seed
-# can diverge across modes. Pool >=10 seeds (D2) and rely on the aggregate.
+# plan). Each seed's fit is reproducible: .psi_fit_predict_lstm() seeds R,
+# Python `random`, NumPy and TF through keras3::set_random_seed(), so a seed
+# gives the same fit twice in one process and in separate processes with the
+# same TF thread configuration (before v2.0.0 Python `random` was unseeded and
+# a seed reproduced nothing). Bitwise identity across different TF thread
+# counts (e.g. the serial re-run of a failed parallel fit) is not guaranteed,
+# because the float reduction order can change; the pooled psi (logit-median
+# over seeds) absorbs that. Pool >=10 seeds (D2): the seed-to-seed spread is
+# genuine model variance and the aggregate is the estimate.
 #
 # Option-A output diagnostics emitted in the long table (per iso x date):
 #   pred_raw    — cross-seed logit-MEDIAN of the daily forward-filled,
@@ -291,10 +293,9 @@
           # A broken worker environment (e.g. namespace/closure resolution under
           # an uninstalled package) yields all-NULL outs. Treat "no usable
           # results" or a short/mismatched return as a parallel failure and re-run
-          # serial. The serial re-run is statistically equivalent at the POOLED
-          # level (not bitwise-identical per seed: the thread count differs, so
-          # the float reduction order — and hence the recurrent_dropout draws —
-          # differ); reproducibility is the pooled psi, just produced more slowly.
+          # serial. The serial re-run fits the same seeds; a seed's fit can move
+          # slightly only through the TF thread count (float reduction order), so
+          # the pooled psi is statistically equivalent, just produced more slowly.
           if (!is.null(seed_fits)) {
                n_ok <- sum(vapply(seed_fits, function(x) !is.null(x$out), logical(1)))
                if (length(seed_fits) != length(seeds) || n_ok == 0L) {
@@ -374,8 +375,16 @@
           }
      }
 
-     if (length(per_seed_daily_by_country) == 0L)
-          stop(".psi_run_seed_ensemble: ALL seeds failed")
+     if (length(per_seed_daily_by_country) == 0L) {
+          # Name the cause: under parallel seeds the per-seed messages are
+          # printed by the workers, not this session.
+          fi  <- do.call(rbind, fit_rows)
+          hit <- which(!is.na(fi$error))[1]
+          stop(sprintf(".psi_run_seed_ensemble: ALL seeds failed (%d). First error (seed %s): %s",
+                       nrow(fi), fi$seed[if (is.na(hit)) 1L else hit],
+                       if (is.na(hit)) "no error captured" else fi$error[hit]),
+               call. = FALSE)
+     }
 
      # A partial failure silently shrinks the ensemble the manifest describes;
      # say so, with each failed seed's error.

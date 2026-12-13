@@ -50,8 +50,10 @@
 #'     result is bit-for-bit identical to the serial path (each worker runs the
 #'     same kernel on a disjoint block of cells; the master scatters the per-cell
 #'     central/quantile values back into the same \code{[i, j]} positions). FORK
-#'     clusters are unsafe here (native reticulate/numba threads are loaded by
-#'     this post-calibration point); pass a \code{"PSOCK"} cluster.
+#'     clusters are unsafe here: a forked worker copies the master process,
+#'     including any thread pools its native libraries have started
+#'     (data.table's OpenMP, Arrow, TensorFlow after a suitability fit), but
+#'     none of their threads. Pass a \code{"PSOCK"} cluster.
 #'   \item \strong{Stride-then-refine} (\code{stride}): with \code{stride > 1L},
 #'     a coarse grid \code{seq(min_n, max_n, by = stride)} is evaluated first to
 #'     locate the best N*, then a refinement bracket
@@ -106,9 +108,9 @@
 #'   \code{\link{make_mosaic_cluster}} or \code{parallel::makeCluster}) used to
 #'   split the per-cell evaluation kernel across workers. \code{NULL} (default)
 #'   runs serially. When supplied, the result is bit-for-bit identical to the
-#'   serial path. Must be a \code{"PSOCK"} cluster (FORK is unsafe at this point
-#'   in the pipeline). For trivially small problems the function falls back to
-#'   serial regardless of \code{cl}.
+#'   serial path. Must be a \code{"PSOCK"} cluster (a FORK cluster is unsafe; see
+#'   Details). For trivially small problems the function falls back to serial
+#'   regardless of \code{cl}.
 #' @param weighting Weighting scheme for the per-N weights: \code{"saturated"} (default) or \code{"tempered"} (the legacy subset weights), or \code{"coarsened"}: the members' own weights (\code{base_weights}) renormalised, which \code{run_MOSAIC()} uses under \code{posterior_weighting = "bestfit"} and \code{"coarsened"}.
 #' @param base_weights Member weights aligned with \code{likelihoods}, required
 #'   when \code{weighting = "coarsened"} (the resampled members' count weights,
@@ -280,8 +282,8 @@ optimize_ensemble_subset <- function(ensemble,
   # the summed objective, so they must average the SAME cells the errors are
   # computed over. Leaving them over all cells while the errors moved to scored
   # cells only would make the channel balance depend on how much of each channel
-  # happens to be masked -- and the two are masked very differently (the whole
-  # scored-window lead-in for cases, one column for deaths).
+  # happens to be masked -- and the two are masked differently (each loses its
+  # own scored-window lead-in, and cases also the initial-condition warm-up).
   # Shape from n_locs/n_times, not from dim(obs_cases): an ensemble may carry
   # its observations as a bare vector, where nrow()/ncol() are NULL and matrix()
   # errors. Those two are already resolved above and are the contract every

@@ -87,9 +87,9 @@ would have falsely condemned all ten engine phase functions. Also grep the bare 
 calling a public `process_*`/`plot_*`/`est_*` fn orphaned, remember those are user entry points
 with no R/ caller by design (Lesson #8's converse).
 **After ANY path/backend removal, re-run the orphan grep** (Lesson #14(iii)) and re-read every
-guard that discriminated between the paths (#14(ii)). Live examples: `.mosaic_parse_sim_ids()`
-orphaned by its own v0.80.1 fix; `capture_in_gather` permanently FALSE; three
-`requireNamespace("reticulate")` guards dead because reticulate never left `Imports:`.
+guard that discriminated between the paths (#14(ii)). Examples: `.mosaic_parse_sim_ids()`
+orphaned by its own v0.80.1 fix and `capture_in_gather` permanently FALSE (both since removed);
+three `requireNamespace("reticulate")` guards, still dead because reticulate never left `Imports:`.
 A `requireNamespace("<pkg in Imports>")` guard is the #13 shape — dead on arrival.
 **Relic triage rule for `laser*` hits:** `laser-cholera`/`laser-core`/`laser_cholera`/
 `laser.cholera` are REAL external package names (Lesson #16(iii)) — most hits are legitimate

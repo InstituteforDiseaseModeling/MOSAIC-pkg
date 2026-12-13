@@ -57,10 +57,12 @@ reconstructed from the shards). Behaviour by mode: in adaptive (auto) mode
 the run continues from \code{max(sim_id)+1} and does \emph{not} backfill
 interior gaps (a lost/quarantined shard reduces the pool); in fixed mode any
 missing id within the target is re-run so the exact target is met. With
-\code{resume = FALSE}, shards already in the samples directory are moved to
+\code{resume = FALSE}, shards already in the samples directory and an
+earlier run's \code{2_calibration/samples.parquet} are moved to
 \code{2_calibration/samples_stale_<time>/} (never pooled), and the
-post-calibration artifacts of an earlier run into the same directory are
-removed before they are rebuilt.
+post-calibration artifacts of an earlier run into the same directory
+(\code{summary.json}, the ensembles, ...) and its resume checkpoint are
+removed, before sampling starts.
 
 \strong{Post-calibration resume (MOSAIC 1.5.0).} Once sampling has
 finished, the shards are combined into \code{2_calibration/samples.parquet}
@@ -88,25 +90,25 @@ restarted with \code{resume = FALSE};
 calibration mode (auto vs fixed) differ from those persisted in
 \code{1_inputs/} (each changes the draws or likelihood, making the pool
 incomparable);
-\item the run directory was created before MOSAIC v0.68.0, so its shards
-came from the Python \code{laser-cholera} engine rather than the R one
-(the two agree statistically but not draw-for-draw, so pooling them
-would give a posterior from neither simulator);
+\item the shards were simulated by another version of the transmission
+engine: \code{1_inputs/environment.json} lacks the current
+engine-semantics stamp (every run started before MOSAIC 0.100.0) or
+records another one, or the directory holds draws but no
+\code{environment.json} at all (pooling draws from two engines would
+mix two models);
 \item the likelihood-value provenance differs -- i.e. the existing shards
-were scored by a different likelihood engine or implementation than the
-current session would produce (an archived Python-scored shard, or an
-R likelihood-code change that altered values).
+were scored by a different likelihood implementation than the current
+session would produce (a likelihood change that altered values).
 }
-If the originating MOSAIC version cannot be determined (no
-\code{1_inputs/environment.json}, or an unparseable version) the engine
-check is skipped with a warning. Has no effect when no shards exist
-(equivalent to a fresh run).}
+Has no effect when no shards exist (equivalent to a fresh run).}
 
 \item{cluster}{Optional pre-built R parallel cluster. When provided, skips
 cluster creation and teardown, reusing existing workers. Useful for staged
 estimation where multiple \code{run_MOSAIC} calls share a cluster. The
 caller retains ownership of any cluster passed and is responsible for
-stopping it after \code{run_MOSAIC} returns.}
+stopping it after \code{run_MOSAIC} returns. A worker that has died (in an
+earlier run, say) is left out of the run with a warning; if every worker
+has died, the run stops.}
 
 \item{...}{Reserved. Supplying a removed argument (\code{dask_spec}) or any
 unrecognised argument raises an error naming it rather than silently
@@ -136,7 +138,10 @@ Executes the full MOSAIC calibration workflow:
 stop when the sampling checks of the simulation-convergence status
 (\code{\link{calc_convergence_status}}; ensemble ESS, Monte Carlo error,
 k-hat) are green at two consecutive checks, or at
-\code{max_simulations_total}
+\code{max_simulations_total}, or once \code{min_batches_adaptive}
+batches have run without a single draw with a finite likelihood (the
+status is then RED, "Run failed: no usable draws", and the run log
+quotes the first error a worker recorded)
 \item The coarsened posterior over all draws and the ensemble members
 (\code{targets$posterior_weighting}; default \code{"bestfit"}), with the
 convergence status of those members
@@ -161,25 +166,71 @@ See \code{\link[=mosaic_control_defaults]{mosaic_control_defaults()}} for comple
 
 \section{Output Files}{
 
-Results are organized in a structured directory tree:
+Results are organized in a structured directory tree under
+\code{dir_output}, with \code{run.log} and \code{_README.md} at its root:
 \itemize{
-\item \code{1_inputs/}: Configuration files (JSON format)
-\item \code{2_calibration/samples/}: Simulation results (Parquet format)
-\item \code{2_calibration/diagnostics/}: ESS metrics, convergence results
-\item \code{2_calibration/posterior/}: Posterior quantiles and distributions
-\item \code{3_results/figures/}: Diagnostic, parameter, and prediction plots
-\item \code{3_results/}: Final combined results
+\item \code{1_inputs/}: the inputs as the run used them:
+\code{config.json}, \code{priors.json}, \code{control.json},
+\code{environment.json} (package, R and system versions, and git
+provenance; a value that could not be read is JSON null) and, when the
+travel-probability fit is in the model inputs, \code{mobility_tau_ci.csv}
+\item \code{2_calibration/samples.parquet}: every draw, with its
+parameters, likelihood, weights and ensemble flags (the per-batch shards
+under \code{2_calibration/samples/} are deleted once combined)
+\item \code{2_calibration/posterior/}: \code{posterior_quantiles.csv},
+\code{posteriors.json}
+\item \code{2_calibration/diagnostics/}: \code{convergence_diagnostics.json},
+\code{convergence_results.parquet}, \code{parameter_ess.csv},
+\code{nb_dispersion.csv}
+\item \code{2_calibration/best_model/config_medoid.json}: the medoid
+member's configuration (no \code{config_best.json} is written)
+\item \code{2_calibration/ensemble_candidate.rds},
+\code{ensemble_optimized.rds} (the optimized subset, else the candidate
+ensemble again), \code{medoid_ensemble.rds} and, when subset
+optimization ran, \code{subset_opt.rds}: \code{mosaic_ensemble} objects,
+saved without their per-draw arrays unless
+\code{control$io$persist_ensemble_arrays = TRUE}
+\item \code{2_calibration/trajectories_ensemble.rds} (when
+\code{control$predictions$capture_trajectories}),
+\code{spatial_hazard_ensemble.rds}, \code{coupling_ensemble.rds},
+\code{pi_ij_ensemble.rds}: what the trajectory and spatial figures are
+drawn from; \code{deaths_integration.rds}: the reported-CFR fit the
+ensemble deaths are redrawn from
+\item \code{2_calibration/state/}: \code{run_state.json} and the state a
+resume continues from
+\item \code{3_results/summary.json}: the machine-readable run summary
+(convergence status, ensemble metrics, wall time)
+\item \code{3_results/calibration_diagnostics.json}: every number and
+display string of the calibration report, written whatever \code{plots}
+is
+\item \code{3_results/posterior/}: \code{parameter_estimates.csv},
+\code{cfr_posterior.csv}
+\item \code{3_results/predictions/}: \code{predictions_ensemble_<LOC>.csv}
+and \code{predictions_medoid_<LOC>.csv} with their combined
+\code{*_all.csv}, and \code{trajectories_<LOC>.csv} (when trajectories
+are captured). \code{predicted_central} is the engine-level central line
+(before observation noise; by default the weighted median for cases and
+the weighted mean for deaths), while \code{predicted_median} and the
+\code{ci_*} columns are quantiles of the observation-level posterior
+predictive draws. \code{predicted_median} always lies within the
+intervals, but \code{predicted_central} need not: on a day when nearly
+all deaths draws are 0 the 95\% bounds are 0 while the mean is not. Days
+before the scoring window (the burn-in) are \code{NA}.
+\item \code{3_results/figures/}: the diagnostic, posterior, prediction,
+spatial and trajectory figures and
+\code{diagnostics/calibration_report.pdf}, when \code{plots = TRUE};
+\code{diagnostics/model_fit_windows.csv} and
+\code{diagnostics/parameter_sensitivity.csv} are written whatever
+\code{plots} is
 }
 }
 
 \examples{
 \dontrun{
-# === BASIC CUSTOM CONFIG ===
+# === BASIC RUN ===
 
-# Load and modify default config
+# Config and priors for one country, from the package defaults
 config <- get_location_config(iso = "ETH")
-config$population_size <- 1000000
-
 priors <- get_location_priors(iso = "ETH")
 
 run_MOSAIC(
@@ -218,19 +269,10 @@ run_MOSAIC(config, priors, "./output")
 
 # === COMPLETELY CUSTOM CONFIG ===
 
-# Non-standard location names
-custom_config <- list(
-  location_name = c("Region1", "Region2"),
-  reported_cases = my_cases_data,
-  reported_deaths = my_deaths_data,
-  # ... all other simulation parameters
-)
-
-custom_priors <- list(
-  # ... custom prior specifications
-)
-
-run_MOSAIC(custom_config, custom_priors, "./output")
+# A config can also be built from scratch with make_simulation_config(), and
+# location names need not be ISO codes (e.g. "MOZ_Cabo_Delgado"). The priors
+# must then use the same location names: every location-specific prior is
+# keyed by name under priors$parameters_location$<parameter>$location.
 
 # === RESUME AN INTERRUPTED RUN ===
 

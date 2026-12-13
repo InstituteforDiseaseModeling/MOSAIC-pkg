@@ -6,7 +6,7 @@ metadata:
 ---
 
 Measured 2026-09-17 (agent WEIGHT, inference-methods review) on
-`/Users/johngiles/MOSAIC/output/eth25k_v0903/` plus a controlled bias/variance study calibrated to
+`~/MOSAIC/output/eth25k_v0903/` plus a controlled bias/variance study calibrated to
 that regime. Scripts: `MOSAIC-pkg/claude/review_inference/scratch/WEIGHT/0*.R`-`2*.R`.
 Report: `.../review_inference/findings/WEIGHT.md`.
 

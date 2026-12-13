@@ -69,9 +69,9 @@ changes which N's are evaluated and may select a slightly different
 \code{\link{make_mosaic_cluster}} or \code{parallel::makeCluster}) used to
 split the per-cell evaluation kernel across workers. \code{NULL} (default)
 runs serially. When supplied, the result is bit-for-bit identical to the
-serial path. Must be a \code{"PSOCK"} cluster (FORK is unsafe at this point
-in the pipeline). For trivially small problems the function falls back to
-serial regardless of \code{cl}.}
+serial path. Must be a \code{"PSOCK"} cluster (a FORK cluster is unsafe; see
+Details). For trivially small problems the function falls back to serial
+regardless of \code{cl}.}
 
 \item{weighting}{Weighting scheme for the per-N weights: \code{"saturated"} (default) or \code{"tempered"} (the legacy subset weights), or \code{"coarsened"}: the members' own weights (\code{base_weights}) renormalised, which \code{run_MOSAIC()} uses under \code{posterior_weighting = "bestfit"} and \code{"coarsened"}.}
 
@@ -159,8 +159,10 @@ Two opt-in speed levers are available:
 result is bit-for-bit identical to the serial path (each worker runs the
 same kernel on a disjoint block of cells; the master scatters the per-cell
 central/quantile values back into the same \code{[i, j]} positions). FORK
-clusters are unsafe here (native reticulate/numba threads are loaded by
-this post-calibration point); pass a \code{"PSOCK"} cluster.
+clusters are unsafe here: a forked worker copies the master process,
+including any thread pools its native libraries have started
+(data.table's OpenMP, Arrow, TensorFlow after a suitability fit), but
+none of their threads. Pass a \code{"PSOCK"} cluster.
 \item \strong{Stride-then-refine} (\code{stride}): with \code{stride > 1L},
 a coarse grid \code{seq(min_n, max_n, by = stride)} is evaluated first to
 locate the best N*, then a refinement bracket

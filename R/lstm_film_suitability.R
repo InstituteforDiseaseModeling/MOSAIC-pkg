@@ -19,7 +19,8 @@
 #   (partial_pool_lambda) shrinks data-sparse countries back toward their region.
 #
 # This tanh hierarchical-FiLM configuration is the empirically-selected B4 path
-# (it dominates the alternatives on amplitude/bias — see plan_v034_RECOMMENDED).
+# (it dominates the alternatives on amplitude/bias in the v0.34 lstm_v2 plan's
+# comparison, a working note that is not in the repository).
 # When n_regions == 1 the region branch is skipped (a frozen zero "tap" keeps
 # input_region in the graph) and the model degrades to country-only FiLM.
 #
@@ -47,6 +48,9 @@
 #' @keywords internal
 #' @noRd
 .psi_fit_predict_lstm <- function(data_bundle, seed = 11L, hyperparams = list()) {
+     if (!requireNamespace("keras3", quietly = TRUE))
+          stop(".psi_fit_predict_lstm: package 'keras3' is required (install.packages('keras3')).",
+               call. = FALSE)
      set.seed(seed)
      tf <- reticulate::import("tensorflow", convert = FALSE)
      # Focus TF's intra/inter-op thread pools (env-driven) BEFORE any op is built
@@ -61,9 +65,13 @@
           try(tf$config$threading$set_intra_op_parallelism_threads(.tf_intra), silent = TRUE)
      if (!is.na(.tf_inter) && .tf_inter > 0L)
           try(tf$config$threading$set_inter_op_parallelism_threads(.tf_inter), silent = TRUE)
-     tf$random$set_seed(as.integer(seed))
-     np <- reticulate::import("numpy", convert = FALSE)
-     np$random$seed(as.integer(seed))
+     # Seed every generator the fit draws from, after the thread configuration
+     # above. Keras 3 takes its default seeds (weight initializers, dropout and
+     # recurrent-dropout masks) from Python's `random` module, which seeding TF
+     # and NumPy alone leaves untouched: before v2.0.0 a seed did not reproduce
+     # its fit, even twice in one process. set_random_seed() seeds R, Python
+     # `random`, NumPy and TF and resets the global Keras SeedGenerator.
+     keras3::set_random_seed(as.integer(seed))
 
      hp <- utils::modifyList(list(
           units_1       = 128L, units_2 = 64L, units_3 = 32L,

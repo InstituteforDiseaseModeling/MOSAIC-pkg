@@ -43,7 +43,9 @@ Data frame with columns:
 Computes the effective sample size (ESS) of each parameter's weighted
 posterior mean: a function-specific, variance-ratio (delta-method) ESS of
 the weights, bounded above by their Kish ESS. \code{run_MOSAIC()} reports it in
-\code{parameter_ess.csv} and the auto-mode stopping rule reads it.
+\code{parameter_ess.csv} as a diagnostic: it gates nothing since MOSAIC 1.4.0
+(the per-parameter-ESS stopping rule was retired; the adaptive stop reads the
+convergence status of \code{\link{calc_convergence_status}}).
 }
 \details{
 For parameter \eqn{\theta} with normalised weights \eqn{\tilde w_i},
@@ -88,16 +90,22 @@ ignored.
 }
 \examples{
 \dontrun{
-# Function-specific ESS under the raw importance weights
+# Calibration results: the samples of a run_MOSAIC() output directory
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
+simulation_results <- arrow::read_parquet(
+  file.path(dir_output, "2_calibration", "samples.parquet"))
+
+# Function-specific ESS under the raw importance weights. Location-specific
+# parameters are columns named with the location suffix (here _ETH).
 ess_results <- calc_model_ess_parameter(
   results = simulation_results,
-  param_names = c("tau_i", "beta_j0_tot", "gamma_2")
+  param_names = c("tau_i_ETH", "beta_j0_tot_ETH", "gamma_2")
 )
 
 # Under explicit posterior weights (e.g. the coarsened posterior)
 ess_results <- calc_model_ess_parameter(
   results = simulation_results,
-  param_names = c("tau_i", "beta_j0_tot", "gamma_2"),
+  param_names = c("tau_i_ETH", "beta_j0_tot_ETH", "gamma_2"),
   weights = simulation_results$weight_all
 )
 }

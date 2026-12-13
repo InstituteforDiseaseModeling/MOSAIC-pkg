@@ -4,9 +4,8 @@ on:
   push:
     branches: [main, master]
   pull_request:
-  # Nightly slow/engine tier (MOSAIC_RUN_SLOW_TESTS=1) and manual dispatch.
-  schedule:
-    - cron: '0 6 * * *'
+  # Manual runs only: the slow tier (MOSAIC_RUN_SLOW_TESTS=1), the integration
+  # test and the Python environment build.
   workflow_dispatch:
 
 name: R-CMD-check.yaml
@@ -31,7 +30,7 @@ jobs:
       R_KEEP_PKG_SOURCE: yes
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -64,19 +63,19 @@ jobs:
             openssl@3 \
             udunits
 
-          # Tell R where to find OpenSSL & UDUNITS at compile time
-          export PKG_CONFIG_PATH="$(brew --prefix openssl@3)/lib/pkgconfig:\
-          $(brew --prefix udunits)/lib/pkgconfig:$PKG_CONFIG_PATH"
-          export LDFLAGS="-L$(brew --prefix openssl@3)/lib \
-          -L$(brew --prefix udunits)/lib $LDFLAGS"
-          export CPPFLAGS="-I$(brew --prefix openssl@3)/include \
-          -I$(brew --prefix udunits)/include $CPPFLAGS"
-
-
+      # The Suggests package `mobility` (used only by est_mobility()) is not
+      # installed here. It needs rjags 5, which needs JAGS 5, and neither runner
+      # has it: on Ubuntu rjags' configure finds no jags 5 pkg-config file, and on
+      # macOS the rjags binary installs but cannot load, so the install failed on
+      # every run and logged two ##[error] lines that read like the cause of any
+      # red run. R CMD check reports mobility as "suggested but not available",
+      # and est_mobility()'s JAGS model runs in no CI step (no test exercises it
+      # either). The second call is remotes::install_deps(dependencies = TRUE)
+      # without that one package; pkgdown.yaml skips it too (pak, mobility=?ignore).
       - name: Install R package dependencies
         run: |
           Rscript -e 'if (!requireNamespace("remotes", quietly=TRUE)) install.packages("remotes")'
-          Rscript -e 'remotes::install_deps(dependencies = TRUE, upgrade = "never")'
+          Rscript -e 'd <- remotes::dev_package_deps(dependencies = TRUE); update(d[d$package != "mobility", ], dependencies = NA, upgrade = "never")'
 
       - name: Build source tarball
         run: R CMD build . --no-manual
@@ -111,19 +110,20 @@ jobs:
       # here so the inner-parallel tests (mclapply fork / PSOCK cluster) actually
       # run -- they self-skip under Config/testthat/parallel (local dev speedup)
       # to avoid nesting parallel-over-parallel, so CI must run serial to cover
-      # them. ~4-5 min serial is acceptable; local `devtools::test()` stays parallel.
+      # them. At 2.0.0 this step takes about 23 min on Ubuntu and 25 on macOS,
+      # most of it in stubbed run_MOSAIC() tests; local `devtools::test()` stays parallel.
       - name: Run testthat (fast tier, serial -> full coverage)
-        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        if: github.event_name != 'workflow_dispatch'
         env:
           TESTTHAT_PARALLEL: 'FALSE'
         run: Rscript -e 'testthat::test_local(stop_on_failure = TRUE)'
 
-      # Nightly schedule / manual dispatch runs the SLOW tier in addition to the
-      # fast tier, plus the run_MOSAIC() end-to-end integration test (~2 min on a
-      # stubbed engine). Keras tests stay gated on MOSAIC_RUN_KERAS_TESTS: the
-      # Python env is only built after this step.
+      # A manual dispatch runs the SLOW tier in addition to the fast tier, plus
+      # the run_MOSAIC() end-to-end integration test (~2 min on a stubbed
+      # engine). Keras tests stay gated on MOSAIC_RUN_KERAS_TESTS: the Python env
+      # is only built after this step.
       - name: Run testthat (slow tier + integration, serial)
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch'
         env:
           MOSAIC_RUN_SLOW_TESTS: '1'
           MOSAIC_RUN_INTEGRATION: '1'
@@ -135,16 +135,16 @@ jobs:
       # simulation and calibration are pure R and import nothing. Building it
       # means a Miniforge install plus a ~2-3 GB TensorFlow solve, which is far
       # too much to pay on every push to learn that environment.yml still
-      # solves. It runs nightly instead, where that is exactly the question.
+      # solves. It runs on manual dispatch only, where that is the question.
       - name: Set up Miniforge (Conda)
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && runner.os != 'macOS'
-        uses: conda-incubator/setup-miniconda@v3
+        if: github.event_name == 'workflow_dispatch' && runner.os != 'macOS'
+        uses: conda-incubator/setup-miniconda@v4
         with:
-          auto-activate-base: false
+          auto-activate: false
           miniforge-version: "latest"
 
       - name: Install and check MOSAIC Python deps
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && runner.os != 'macOS'
+        if: github.event_name == 'workflow_dispatch' && runner.os != 'macOS'
         run: |
           Rscript -e 'MOSAIC::install_dependencies(force=TRUE)'
           Rscript -e 'MOSAIC::check_dependencies()'

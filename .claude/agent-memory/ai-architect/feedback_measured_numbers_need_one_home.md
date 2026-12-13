@@ -10,9 +10,9 @@ Every other surface cites that document. Never transcribe it, not even "for conv
 
 **Why:** the "~1.0 GB per worker" figure was replicated to four surfaces — `MOSAIC-pkg/CLAUDE.md`
 § Troubleshooting, `dugong-run/SKILL.md` §2 (where it justifies `n_cores = 170L`),
-`run-mosaic/SKILL.md` §5, and `migrate-laser-r.md` §617 where it originated (926 MB, laptop,
+`run-mosaic/SKILL.md` §5, and `dev/migrate-laser-r.md` line 617 where it originated (926 MB, laptop,
 engine-only loop). When the 100k/40-location dugong run later measured 1.13-1.46 GB/worker for the
-simulation phase and **19.3-23.6 GB/worker for the ensemble phase** (`pipeline-performance-plan.md`
+simulation phase and **19.3-23.6 GB/worker for the ensemble phase** (`dev/pipeline-performance-plan.md`
 §1a), the new number landed in the plan doc and propagated to **none** of the four. The direction of
 failure is systematic: a fresh measurement gets written where it was taken, and the always-loaded
 copy keeps the old value. So the *stalest* copy is the one loaded into every session.

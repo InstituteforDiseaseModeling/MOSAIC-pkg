@@ -35,6 +35,8 @@
 #'
 #' @examples
 #' \dontrun{
+#' PATHS <- get_paths()
+#'
 #' # Convert default config
 #' df <- convert_config_to_dataframe(MOSAIC::config_default)
 #'

@@ -30,17 +30,13 @@
 #'
 #' @examples
 #' # Example vector after affine normalization
-#' x <- c(-1, 0, 0.5, 1.2, NA)
+#' x <- calc_affine_normalization(c(3, 5, 7, NA, 10, 12))
 #'
 #' # Check without printing details:
-#' \dontrun{
-#'   check_affine_normalization(x)
-#' }
+#' check_affine_normalization(x)
 #'
 #' # Check with verbose output:
-#' \dontrun{
-#'   check_affine_normalization(x, verbose = TRUE)
-#' }
+#' check_affine_normalization(x, verbose = TRUE)
 #'
 #' @export
 #'

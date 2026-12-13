@@ -21,10 +21,6 @@
 
 plot_suitability_by_country <- function(PATHS) {
 
-     # Load necessary libraries
-     requireNamespace('ggplot2')
-     requireNamespace('glue')
-
      # Load prediction data (generated from est_suitability function)
      pred_weekly_file <- file.path(PATHS$MODEL_INPUT, "pred_psi_suitability_week.csv")
 

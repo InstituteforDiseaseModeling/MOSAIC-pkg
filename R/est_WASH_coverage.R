@@ -28,7 +28,6 @@
 #' @importFrom ggplot2 ggplot geom_point geom_smooth geom_bar geom_text labs scale_x_continuous scale_y_continuous theme_minimal theme element_text element_blank
 #' @importFrom reshape2 melt
 #' @importFrom dplyr mutate group_by
-#' @importFrom gtools rdirichlet
 #' @importFrom countrycode countrycode
 #' @importFrom cowplot plot_grid
 #' @importFrom utils read.csv write.csv
@@ -48,12 +47,6 @@
 
 est_WASH_coverage <- function(PATHS) {
 
-     requireNamespace('ggplot2')
-     requireNamespace('reshape2')
-     requireNamespace('dplyr')
-     requireNamespace('gtools')
-     requireNamespace('countrycode')
-
      path <- file.path(PATHS$DATA_WASH, "WASH_data_Sikder_2023.csv")
      wash_data <- read.csv(path, stringsAsFactors = FALSE)
 
@@ -71,7 +64,7 @@ est_WASH_coverage <- function(PATHS) {
      # Find weighted index
      ################################################################################
 
-     # Define the function to calculate weighted mean and return the negative correlation (for optimization)
+     # Objective: the correlation between the weighted mean of the WASH variables and incidence
      calculate_weighted_correlation <- function(weights, data, wash_vars) {
           # Ensure weights sum to 1
           weights <- weights / sum(weights)
@@ -82,7 +75,8 @@ est_WASH_coverage <- function(PATHS) {
           # Calculate the correlation with incidence
           correlation <- cor(weighted_mean, data$Incidence_per_1000, use = "complete.obs")
 
-          # Return the negative correlation because optim minimizes the objective function
+          # optim() minimizes this, so the fit finds the weights whose index is most
+          # negatively correlated with incidence (more WASH coverage, less cholera)
           return(correlation)
      }
 
@@ -90,8 +84,7 @@ est_WASH_coverage <- function(PATHS) {
      # Set a seed for reproducibility
      set.seed(123)
 
-     # Generate initial weights using a Dirichlet distribution
-     #initial_weights <- gtools::rdirichlet(1, alpha = rep(1, length(wash_variables)))
+     # Start from equal weights
      initial_weights <- rep(1/length(wash_variables), length(wash_variables))
 
 

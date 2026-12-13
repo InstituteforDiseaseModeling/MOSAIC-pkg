@@ -84,7 +84,7 @@ download_IDMC_data <- function(PATHS,
                call. = FALSE)
      }
      if (is.null(iso_codes)) {
-          iso_codes <- get("iso_codes_mosaic", envir = asNamespace("MOSAIC"))
+          iso_codes <- MOSAIC::iso_codes_mosaic
      }
      iso_codes <- toupper(unique(iso_codes))
 

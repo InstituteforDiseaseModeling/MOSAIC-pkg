@@ -11,8 +11,10 @@ Not a test suite. Nothing here asserts; everything here records.
 # one arm
 Rscript inst/bench/run_bench.R --lib=<library> --arm=<name> --src=<repo> --out=bench.csv
 
-# all three engine generations, interleaved
-sh inst/bench/run_matrix.sh out.csv 4
+# several arms, interleaved; an arm is name:library[:source-checkout]
+sh inst/bench/run_matrix.sh out.csv 4 old:<lib-old>:<src-old> new:<lib-new>:<src-new>
+# arms from the environment instead; with no arms at all, the installed MOSAIC alone
+BENCH_ARMS="old:<lib-old> new:<lib-new>" sh inst/bench/run_matrix.sh out.csv 4
 
 # add the expensive workloads
 Rscript inst/bench/run_bench.R --lib=... --arm=... --out=... --parallel --calib
@@ -21,9 +23,10 @@ Rscript inst/bench/run_bench.R --lib=... --arm=... --out=... --parallel --calib
 `--lib` is the library holding the MOSAIC being measured. This script is run
 **standalone against that library**, not sourced from inside it: the suite has
 to produce comparable rows from codebases whose entry points differ
-(`run_LASER()` before the R engine, `run_simulation()` after), so the newest
+(`run_LASER()` before 0.70.0, `run_simulation()` from 0.70.0), so the newest
 copy of the script drives and older libraries are the subject. `compat.R`
-dispatches on which entry point exists.
+dispatches on which entry point exists and labels the engine by version (the
+Python engine up to 0.67.x, the R engine from 0.68.0).
 
 ## The workloads
 
@@ -73,8 +76,9 @@ sufficient.
 the serialized `reported_cases`/`reported_deaths` plus their sums. The digest is
 an exact within-engine check — v0.69 and v0.71 must be bit-identical, and the
 replay fixtures already prove they are. Across engine generations it is *not*
-comparable: the Python and R engines agree statistically but explicitly not
-draw-for-draw, so use the sums with a ±2% band there.
+comparable: the Python engine (0.67.x and earlier) and the R engine agree
+statistically but explicitly not draw-for-draw, so use the sums with a ±2%
+band there.
 
 ## What is deliberately absent
 

@@ -121,9 +121,8 @@ calc_kl_divergence <- function(samples1,
           return(0)
      }
 
-     ess <- 1 / sum(weights1^2)
-     # Relative tolerance: n equal weights give 1 / sum(w^2) a few ulp below n.
-     if (ess < n_bins * (1 - 1e-9)) {
+     ess <- calc_model_ess(weights1, method = "kish")
+     if (.mosaic_kl_ess_short(ess, n_bins)) {
           warning(sprintf(paste0("calc_kl_divergence(): Kish ESS of weights1 is %.1f, below n_bins = %d; ",
                                  "the percentile-scale estimate is unreliable, returning NA."),
                           ess, n_bins), call. = FALSE)
@@ -137,6 +136,21 @@ calc_kl_divergence <- function(samples1,
      })
      .mosaic_kl_pit(u, weights1, n_bins, ess)
 }
+
+#' Is a Kish ESS too small for the percentile-scale KL?
+#'
+#' The estimate needs a Kish ESS of at least \code{n_bins}. The comparison
+#' allows a relative 1e-9 for rounding, so an ESS that equals \code{n_bins} in
+#' exact arithmetic passes when it computes a few ulp below (weights
+#' \code{c(40/19, rep(1, 20))} have Kish ESS 20 and compute 19.999999999999989).
+#' Every ESS-against-bins check uses it: \code{calc_kl_divergence()}, the
+#' posterior KL and its warning in \code{calc_model_posterior_quantiles()}, and
+#' the detail-plot subtitle.
+#' @param ess Kish ESS.
+#' @param n_bins Number of bins.
+#' @return Logical: TRUE when \code{ess} is below \code{n_bins} beyond rounding.
+#' @noRd
+.mosaic_kl_ess_short <- function(ess, n_bins) ess < n_bins * (1 - 1e-9)
 
 #' Validate and normalise a KL weight vector (NULL means uniform)
 #' @noRd
@@ -226,12 +240,4 @@ calc_kl_divergence <- function(samples1,
      out[ok] <- ifelse(kl[ok] < edges[1], "largely prior",
                        ifelse(kl[ok] < edges[2], "partly informed", "data-informed"))
      out
-}
-
-#' @rdname calc_kl_divergence
-#' @export
-calculate_kl_divergence <- function(samples1, weights1 = NULL, samples2, weights2 = NULL,
-                                    n_points = 1000, eps = 1e-10) {
-     .Deprecated("calc_kl_divergence")
-     calc_kl_divergence(samples1, weights1, samples2, weights2)
 }

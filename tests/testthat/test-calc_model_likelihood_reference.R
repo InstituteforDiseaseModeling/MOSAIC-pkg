@@ -89,7 +89,7 @@ test_that("reference: perfect match (obs == est) produces known value", {
 test_that("reference: extreme 1000x over-prediction produces known value", {
   ll <- MOSAIC::calc_model_likelihood(
     matrix(10, 1, 10), matrix(10000, 1, 10),
-    matrix(1, 1, 10), matrix(1000, 1, 10))
+    matrix(1, 1, 10), matrix(1000, 1, 10), nb_k_cases = Inf, nb_k_deaths = Inf)
   expect_equal(ll, -109160.93253574, tolerance = 1)
 })
 

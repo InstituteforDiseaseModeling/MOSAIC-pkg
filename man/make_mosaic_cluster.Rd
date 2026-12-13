@@ -65,11 +65,20 @@ The caller is responsible for stopping the cluster when done:
 library(MOSAIC)
 set_root_directory("~/MOSAIC")
 
+config <- get_location_config(iso = "ETH")
+priors <- get_location_priors(iso = "ETH")
+control <- mosaic_control_defaults()
+control$calibration$n_simulations <- 1000
+control$parallel$enable <- TRUE
+control$parallel$n_cores <- 8
+
 # Create cluster once
 cl <- make_mosaic_cluster(n_cores = 8)
 
 # Use across multiple calibration stages
 result_s1 <- run_MOSAIC(config, priors, "./stage_1", control, cluster = cl)
+priors_s2 <- update_priors_from_posteriors(
+  priors, file.path("./stage_1", "2_calibration", "posterior", "posteriors.json"))
 result_s2 <- run_MOSAIC(config, priors_s2, "./stage_2", control, cluster = cl)
 
 # Clean up

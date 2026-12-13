@@ -52,9 +52,9 @@ test_that("E is the stock in balance with the onset rate; reported cases are not
                                    chi = 1, tau_r = 10, iota = 0.714,
                                    gamma_1 = 0.1, gamma_2 = 0.67)
      expect_equal(r$E, round(10 / (-expm1(-0.714))))
-     # I: observed onsets (ages 11..17) + unobserved recent onsets (ages 1..10)
+     # I: observed onsets (ages 11..17) + unobserved recent onsets (ages 0..10)
      # + onsets older than the window (ages >= 18), all at 10/day
-     expect_equal(r$I, round(10 / (-expm1(-0.1)) * exp(-0.1)))
+     expect_equal(r$I, round(10 / (-expm1(-0.1))))
 })
 
 test_that("a location whose estimation errors still gets the fallback prior", {

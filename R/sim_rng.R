@@ -132,10 +132,19 @@ NULL
 #'     death. Production draws each onset's outcome at onset from the
 #'     time-varying reported CFR \code{mu_jt} and reports deaths on the case
 #'     lag. Covered by test-sim-mortality-onset.R.}
+#'   \item{humantohuman/beta_floor}{The oracle returns the raw seasonal envelope
+#'     as \code{beta_jt_human} and builds the spatial hazard from it, so a draw
+#'     whose envelope dips below zero gave a negative rate and, on those days, a
+#'     hazard that is negative or spuriously large, while its own force of
+#'     infection clamps that rate at zero. Production exports, and builds the
+#'     hazard from, the rate it applied, \code{max(beta_jt_human, 0)}
+#'     (\code{.sim_beta_human_applied()}). The dynamics and the draws are
+#'     unchanged. Covered by test-sim_beta_human_floor.R.}
 #' }
 #' @keywords internal
 .SIM_RNG_ONLY_CORRECTIONS <- c("infectious/sigma_split", "infectious/sigma_split_t0",
-                               "envtohuman/dose_percapita", "infectious/fatal_onsets")
+                               "envtohuman/dose_percapita", "infectious/fatal_onsets",
+                               "humantohuman/beta_floor")
 
 #' Create a draw controller for one simulation
 #'
@@ -357,9 +366,9 @@ sim_draws <- function(mode = c("rng", "replay", "expected"),
 # float32 in the Python engine and double here, and unlike every other float32
 # difference this one FEEDS BACK: the decay draw's rate is `delta_jt * W`, so
 # W's representation error re-enters as a draw parameter and accumulates across
-# ticks. Measured over the 1398-tick 40-patch default config
-# (claude/oracle/a2_required_tolerance.R) the decay rate needs 4.1e-5 where
-# every other site needs 3.6e-7 or less.
+# ticks. Measured over the 1398-tick 40-patch default config (port phase A-2,
+# with a script that was not kept) the decay rate needs 4.1e-5 where every
+# other site needs 3.6e-7 or less.
 #
 # This is a limit on what the oracle can certify, not a correctness bound. What
 # it costs is one weakened cross-check; what is NOT weakened is the part that

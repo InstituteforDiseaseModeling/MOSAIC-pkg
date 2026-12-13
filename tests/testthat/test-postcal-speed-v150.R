@@ -146,7 +146,8 @@ test_that("calc_model_ensemble() keeps the 1.4.2 signature and returns the 1.4.2
     run_simulation = .reff_fake_engine,
     sample_parameters = function(PATHS, priors, config, seed, ...) .reff_cfg(seed),
     .package = "MOSAIC")
-  # Made by MOSAIC 1.4.2 with the same call: claude/v150/fixture/make_ens_v142.R.
+  # Made by MOSAIC 1.4.2 (fa1844754) with the same call and mocks, by a one-off
+  # script that is not in the repository.
   golden <- readRDS(test_path("fixtures", "ensemble_v142_mock.rds"))
   ens <- calc_model_ensemble(config = .reff_cfg(1), parameter_seeds = c(11, 12, 13),
                              parameter_weights = c(0.5, 0.3, 0.2), n_simulations_per_config = 2L,

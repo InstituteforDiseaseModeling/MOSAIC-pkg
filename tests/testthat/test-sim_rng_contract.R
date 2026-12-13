@@ -187,9 +187,9 @@ test_that("the seed falls back to config$seed and then to 123", {
 # tests compare membership, which is what actually catches it.
 #
 # They are pure R and need no oracle. The stronger check -- re-deriving the site
-# list from the laser-cholera source and diffing per site -- lives in
-# claude/oracle/verify_draw_sites.py, which needs a checkout of the oracle at the
-# commit pinned in fixtures/ORACLE.md.
+# list from the laser-cholera source and diffing per site -- needs a checkout of
+# the oracle at the commit pinned in fixtures/ORACLE.md, which gives the
+# command (the harness script that did it was not kept).
 # -----------------------------------------------------------------------------
 
 test_that("the oracle site map is exactly the R registry minus the R-only sites", {

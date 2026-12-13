@@ -37,9 +37,6 @@
 
 download_country_DEM <- function(PATHS, iso_codes, zoom_level = 6, overwrite = FALSE) {
 
-     requireNamespace('sf')
-     requireNamespace('raster')
-
      # Ensure the output directory exists
      if (!dir.exists(PATHS$DATA_DEM)) dir.create(PATHS$DATA_DEM, recursive = TRUE)
 

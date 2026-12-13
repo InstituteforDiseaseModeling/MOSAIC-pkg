@@ -41,8 +41,13 @@
 #' phase and the relative shape of the season and lowers only its amplitude.
 #' The factor applied is recorded in the \code{envelope_scale} column
 #' (1 = unchanged). \code{envelope_floor} is a numerical positivity margin, not
-#' an estimated trough: it leaves room for prior draws around the mean
-#' (make_priors_default widens the SE) without crossing zero.
+#' an estimated trough. It keeps the envelope positive at the coefficient
+#' means only: \code{make_priors_default.R} uses the SE times \code{sqrt(2)} as
+#' the prior sd, and an independent draw of the four coefficients takes the
+#' envelope below zero for part of the year in about a third of draws (most
+#' often where the trough sits at the floor), where the engine has no
+#' human-to-human transmission (see \code{sample_parameters()}, section
+#' Seasonal envelope).
 #'
 #' @return Saves daily fitted values and parameter estimates to CSV.
 #' @export
@@ -62,12 +67,6 @@ est_seasonal_dynamics <- function(PATHS,
          !is.finite(envelope_floor) || envelope_floor < 0 || envelope_floor >= 1) {
           stop("`envelope_floor` must be a single number in [0, 1).")
      }
-
-     requireNamespace("dplyr")
-     requireNamespace("minpack.lm")
-     requireNamespace("FNN")
-     requireNamespace("sf")
-     requireNamespace("arrow")
 
      # Read weekly cholera case data from combined surveillance data.
      iso_codes <- MOSAIC::iso_codes_mosaic

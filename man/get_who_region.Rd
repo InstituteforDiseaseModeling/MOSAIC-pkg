@@ -35,7 +35,6 @@ The function uses the following MOSAIC package data objects:
 }
 }
 \examples{
-\dontrun{
 # Single country
 get_who_region("NGA")  # Returns "West Africa"
 
@@ -45,6 +44,5 @@ get_who_region(countries)  # Returns regional classifications
 
 # Handle missing/unknown codes
 get_who_region(c("NGA", "XXX"))  # Returns c("West Africa", "Unknown")
-}
 
 }

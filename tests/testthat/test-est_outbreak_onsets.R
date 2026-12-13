@@ -73,6 +73,27 @@ test_that("each location's result equals calc_outbreak_onset() on its weekly ser
      expect_false(identical(attr(r3, "series")$r, attr(r2, "series")$r))
 })
 
+test_that("a location too short to smooth gives no outbreaks and the other locations still run", {
+     cfg <- .onset_config()
+     dates <- seq(as.Date(cfg$date_start), as.Date(cfg$date_stop), by = "day")
+     cc <- rep(NA_real_, length(dates))
+     for (d0 in c("2021-03-01", "2021-06-07")) cc[match(as.Date(d0), dates) + 0:6] <- 3   # two reported weeks
+     cfg3 <- cfg
+     cfg3$location_name <- c(cfg$location_name, "CCC")
+     cfg3$reported_cases <- rbind(cfg$reported_cases, cc)
+     cfg3$reported_tier <- rbind(cfg$reported_tier, ifelse(is.na(cc), NA, 1L))
+     pop3 <- rbind(.onset_pop, data.frame(iso_code = "CCC", date = as.Date("2019-01-01"), population = 1e6))
+     expect_warning(x <- est_outbreak_onsets(cfg3, population = pop3), "^CCC: .*too few reported weeks to smooth")
+     ref <- est_outbreak_onsets(cfg, population = .onset_pop)
+     expect_gt(nrow(ref), 0L)
+     expect_false(any(x$iso_code == "CCC"))
+     s <- attr(x, "series")
+     expect_equal(sum(s$iso_code == "CCC" & s$observed), 2L)
+     attr(x, "series") <- NULL
+     attr(ref, "series") <- NULL
+     expect_identical(x, ref)
+})
+
 test_that("population is the latest value on or before each week, else the earliest", {
      wk <- as.Date(c("2018-12-31", "2019-01-07", "2021-06-07", "2021-06-14"))
      p <- MOSAIC:::.onset_population(.onset_pop, c("AAA", "BBB"), wk)

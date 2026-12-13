@@ -5,7 +5,7 @@ metadata:
   type: reference
 ---
 
-Full report: `/Users/johngiles/MOSAIC/MOSAIC-pkg/claude/cfr_review/03_epi_review.md` (local laptop).
+Full report: `~/MOSAIC/MOSAIC-pkg/claude/cfr_review/03_epi_review.md` (local laptop).
 Measured at `priors_default` v15.18 / `config_default` v4.7 on 20 ETH prior-predictive draws through
 the real `sample_parameters()` -> `run_simulation()` path.
 

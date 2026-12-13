@@ -44,16 +44,18 @@ option.
 If neither source resolves a path, lines go to stdout only.
 }
 \examples{
-\dontrun{
 # Recommended: set the log file once at the start of a long-running
 # pipeline, then every helper's log_msg() call lands in the same file.
-options(MOSAIC.log_file = file.path(tempdir(), "run.log"))
-on.exit(options(MOSAIC.log_file = NULL), add = TRUE)
+log_file <- file.path(tempdir(), "run.log")
+options(MOSAIC.log_file = log_file)
 
 log_msg("Starting analysis")
 log_msg("Processing \%d simulations with \%d cores", 100, 8)
 log_warn("Worker \%d failed: \%s", 17L, "OOM")
-log_fatal("Aborting — convergence target unreachable")
-}
+log_fatal("Aborting - convergence target unreachable")
+readLines(log_file)
+
+options(MOSAIC.log_file = NULL)
+unlink(log_file)
 
 }

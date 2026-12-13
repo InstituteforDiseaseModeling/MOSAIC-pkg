@@ -80,6 +80,24 @@ test_that("location names are checked before a calibration", {
      expect_invisible(MOSAIC:::.mosaic_check_location_names(c("Gaza", "MOZ_Gaza", "MOZ", "B_A", "A")))
 })
 
+test_that("names of the combined and global output files are reserved, in any case", {
+     # A location "all" had its predictions_<type>_all.csv overwritten by the combined
+     # file (and was dropped from the PPC), "X_all" was dropped from the PPC, "cases_all"
+     # lost its PDF to the faceted figure, and "global" overwrote the global-parameter
+     # figures; "ALL" collided on a file system that ignores case.
+     for (nm in c("all", "All", "ALL", "global", "Global", "ZMB_all", "cases_all", "deaths_ALL")) {
+          expect_error(MOSAIC:::.mosaic_check_location_names(c(nm, "MWI")), "reserved", info = nm)
+     }
+     # only the exact names and the "_all" suffix
+     expect_invisible(MOSAIC:::.mosaic_check_location_names(c("Allada", "all_MOZ", "Globalville", "MOZ_alls")))
+})
+
+test_that("names outside Latin-1 are accepted with a warning that the PDFs print them as dots", {
+     expect_warning(MOSAIC:::.mosaic_check_location_names(c("MOZ", "\u041c\u043e\u0441\u043a\u0432\u0430")),
+                    "outside Latin-1")
+     expect_no_warning(MOSAIC:::.mosaic_check_location_names(c("MOZ_Zamb\u00e9zia", "MWI")))
+})
+
 test_that("a known location is stripped literally, and convert_matrix_to_config takes the longest location", {
      expect_identical(MOSAIC:::.mosaic_strip_location(c("beta_j0_tot_Zambia.North", "beta_j0_tot_ZambiaxNorth", "phi_1"),
                                                       c("Zambia.North", "Zambia.North", NA)),

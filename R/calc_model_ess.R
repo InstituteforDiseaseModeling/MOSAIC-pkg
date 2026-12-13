@@ -7,7 +7,7 @@
 #' @param w Numeric vector of nonnegative weights (normalized or not).
 #' @param method Character string specifying the calculation method:
 #'   \code{"kish"} (default) or \code{"perplexity"}.
-#' @param na_rm Logical; remove non-finite entries in \code{w}. Default \code{TRUE}.
+#' @param na_rm Logical; remove non-finite entries in \code{w}. Default \code{TRUE}; with \code{FALSE} an \code{NA} or \code{Inf} weight makes the result \code{NA} or \code{NaN}.
 #'
 #' @return Numeric scalar: the effective sample size.
 #'
@@ -24,6 +24,12 @@
 #' where weights are first normalized to sum to 1. This measures the effective number
 #' of models based on the entropy of the weight distribution. Also known as the
 #' perplexity or exponential entropy.
+#'
+#' Both estimates are invariant to the scale of \code{w}. The positive weights
+#' are divided by their largest value before either sum is formed, so weights
+#' of any magnitude (1e200, 1e-200, unnormalised exponentiated log-likelihoods)
+#' neither overflow nor underflow. A weight that becomes 0 when normalised adds
+#' nothing to the entropy (\eqn{p \log p \to 0} as \eqn{p \to 0}).
 #'
 #' Both methods yield values between 1 (all weight on one model) and \eqn{n}
 #' (uniform weights), but they measure slightly different aspects of weight
@@ -60,18 +66,19 @@ calc_model_ess <- function(w, method = c("kish", "perplexity"), na_rm = TRUE) {
      w <- w[w > 0]
      if (length(w) == 0L) stop("No positive weights after filtering.")
 
+     # Both estimates are invariant to the scale of w. Dividing by the largest
+     # weight keeps the sums below clear of overflow (1e200) and underflow (1e-200).
+     w <- w / max(w)
+
      if (method == "kish") {
           # Kish formula: (sum w)^2 / sum(w^2)
-          s2 <- sum(w^2)
-          if (s2 <= 0) stop("sum(w^2) must be > 0.")
-          ess <- (sum(w)^2) / s2
+          ess <- sum(w)^2 / sum(w^2)
      } else if (method == "perplexity") {
-          # Normalize weights to sum to 1
-          w_norm <- w / sum(w)
-          # Calculate entropy
-          H <- -sum(w_norm * log(w_norm))
-          # Perplexity = exp(entropy)
-          ess <- exp(H)
+          # exp(entropy) of the normalised weights; p log p -> 0 as p -> 0, so a
+          # weight that underflows to 0 when normalised adds nothing
+          p <- w / sum(w)
+          p <- p[p > 0]
+          ess <- exp(-sum(p * log(p)))
      }
 
      ess

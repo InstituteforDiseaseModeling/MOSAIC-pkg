@@ -4,7 +4,7 @@
 #' the exact structure of MOSAIC::priors_default. Keeps all global parameters and
 #' filters location-specific parameters to only include the requested location(s).
 #'
-#' @param iso Character vector of ISO3 country codes to extract (e.g., "ETH" or c("ETH", "KEN")).
+#' @param iso Character vector of location names to extract (e.g. "ETH", c("ETH", "KEN") or "MOZ_Cabo_Delgado"), matched exactly; a name not found is upper-cased, so ISO3 codes may be given in any case.
 #' @param priors A priors list object in the format of MOSAIC::priors_default.
 #'   If NULL, will use MOSAIC::priors_default.
 #'
@@ -22,7 +22,7 @@
 #' \itemize{
 #'   \item \code{metadata}: Copied unchanged
 #'   \item \code{parameters_global}: All global parameters preserved
-#'   \item \code{parameters_location}: Filtered to include only the specified ISO codes
+#'   \item \code{parameters_location}: Filtered to include only the specified locations
 #'   \item \code{mu_jt}: Global widths kept; per-location table filtered
 #' }
 #'
@@ -42,16 +42,18 @@
 #'   iso = c("ETH", "KEN", "UGA", "TZA")
 #' )
 #' 
-#' # Use with custom priors object
+#' # Use with a custom priors object (here a copy of the defaults)
+#' my_custom_priors <- priors_default
 #' my_priors <- get_location_priors(
 #'   priors = my_custom_priors,
 #'   iso = "SEN"
 #' )
 #' 
 #' # Use extracted priors with sample_parameters
+#' eth_config <- get_location_config(iso = "ETH")
 #' config_sampled <- sample_parameters(
 #'   priors = eth_priors,
-#'   config = my_config,
+#'   config = eth_config,
 #'   seed = 123
 #' )
 #' }
@@ -74,8 +76,8 @@ get_location_priors <- function(iso, priors = NULL) {
     stop("iso must contain at least one location")
   }
   
-  # Remove any duplicates and ensure uppercase
-  iso <- unique(toupper(iso))
+  # Remove any duplicates (names are resolved against the priors below)
+  iso <- unique(iso)
   
   # Load default priors if not provided
   if (is.null(priors)) {
@@ -113,7 +115,12 @@ get_location_priors <- function(iso, priors = NULL) {
   if (is.null(available_locations) || length(available_locations) == 0) {
     stop("No location-specific parameters found in priors object")
   }
-  
+
+  # Match location names exactly first; a name the priors do not hold falls
+  # back to upper case, so an ISO3 code in any case ("eth") still works and a
+  # non-ISO name such as "MOZ_Cabo_Delgado" or "Lusaka-1" is kept as given.
+  iso <- unique(ifelse(iso %in% available_locations, iso, toupper(iso)))
+
   # ============================================================================
   # Validate requested locations exist
   # ============================================================================

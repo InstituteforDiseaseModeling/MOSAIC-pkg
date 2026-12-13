@@ -36,7 +36,7 @@
 #'   \pkg{ggplot2} object if \pkg{cowplot} is unavailable).
 #'
 #' @seealso \code{\link{calc_mobility_flux}}, \code{\link{plot_mobility}}.
-#' @importFrom ggplot2 ggplot aes geom_vline geom_point geom_errorbarh geom_bar xlab ylab theme_minimal theme element_text element_blank margin scale_x_sqrt
+#' @importFrom ggplot2 ggplot aes geom_vline geom_point geom_errorbar geom_bar xlab ylab theme_minimal theme element_text element_blank margin scale_x_sqrt
 #' @importFrom cowplot plot_grid
 #' @import ggplot2
 #' @export
@@ -82,9 +82,9 @@ plot_departure_tau <- function(tau, N, location_name = names(tau), ci = NULL) {
     ggplot2::geom_vline(xintercept = mean(tau_df$mean), linetype = 2, color = 'red')
   if (has_ci) {
     main_plot <- main_plot +
-      ggplot2::geom_errorbarh(
+      ggplot2::geom_errorbar(
         ggplot2::aes(xmin = .data$Q2.5, xmax = .data$Q97.5),
-        height = 0, linewidth = 0.75, na.rm = TRUE)
+        width = 0, orientation = "y", linewidth = 0.75, na.rm = TRUE)
   }
   main_plot <- main_plot +
     ggplot2::geom_point(size = 2.5, shape = 21, fill = "black") +

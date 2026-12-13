@@ -1,13 +1,15 @@
 ---
 name: testthat-runtime-lane
-description: testthat suite runtime profile + the 3 big fixed/sim costs (TF probe, lasik full sim, impute GAM fits) and where they hide
+description: testthat runtime pass of 2026-06-26 (LASER era) - the 3 big fixed/sim costs then (TF probe, lasik full sim, impute GAM fits), where they hid, and the profiling gotcha
 metadata:
   type: project
 ---
 
-testthat runtime-reduction pass (RUNTIME lane; maintainer owns correctness lane in a parallel worktree).
+testthat runtime-reduction pass, 2026-06-26 (RUNTIME lane; maintainer owns correctness lane in a parallel worktree).
+Since then the `laser.cholera` probes went with v0.69.0, and `test-lasik_calculations.R` runs the pure-R
+engine in ~1.2 s, un-gated (its header says why).
 
-**Profile method gotcha:** profiling each test file in a FRESH Rscript MASSIVELY over-counts — every fresh process pays ~22s startup (library(MOSAIC) 3.3s + reticulate py_available 2.5s + module probes 16s). A trivial pure-R file looked like 18-152s. Use a SINGLE-process harness instead: `testthat::test_dir(..., reporter = ListReporter$new())` then aggregate `real` per file. Script at `claude/full_suite_timed.R` (worktree).
+**Profile method gotcha:** profiling each test file in a FRESH Rscript MASSIVELY over-counts — every fresh process pays ~22s startup (library(MOSAIC) 3.3s + reticulate py_available 2.5s + module probes 16s). A trivial pure-R file looked like 18-152s. Use a SINGLE-process harness instead: `testthat::test_dir(..., reporter = ListReporter$new())` then aggregate `real` per file.
 
 **The dominant fixed cost is `setup-python.R`'s module probes**, paid ONCE serially / ONCE PER PSOCK WORKER under Config/testthat/parallel:
 - `laser.cholera.calc_model_likelihood` 2.4s (2 tests read it)
@@ -22,4 +24,4 @@ testthat runtime-reduction pass (RUNTIME lane; maintainer owns correctness lane 
 
 **Result:** test_dir full suite 106.4s -> 80.4s (-24%); real `devtools::test()` saves additionally the ~16s lasik sim. 0 new failures. (Pre-existing 2 failures in `test-est_initial_E_I.R` parallel block @ line ~355 are env/correctness = maintainer's lane.)
 
-Legitimately-heavy-but-kept (real logic, not sim bloat): ensemble_cluster_robust (PSOCK worker-death dispatcher, bounded timeouts), trajectories (mocked precomputed_results, tiny dims), render_spatial_group (real ggplot PNG render), dask_worker_schema_parity (R-side parquet serialization).
+Legitimately-heavy-but-kept (real logic, not sim bloat): ensemble_cluster_robust (PSOCK worker-death dispatcher, bounded timeouts), trajectories (mocks the per-task ensemble worker, tiny dims), render_spatial_group (real ggplot PNG render).

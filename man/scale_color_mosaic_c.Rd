@@ -37,8 +37,9 @@ A ggplot2 scale object.
 Apply a MOSAIC sequential palette to continuous aesthetics.
 }
 \examples{
-\dontrun{
+library(ggplot2)
+df <- expand.grid(x = 1:10, y = 1:10)
+df$value <- df$x * df$y
 ggplot(df, aes(x, y, fill = value)) + geom_tile() + scale_fill_mosaic_c("heat")
-}
 
 }

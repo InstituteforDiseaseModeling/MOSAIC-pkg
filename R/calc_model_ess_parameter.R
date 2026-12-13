@@ -3,7 +3,9 @@
 #' Computes the effective sample size (ESS) of each parameter's weighted
 #' posterior mean: a function-specific, variance-ratio (delta-method) ESS of
 #' the weights, bounded above by their Kish ESS. \code{run_MOSAIC()} reports it in
-#' \code{parameter_ess.csv} and the auto-mode stopping rule reads it.
+#' \code{parameter_ess.csv} as a diagnostic: it gates nothing since MOSAIC 1.4.0
+#' (the per-parameter-ESS stopping rule was retired; the adaptive stop reads the
+#' convergence status of \code{\link{calc_convergence_status}}).
 #'
 #' @details
 #' For parameter \eqn{\theta} with normalised weights \eqn{\tilde w_i},
@@ -69,16 +71,22 @@
 #'
 #' @examples
 #' \dontrun{
-#' # Function-specific ESS under the raw importance weights
+#' # Calibration results: the samples of a run_MOSAIC() output directory
+#' dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
+#' simulation_results <- arrow::read_parquet(
+#'   file.path(dir_output, "2_calibration", "samples.parquet"))
+#'
+#' # Function-specific ESS under the raw importance weights. Location-specific
+#' # parameters are columns named with the location suffix (here _ETH).
 #' ess_results <- calc_model_ess_parameter(
 #'   results = simulation_results,
-#'   param_names = c("tau_i", "beta_j0_tot", "gamma_2")
+#'   param_names = c("tau_i_ETH", "beta_j0_tot_ETH", "gamma_2")
 #' )
 #'
 #' # Under explicit posterior weights (e.g. the coarsened posterior)
 #' ess_results <- calc_model_ess_parameter(
 #'   results = simulation_results,
-#'   param_names = c("tau_i", "beta_j0_tot", "gamma_2"),
+#'   param_names = c("tau_i_ETH", "beta_j0_tot_ETH", "gamma_2"),
 #'   weights = simulation_results$weight_all
 #' )
 #' }
@@ -177,7 +185,7 @@ calc_model_ess_parameter <- function(
 
     # Only parameters estimated by the MOSAIC framework; compartment counts
     # (N_j_initial, S_j_initial, ...) are derived from the sampled proportions.
-    est_params <- get("estimated_parameters", envir = asNamespace("MOSAIC"))
+    est_params <- MOSAIC::estimated_parameters
     base_of <- .mosaic_param_base(param_names)
     param_names_filtered <- param_names[base_of %in% est_params$parameter_name]
     param_names_filtered <- param_names_filtered[!grepl("^[NSEIRV][12]?_j_initial", param_names_filtered)]
@@ -247,7 +255,7 @@ calc_model_ess_parameter <- function(
     ok <- is.finite(x) & is.finite(w) & w > 0
     if (!any(ok)) return(NA_real_)
     x <- x[ok]; w <- w[ok] / sum(w[ok])
-    kish <- 1 / sum(w^2)
+    kish <- calc_model_ess(w, method = "kish")
     m <- sum(w * x)
     d2 <- (x - m)^2
     num <- sum(w * d2); den <- sum(w^2 * d2)

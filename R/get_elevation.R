@@ -10,7 +10,9 @@
 #' }
 #' @param method A character string specifying the method to use for calculating elevation statistics. Can be `"mean"` or `"median"` (default is `"median"`).
 #'
-#' @return A data frame with ISO3 codes, country names, and the calculated mean or median elevation for each country.
+#' @return Invisibly, a data frame with columns \code{country}, \code{iso_code} and
+#'   \code{elevation} (the mean or median elevation of each country), also written to
+#'   \code{PATHS$DATA_ELEVATION/country_elevation_<method>.csv}.
 #'
 #' @importFrom exactextractr exact_extract
 #' @importFrom raster raster
@@ -27,7 +29,7 @@
 #' PATHS <- get_paths()
 #'
 #' # Calculate mean elevation for the countries
-#' mean_elevations <- get_elevation(iso_codes, PATHS, method = "mean")
+#' mean_elevations <- get_elevation(PATHS, iso_codes, method = "mean")
 #' print(mean_elevations)
 #' }
 #' @export
@@ -70,18 +72,22 @@ get_elevation <- function(PATHS, iso_codes, method = "median") {
           dem_raster <- raster::raster(dem_filename)
 
           # Use exactextractr::exact_extract() for faster extraction within the country boundary
-          extracted_values <- exactextractr::exact_extract(dem_raster, country_shapefile)[[1]]
+          extracted <- exactextractr::exact_extract(dem_raster, country_shapefile)
+          extracted_values <- if (length(extracted)) extracted[[1]] else NULL
+
+          # Skip a country with no DEM value inside its boundary (a boundary
+          # outside the raster, or only missing cells): the mean or median of
+          # nothing is NaN or NA, not an elevation.
+          if (is.null(extracted_values) || !NROW(extracted_values) ||
+              !any(is.finite(extracted_values$value))) {
+               message(glue::glue("No elevation data available for {iso_code}. Skipping."))
+               next
+          }
 
           if (method == 'mean') {
                extracted_stat <- mean(extracted_values$value, na.rm=TRUE)
           } else {
                extracted_stat <- median(extracted_values$value, na.rm=TRUE)
-          }
-
-          # Check if any values were extracted
-          if (is.null(extracted_values) || length(extracted_values) == 0) {
-               message(glue::glue("No elevation data available for {iso_code}. Skipping."))
-               next
           }
 
           # Get the country name
@@ -107,4 +113,5 @@ get_elevation <- function(PATHS, iso_codes, method = "median") {
      utils::write.csv(results_df, file = file_path, row.names = FALSE)
      message(glue::glue("Elevation data saved to: {file_path}"))
 
+     invisible(results_df)
 }

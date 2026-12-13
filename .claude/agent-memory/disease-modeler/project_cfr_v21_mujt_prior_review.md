@@ -7,7 +7,7 @@ metadata:
 
 The est_CFR_hierarchical() GAM is faithful to spec §8.4 and re-runs bit-identically (tau 0.616, sigma 0.696). It
 was reviewed twice on 2026-09-28: a prior review, then a red-team pass at v0.96.1 with config v5.0 and priors
-v16.0. The scratch work is in claude/cfr_v21_review/redteam/dm/ in the worktree.
+v16.0. The scratch work was not kept.
 
 **Durable conclusions:**
 - **Keep mu_jt at the logit MEDIAN.**

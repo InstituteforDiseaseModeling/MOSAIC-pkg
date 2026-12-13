@@ -3,14 +3,8 @@
 #
 # Frozen-value regression tests for calc_model_likelihood().
 #
-# Harvested from test-calc_model_likelihood_python_parity.R when the Python
-# path was removed. That file compared the R likelihood against a Python
-# re-implementation of it inside laser-cholera; with the Python side gone the
-# comparison has no counterparty, and its tests #6/#7 (which pinned known
-# R-vs-Python divergences) became meaningless.
-#
-# What was worth keeping is not the comparison but the PROPERTIES it happened
-# to cover, because this function's history is a history of scaling bugs:
+# These tests pin PROPERTIES of the likelihood, because this function's history
+# is a history of scaling bugs:
 #
 #   - the WIS term was missing its 0.5 MAE coefficient per Bracher et al. 2021
 #     -- mathematically wrong but plausible at a glance (CLAUDE.md lesson #4);

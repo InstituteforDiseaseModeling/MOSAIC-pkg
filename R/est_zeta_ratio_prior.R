@@ -51,7 +51,7 @@
 #'
 #' @return Invisibly returns a list with elements:
 #' \itemize{
-#'   \item \code{data}: direct-literature anchor table (Table 7.A).
+#'   \item \code{data}: direct-literature anchor table.
 #'   \item \code{fit}: the shipped direct-channel (A) prior: `meanlog` and
 #'         `sdlog` of the untruncated lognormal, the truncation bound `lower`
 #'         (= 1), the `median`, `mode`, `mean`, `ci_lower` and `ci_upper` of
@@ -177,9 +177,6 @@ est_zeta_ratio_prior <- function(PATHS,
                                  seed       = 1L,
                                  diagnostic_candidate_fits = FALSE) {
 
-     requireNamespace("ggplot2")
-     requireNamespace("cowplot")
-
      # Validate n_sim / seed
      if (!is.numeric(n_sim) || length(n_sim) != 1 || n_sim < 100) {
           stop("`n_sim` must be a single positive integer >= 100.", call. = FALSE)
@@ -221,7 +218,7 @@ est_zeta_ratio_prior <- function(PATHS,
      }
 
      #--------------------------------------------------------------------------
-     # 1. Direct-literature anchor table (Table 7.A)
+     # 1. Direct-literature anchor table
      #--------------------------------------------------------------------------
 
      data_df <- data.frame(
@@ -317,8 +314,9 @@ est_zeta_ratio_prior <- function(PATHS,
      # independent closed form. Properly handling the shared-source
      # correlation would require decomposing each marginal's variance into
      # "Nelson-attributable" and "residual" components (a subjective
-     # attribution we do not attempt here). See plan_zeta_priors_
-     # implementation.md revision history for the methodological note.
+     # attribution we do not attempt here). This was settled in the second
+     # review of the zeta-prior plan (2026-04), a working note not in the
+     # repository.
      #
      # We therefore use the analytic closed form as the derived channel.
      # A Monte Carlo sample is still drawn for the diagnostic figure and

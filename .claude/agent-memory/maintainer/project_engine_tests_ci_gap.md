@@ -1,27 +1,17 @@
 ---
 name: engine-tests-ci-gap
-description: All engine-backed (laser-cholera) testthat tests SKIP in CI because CI never installs the Python engine — they only run locally/on the VM where the venv exists
+description: HISTORICAL (Python-engine era) - engine-backed tests skipped in CI because CI never installed laser-cholera; the engine is pure R since v0.69.0. Live rule - a test that push/PR CI skips must not be the sole guard of a production-path fix
 metadata:
   type: project
 ---
 
-The R-CMD-check GitHub workflow (.github/workflows/R-CMD-check.yaml) sets up Miniforge and
-`RETICULATE_PYTHON` but NEVER installs laser-cholera into reticulate's env (no
-`MOSAIC::install_dependencies()` / `pip install laser-cholera` step). So
-`skip_if_no_python_likelihood()` (helper-skips.R, reads option `mosaic.test.has_likelihood`
-from setup-python.R) always skips on CI.
+**HISTORICAL (before v0.69.0).** The R-CMD-check workflow never installed laser-cholera, so
+`skip_if_no_python_likelihood()` skipped every engine-backed parity/regression test in CI (the v0.48.0
+Dask score-window parity guard, the python-parity suite, the run_simulation smokes). They ran only on
+the laptop and the VMs. Since v0.69.0 the engine is pure R, so engine tests need no Python; the skip
+helper and the Dask parity test are gone.
 
-**Consequence:** every engine-backed parity/regression test — including the v0.48.0
-`test-dask_worker_score_window_parity.R` (guards the loc_idx peak-sourcing fix + per-cell weight
-parity), the python-parity suite, and run_simulation smokes — NEVER runs in CI. They run only on the
-local dev machine / hedgehog / dugong where the r-mosaic venv exists. Local skip count ~21 (engine
-present); CI skip count ~32+ (engine absent).
-
-**Why it matters:** a CRITICAL-path regression guard that CI can't execute is a guard you only get
-when a human remembers to run `devtools::test()` locally. The loc_idx fix is exactly the silent-
-shape-term-collapse class (Lesson #12 family); its only guard is local-only.
-
-**How to apply:** flag on any PR that adds an engine-backed regression test as the SOLE guard for a
-production-path fix. The real remediation (install the engine in CI, or a nightly engine job) is an
-infra decision for the user / swe, not a maintainer edit. Note v0.47.4 only fixed CI to install
-*Suggests* (so the testthat step runs at all) — it did NOT add the Python engine.
+**How to apply (still live):** flag any PR whose SOLE guard for a production-path fix is a test that
+push/PR CI skips: one gated on `MOSAIC_RUN_SLOW_TESTS` or `MOSAIC_RUN_INTEGRATION` (set only by a
+manual dispatch of R-CMD-check.yaml; there is no nightly run since 2.0.0) or on
+`MOSAIC_RUN_KERAS_TESTS` (set in no workflow step). See [[test-suite-audit-traps]].

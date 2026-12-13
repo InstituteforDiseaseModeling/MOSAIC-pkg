@@ -1,17 +1,18 @@
 # The 1.5.1 report contract: calibration_diagnostics.json carries every number
 # and display string, inst/extdata/metric_glossary.yml every word, formula and
 # target template, and the renderer reads nothing else
-# (claude/plan_convergence/SCHEMA_v2.md section 2).
+# (dev/specs/SCHEMA_v2.md section 2).
 
 cd_fixture <- function(id) test_path("fixtures", sprintf("calibration_diagnostics_%s.json", id))
 cd_list <- function(id) jsonlite::read_json(cd_fixture(id), simplifyVector = FALSE)
 
-# The 1.5.1 additions, removed: what a 1.5.0 file holds (verified against a real
-# 1.5.0 stub run, whose keys are exactly the 1.5.1 keys minus these).
+# The 1.5.1 additions (and the later run.score_start), removed: what a 1.5.0 file
+# holds (verified against a real 1.5.0 stub run, whose keys are exactly the 1.5.1
+# keys minus these).
 strip_to_150 <- function(j) {
   for (k in c("schema_revision", "info", "upgrade")) j[[k]] <- NULL
   for (k in c("central_method", "glossary_version", "max_ensemble_members", "max_simulations_total",
-              "min_ensemble_members", "n_simulations_requested")) j$run[[k]] <- NULL
+              "min_ensemble_members", "n_simulations_requested", "score_start")) j$run[[k]] <- NULL
   for (k in c("flags_detail", "headline_display", "palette", "thresholds", "thresholds_source")) j$status[[k]] <- NULL
   add <- c("key", "operator", "operator_yellow", "status_display", "target_display", "target_note",
            "threshold_green_display", "threshold_yellow_display", "value_display")
@@ -151,7 +152,7 @@ test_that("page 1 changes when the glossary changes (it reads the glossary, not 
 
 test_that("the glossary: 1.5.1 fields, parseable formulas, defined tokens, readable by a 1.4.0 reader", {
   g <- MOSAIC:::.mosaic_glossary()
-  expect_identical(attr(g, "version"), "1.5.1")
+  expect_identical(attr(g, "version"), "2.0.0")
   raw <- yaml::read_yaml(system.file("extdata", "metric_glossary.yml", package = "MOSAIC"))
   # the 1.4.0 structure: version + metrics[] with the seven 1.4.0 fields, non-empty
   old <- c("key", "label", "definition", "formula", "how_to_read", "threshold", "not_a_measure_of")
@@ -236,6 +237,10 @@ test_that("a 1.5.0 run directory is re-rendered: the upgraded file equals what 1
   expect_identical(up$upgrade$weekly_source, "trajectories")
   expect_true(up$upgrade$control_read)
   up$upgrade <- NULL
+  # run.score_start (written since 2.0.0, optional) is not reconstructed: without
+  # it the report shades the burn-in alone, as it did for every older file
+  expect_null(up$run$score_start)
+  written$run$score_start <- NULL
   expect_identical(sort_keys(up), sort_keys(written))
   # idempotent: a second render leaves the upgraded file and the backup alone
   m1 <- file.mtime(js)
@@ -271,7 +276,7 @@ test_that("without persisted arrays the upgrade falls back to the daily table, a
   expect_identical(on_disk$upgrade$weekly_source, "daily_sums")
   expect_true(file.exists(file.path(d, "3_results", "calibration_diagnostics.pre151.json")))
   expect_true(file.exists(file.path(d, "3_results", "figures", "diagnostics", "calibration_report.pdf")))
-  # the model values differ slightly from the in-run trajectories (disclosed under the series)
+  # the model values differ from the in-run trajectories (disclosed under the series)
   rows_df <- function(x) do.call(rbind, lapply(x, function(r) as.data.frame(lapply(r, function(v) v %||% NA))))
   w_in <- rows_df(written$fit$weekly)
   w_up <- rows_df(on_disk$fit$weekly)
@@ -348,4 +353,73 @@ test_that("a multi-location stub run: the all-locations row is summed trajectori
   p <- MOSAIC:::.mosaic_calrep_ts_plot(dd, MOSAIC:::.mosaic_glossary(), "cases")
   expect_false(grepl("Unavailable", p$labels$title %||% ""))
   expect_true("lo95" %in% names(p$data) && any(is.finite(p$data$lo95)))
+})
+
+test_that("run.score_start is each channel's first scored day: the burn-in end or a later start", {
+  set.seed(1); ll <- stats::rnorm(200, -100, 5)
+  wh <- calc_weight_health(ll, params = data.frame(p = stats::runif(200)), n_obs = 3000)
+  cfg <- list(location_name = "MOZ", date_start = "2020-01-01", date_stop = "2020-12-31",
+              reported_cases = matrix(1, 1, 366), reported_deaths = matrix(0, 1, 366))
+  rp <- MOSAIC:::.mosaic_ess_replay(ll, 1:200, 10 / 3000)
+  written <- function(lik) {
+    ctl <- mosaic_control_defaults(likelihood = lik)
+    cd <- MOSAIC:::.mosaic_calibration_diagnostics(wh, list(mode = "fixed"), cfg, ctl, 3000, rp, NULL)
+    f <- withr::local_tempfile(fileext = ".json")
+    MOSAIC:::.mosaic_write_calibration_diagnostics(cd, f)
+    jsonlite::read_json(f)$run$score_start
+  }
+  # the default 30-day burn-in, both channels
+  expect_identical(written(list()), list(cases = "2020-01-31", deaths = "2020-01-31"))
+  expect_identical(written(list(burn_in_days = 0L)), list(cases = "2020-01-01", deaths = "2020-01-01"))
+  expect_identical(written(list(burn_in_days = 21L, deaths_score_start = "2020-03-01")),
+                   list(cases = "2020-01-22", deaths = "2020-03-01"))
+  expect_identical(written(list(burn_in_days = 21L, score_start_cases = "2020-02-03")),
+                   list(cases = "2020-02-03", deaths = "2020-01-22"))
+  # a start inside the burn-in never moves scoring earlier
+  expect_identical(written(list(burn_in_days = 21L, deaths_score_start = "2020-01-05")),
+                   list(cases = "2020-01-22", deaths = "2020-01-22"))
+})
+
+test_that("kl_summary.withheld counts the parameters whose KL could not be computed", {
+  set.seed(2); ll <- stats::rnorm(200, -100, 5)
+  P <- data.frame(a = stats::runif(200), b = stats::runif(200), c = stats::runif(200))
+  wh <- calc_weight_health(ll, params = P, n_obs = 3000)
+  rp <- MOSAIC:::.mosaic_ess_replay(ll, 1:200, 10 / 3000)
+  cfg <- list(location_name = "MOZ", date_start = "2020-01-01", date_stop = "2020-12-31")
+  qf <- withr::local_tempfile(fileext = ".csv")
+  write_q <- function(kl) utils::write.csv(data.frame(parameter = rep(c("a", "b", "c"), each = 2),
+                                                      type = rep(c("prior", "posterior"), 3),
+                                                      kl = c(rbind(NA_real_, kl))), qf, row.names = FALSE)
+  cd_of <- function() MOSAIC:::.mosaic_calibration_diagnostics(wh, list(mode = "fixed"), cfg,
+                                                               mosaic_control_defaults(), 3000, rp, qf)
+  # posterior Kish ESS below 20: calc_model_posterior_quantiles() writes no KL at all
+  write_q(c(NA, NA, NA))
+  cd <- cd_of()
+  expect_identical(cd$parameters$parameter, c("a", "b", "c"))
+  expect_identical(cd$kl_summary$withheld, 3L)
+  expect_identical(c(cd$kl_summary$largely_prior, cd$kl_summary$partly_informed, cd$kl_summary$data_informed),
+                   c(0L, 0L, 0L))
+  # page 2 says the bands are withheld rather than "0 largely prior, 0 partly informed, ..."
+  gl <- MOSAIC:::.mosaic_glossary()
+  d <- MOSAIC:::.mosaic_calrep_read(as_json(cd), gl)
+  drawn_text <- function() {
+    grDevices::pdf(NULL, width = 11, height = 8.5, encoding = "WinAnsi.enc")
+    on.exit(grDevices::dev.off(), add = TRUE)
+    grid::grid.newpage()
+    grid::grid.draw(MOSAIC:::.mosaic_calrep_page_parameters(d, gl, "foot"))
+    grid::grid.force()
+    labels <- character(0)
+    walk <- function(g) {
+      if (inherits(g, "text") && is.character(g$label)) labels <<- c(labels, g$label)
+      if (inherits(g, "gTree")) for (k in g$children) walk(k)
+    }
+    walk(grid::grid.grab(wrap.grobs = FALSE))
+    gsub("\\s+", " ", paste(labels, collapse = " "))
+  }
+  note <- drawn_text()
+  expect_match(note, "bands withheld for all 3 parameters", fixed = TRUE)
+  expect_no_match(note, "0 largely prior", fixed = TRUE)
+  # KL computed, band withheld (ESS < 100): counted as before
+  write_q(c(0.01, 0.2, 1))
+  expect_identical(cd_of()$kl_summary$withheld, 3L)
 })

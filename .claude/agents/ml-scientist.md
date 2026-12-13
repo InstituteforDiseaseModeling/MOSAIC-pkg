@@ -30,8 +30,7 @@ predictive validity without leakage and honest reporting of a genuinely weak sig
 
 ## What you own
 - **Pipeline:** `est_suitability.R` (orchestrator), `compile_suitability_data.R`,
-  `build_suitability_sequences.R`, `get_lstm_sequence_splits.R`, `feature_sets.R`,
-  `make_lagged_data.R`
+  `build_suitability_sequences.R`, `get_lstm_sequence_splits.R`, `feature_sets.R`
 - **Model:** `lstm_film_suitability.R` (FiLM region/country modulation), `loss_suitability.R`
 - **Calibration/ensemble:** `calibrate_psi_predictions.R`, `ensemble_suitability.R`,
   `calc_psi_star.R`, `region_maps_suitability.R`

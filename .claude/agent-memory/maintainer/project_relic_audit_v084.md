@@ -27,8 +27,8 @@ Full-package relic + orphan audit, 2026-09-16 (v0.84/0.85). Findings in
 - `make_forecast_cv_table()` + `plot_forecast_cv_grid()` — new, tested, `man`'d, **never
   called**. `inst/examples/forecast_cv_experiment.R` wires 2 of the 4 reporting fns
   (`plot_rolling_cv`, `plot_forecast_cv_skill`) and neither of these.
-- `capture_in_gather` (`calc_model_ensemble.R:65,81-88,129,134,597`) — always FALSE, kept
-  deliberately with a comment saying so. Dask relic.
+- `capture_in_gather` (`calc_model_ensemble.R`) — always FALSE, kept deliberately with a
+  comment saying so. Dask relic; removed in 2.0.0.
 - `requireNamespace("reticulate")` guards (3 sites) are dead: **reticulate is still in
   `Imports:`** even though v0.78.0 changed `SystemRequirements` to call Python optional.
   Dependency move needs user approval.
@@ -45,7 +45,7 @@ Others: numba/reticulate thread rationale in `make_mosaic_cluster.R:29,114`,
 `optimize_ensemble_subset.R:29` and `zzz.R:83`; `vm/DUGONG.md:106` ("omit `dask_spec`") and
 `vm/make_wrappers.sh:19,83` (libssl preload "needed only by the Coiled path").
 
-**Biggest single relic: the ROOT `/Users/johngiles/MOSAIC/CLAUDE.md`** still documents the
+**Biggest single relic: the ROOT `~/MOSAIC/CLAUDE.md`** still documents the
 Python engine as current (L24, L99, L106, L152, **L155-160 a whole "LASER Model Integration"
 section with `reticulate::import("laser_cholera")` code**, L190), and L76 documents a launch
 command `azure/azure_run_laser.R` that has never been tracked. It contradicts
@@ -54,7 +54,7 @@ command `azure/azure_run_laser.R` that has never been tracked. It contradicts
 **Provenance hole worth remembering:** `tests/testthat/fixtures/ORACLE.md` points the
 regeneration recipe for all seven engine parity fixtures at `claude/oracle/` — **git-ignored
 (`.gitignore:12`) and absent from disk**, including `verify_draw_sites.py` that CLAUDE.md
-lesson #15 cites as the trustworthy re-derivation. `sim_convert_tier_a_dump()` has zero refs
+lesson #15 cited as the trustworthy re-derivation until 2026-12-12. `sim_convert_tier_a_dump()` has zero refs
 anywhere and ORACLE.md shows `—` for the Tier-A recipe.
 
 **Two test-suite smells to reuse:**

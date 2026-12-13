@@ -35,8 +35,6 @@
 #' }
 plot_vibrio_decay_rate <- function(PATHS, decay_days_short = 3, decay_days_long = 90) {
 
-     requireNamespace("ggplot2")
-
      output_file <- file.path(PATHS$DOCS_FIGURES, "vibrio_decay_rate.png")
 
      f <- function(psi, days_short, days_long, shape1, shape2) {

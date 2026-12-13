@@ -34,7 +34,9 @@
 #'
 #' Parameter naming conventions expected:
 #' \itemize{
-#'   \item Scalar parameters: "param_name" (e.g., "phi_1", "gamma_2")
+#'   \item Scalar parameters: "param_name" (e.g., "phi_1", "gamma_2"); a name
+#'     that is a field of \code{config_base} is always that field, even when it
+#'     ends in a number
 #'   \item Location-specific: "param_name_LOCATION" (e.g., "beta_j0_hum_ETH")
 #'   \item Indexed parameters: "param_name_1", "param_name_2", etc.
 #' }
@@ -45,6 +47,8 @@
 #'
 #' @examples
 #' \dontrun{
+#' PATHS <- get_paths()
+#'
 #' # Legacy usage (updates all parameters)
 #' config_orig <- sample_parameters(PATHS, seed = 123)
 #' param_vec <- convert_config_to_matrix(config_orig)
@@ -52,14 +56,17 @@
 #' 
 #' # Preserving sampling intent (recommended)
 #' sampling_flags <- list(alpha_1 = FALSE, phi_1 = TRUE, beta_j0_hum = TRUE)
-#' config_best <- convert_matrix_to_config(param_row, config_base, 
-#'                                        sampling_flags = sampling_flags)
+#' config_reconstructed <- convert_matrix_to_config(param_vec, config_orig,
+#'                                                 sampling_flags = sampling_flags)
 #' 
-#' # Use with calibration results
-#' param_row <- results[best_idx, col_params]
-#' names(param_row) <- param_names
+#' # Use with calibration results: the best draw of a run_MOSAIC() output directory
+#' dir_output <- "~/MOSAIC/output/ETH_fixed"
+#' samples <- arrow::read_parquet(file.path(dir_output, "2_calibration", "samples.parquet"))
+#' config_base <- get_location_config(iso = "ETH")
+#' param_names <- intersect(names(convert_config_to_matrix(config_base)), names(samples))
+#' param_row <- unlist(samples[which.max(samples$likelihood), param_names])
 #' config_best <- convert_matrix_to_config(param_row, config_base,
-#'                                        sampling_flags = original_sampling_flags)
+#'                                        sampling_flags = sampling_flags)
 #' }
 convert_matrix_to_config <- function(param_vector, config_base, col_params = NULL, 
                                    sampling_flags = NULL) {
@@ -172,11 +179,14 @@ convert_matrix_to_config <- function(param_vector, config_base, col_params = NUL
             location_idx <- match(name_split$location[i], location_names)
         }
         
-        # Check for indexed parameters (end with "_1", "_2", etc.)
+        # Check for indexed parameters (end with "_1", "_2", etc.). A name that
+        # is itself a config field is that field: phi_1, gamma_2, zeta_1 and
+        # decay_shape_2 are scalars, not elements 1 and 2 of phi, gamma, zeta or
+        # decay_shape (which do not exist, so they used to be dropped).
         is_indexed_param <- FALSE
         element_idx <- NULL
         
-        if (!is_location_param) {
+        if (!is_location_param && !(param_name %in% names(config_updated))) {
             # Look for pattern ending with "_[number]"
             if (grepl("_\\d+$", param_name)) {
                 idx_match <- regmatches(param_name, regexpr("_\\d+$", param_name))
@@ -240,151 +250,4 @@ convert_matrix_to_config <- function(param_vector, config_base, col_params = NUL
     # ============================================================================
     
     return(config_updated)
-}
-
-#' Detect Parameter Sampling Flags from Config
-#'
-#' Attempts to infer which parameters were originally sampled vs fixed by analyzing
-#' parameter variance across multiple configs. This is a fallback when original
-#' sampling flags are not available.
-#'
-#' @param configs List of config objects from parameter sampling
-#' @param variance_threshold Parameters with variance below this threshold are
-#'   considered "fixed". Default 1e-10.
-#'
-#' @return Named list of logical values indicating which parameters appear to be sampled
-#'
-#' @details
-#' This function compares parameter values across multiple config objects to identify
-#' which parameters show variation (likely sampled) vs those that remain constant
-#' (likely fixed). This is a heuristic approach when original sampling metadata is lost.
-#'
-#' @export
-#'
-#' @examples
-#' \dontrun{
-#' # Generate multiple configs with some fixed parameters
-#' configs <- lapply(1:10, function(i) {
-#'   sample_parameters(PATHS, seed = i, sample_alpha_1 = FALSE, sample_phi_1 = TRUE)
-#' })
-#' sampling_flags <- detect_sampled_parameters_from_configs(configs)
-#' }
-detect_sampled_parameters_from_configs <- function(configs, variance_threshold = 1e-10) {
-    
-    if (length(configs) < 2) {
-        warning("Need at least 2 configs to detect parameter sampling patterns")
-        return(NULL)
-    }
-    
-    # Convert all configs to matrices
-    param_matrices <- lapply(configs, function(config) {
-        tryCatch({
-            convert_config_to_matrix(config)
-        }, error = function(e) {
-            warning("Failed to convert config to matrix: ", e$message)
-            NULL
-        })
-    })
-    
-    # Remove NULL entries
-    param_matrices <- param_matrices[!sapply(param_matrices, is.null)]
-    
-    if (length(param_matrices) < 2) {
-        warning("Not enough valid parameter matrices to analyze")
-        return(NULL)
-    }
-    
-    # Ensure all matrices have same parameters
-    param_names <- names(param_matrices[[1]])
-    all_same_params <- all(sapply(param_matrices[-1], function(m) {
-        identical(names(m), param_names)
-    }))
-    
-    if (!all_same_params) {
-        warning("Parameter matrices have different structures - results may be unreliable")
-    }
-    
-    # Calculate variance for each parameter
-    param_variances <- sapply(param_names, function(pname) {
-        values <- sapply(param_matrices, function(m) m[[pname]])
-        if (all(is.na(values))) return(NA)
-        var(values, na.rm = TRUE)
-    })
-    
-    # Classify parameters as sampled (high variance) or fixed (low variance)
-    sampling_flags <- param_variances > variance_threshold
-    names(sampling_flags) <- param_names
-    
-    return(as.list(sampling_flags))
-}
-
-#' Store Sampling Metadata in Config
-#'
-#' Adds sampling flag metadata to a config object for later retrieval during
-#' matrix reconstruction. This enables preservation of sampling intent throughout
-#' the parameter handling pipeline.
-#'
-#' @param config Config object to annotate
-#' @param ... Sampling flag arguments (e.g., sample_alpha_1 = FALSE)
-#'
-#' @return Config object with sampling metadata stored in \code{$__sampling_metadata__}
-#'
-#' @details
-#' This function stores the sampling flags used during parameter generation so they
-#' can be retrieved later when reconstructing configs from parameter matrices.
-#' The metadata is stored in a special field to avoid conflicts with model parameters.
-#'
-#' @export
-#'
-#' @examples
-#' \dontrun{
-#' config <- sample_parameters(PATHS, seed = 123, sample_alpha_1 = FALSE)
-#' config <- store_sampling_metadata(config, sample_alpha_1 = FALSE, sample_phi_1 = TRUE)
-#'
-#' # Later retrieve the metadata
-#' sampling_flags <- extract_sampling_metadata(config)
-#' }
-store_sampling_metadata <- function(config, ...) {
-    
-    sampling_args <- list(...)
-    
-    if (length(sampling_args) > 0) {
-        config$`__sampling_metadata__` <- sampling_args
-    }
-    
-    return(config)
-}
-
-#' Extract Sampling Metadata from Config
-#'
-#' Retrieves sampling flag metadata from a config object that was created with
-#' [store_sampling_metadata()].
-#'
-#' @param config Config object containing sampling metadata
-#'
-#' @return Named list of sampling flags, or NULL if no metadata found
-#'
-#' @export
-#'
-#' @examples
-#' \dontrun{
-#' config <- sample_parameters(PATHS, seed = 123)
-#' config <- store_sampling_metadata(config, sample_alpha_1 = FALSE)
-#' 
-#' sampling_flags <- extract_sampling_metadata(config)
-#' print(sampling_flags$sample_alpha_1)  # FALSE
-#' }
-extract_sampling_metadata <- function(config) {
-    
-    if (is.null(config) || !is.list(config)) {
-        return(NULL)
-    }
-    
-    metadata <- config$`__sampling_metadata__`
-    
-    if (is.null(metadata) || !is.list(metadata)) {
-        return(NULL)
-    }
-    
-    return(metadata)
 }

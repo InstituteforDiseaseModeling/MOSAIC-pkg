@@ -7,8 +7,8 @@
 # uninterrupted run. A kill is simulated by mocking an internal function that
 # run_MOSAIC() calls at the chosen point so that it signals a non-error
 # condition, which none of the pipeline's tryCatch(error = ) blocks absorbs.
-# (Real SIGKILLs at the same points are exercised by the review harness,
-# claude/redteam/v150/real_run.R.)
+# (Real SIGKILLs at the same points were exercised by the 1.5.0 review harness,
+# which is not in the repository.)
 #
 # The runs are the stubbed single-location calibration of helper-stub-run.R
 # (sequential, ~10 s each in fixed mode).
@@ -167,13 +167,17 @@ test_that("a run killed during sampling still resumes from its shards (auto mode
   .expect_same_run(a, b)
 
   # A fresh run (resume = FALSE, without clean_output) into a finished
-  # directory removes the earlier marker before it samples, so a resume after
-  # it is killed cannot skip its sampling: it meets the earlier samples.parquet
-  # and refuses rather than shrinking it.
+  # directory removes the earlier marker and moves the earlier samples.parquet
+  # aside before it samples, so a resume after it is killed continues this
+  # run's sampling: it neither skips it nor meets the earlier draws, and ends
+  # where an uninterrupted run ends.
   expect_s3_class(.kill_run("batch_1", a, mode = "auto", resume = FALSE, clean_output = FALSE),
                   "mosaic_test_kill")
   expect_false(file.exists(file.path(a, "2_calibration", "state", "sampling_complete.rds")))
-  expect_error(.stub_run_mosaic(a, mode = "auto", resume = TRUE), "already holds a consolidated posterior")
+  expect_false(file.exists(file.path(a, "2_calibration", "samples.parquet")))
+  expect_false(file.exists(file.path(a, "3_results", "summary.json")))
+  .stub_run_mosaic(a, mode = "auto", resume = TRUE)
+  .expect_same_run(b, a)
 })
 
 test_that("plots = TRUE writes parameter_sensitivity.csv and its figure in the same run", {

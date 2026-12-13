@@ -1,6 +1,7 @@
 # calibrate_psi_predictions(): v0.34 logit-scale, outbreak-weeks-only bias
 # correction. (Rewritten from the v0.33 raw-scale lm(obs~pred) tests — the
-# method legitimately changed per plan_v034_RECOMMENDED §9.4.)
+# method legitimately changed per section 9.4 of the v0.34 lstm_v2 plan, a
+# working note that is not in the repository.)
 
 test_that("logit-scale affine is recovered from outbreak weeks in the train window only", {
   dates    <- seq(as.Date("2024-01-01"), by = "week", length.out = 40)
@@ -302,6 +303,51 @@ test_that("check_psi_amplitude flags an inflated country and stays silent on a g
   expect_warning(d <- check_psi_amplitude(df), "ZAF")
   expect_identical(d$flag[d$iso_code == "ZAF"], "inflated")
   expect_identical(d$flag[d$iso_code == "MOZ"], "ok")
+})
+
+test_that("the amplitude ceiling's grid overshoot is not flagged as inflated", {
+  # Red team 2026-12, ML-4. Slope 5 clamps to 4, so the ceiling blend ratio is
+  # 1 + 3w; the 0.02 grid point nearest 2 is w = 0.34, ratio 2.02. Before the fix
+  # the amplitude check flagged every such country "inflated" on every run.
+  dates <- seq(as.Date("2019-01-01"), by = "week", length.out = 120)
+  pred <- plogis(seq(-2, 2, length.out = 120))
+  pred_df <- data.frame(iso_code = "SWZ", date = dates, pred_smooth = pred)
+  obs_df  <- data.frame(iso_code = "SWZ", date = dates,
+                        transmission_intensity = plogis(5 * qlogis(pred)))
+  w <- character(0)
+  out <- withCallingHandlers(
+    calibrate_psi_predictions(pred_df, obs_df, max(dates)),
+    warning = function(cnd) { w <<- c(w, conditionMessage(cnd)); invokeRestart("muffleWarning") })
+  ratio <- attr(out, "calibration_diagnostics")$amp_ratio
+  expect_gt(ratio, 2)                       # the documented overshoot is present
+  expect_lte(ratio, 2.03)
+  expect_identical(attr(out, "amplitude_diagnostics")$flag, "ok")
+  expect_false(any(grepl("check_psi_amplitude", w)))
+  # A real inflation beyond the grid margin is still flagged.
+  df <- data.frame(iso_code = "ZAF", pred_smooth = pred, psi = plogis(2.1 * qlogis(pred)))
+  expect_warning(d <- check_psi_amplitude(df), "ZAF \\(inflated")
+  expect_identical(d$flag, "inflated")
+})
+
+test_that("flat model output is reported as such, not blamed on the bias correction", {
+  # Red team 2026-12, ML-4: a country pinned at the seed ensemble's 0.01 clamp
+  # gets the identity correction, yet the warning said "Inspect the bias correction".
+  good <- plogis(seq(-3, 2, length.out = 50))
+  df <- rbind(
+    data.frame(iso_code = "BFA", psi = rep(0.01, 50), pred_smooth = rep(0.01, 50)),
+    data.frame(iso_code = "GMB", psi = rep(0.0057, 50), pred_smooth = good))
+  w <- NULL
+  d <- withCallingHandlers(check_psi_amplitude(df),
+    warning = function(cnd) { w <<- c(w, conditionMessage(cnd)); invokeRestart("muffleWarning") })
+  expect_length(w, 1L)
+  expect_match(w, "flat model output \\(ensemble clamp\\): BFA\\.")
+  expect_match(w, "GMB \\(collapsed, amp_ratio=")
+  expect_false(grepl("BFA \\(collapsed", w))
+  expect_identical(d$flag, c("collapsed", "collapsed"))   # the return contract is unchanged
+  # Flat input alone: no advice to inspect the correction.
+  expect_warning(check_psi_amplitude(df[df$iso_code == "BFA", ]), "flat model output")
+  w2 <- tryCatch(check_psi_amplitude(df[df$iso_code == "BFA", ]), warning = conditionMessage)
+  expect_false(grepl("Inspect the bias correction", w2))
 })
 
 test_that("calibrate_psi_predictions attaches an amplitude diagnostic", {

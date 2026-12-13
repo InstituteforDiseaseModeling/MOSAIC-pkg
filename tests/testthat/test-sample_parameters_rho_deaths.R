@@ -22,8 +22,8 @@ test_that("priors_default carries the Beta(36.95, 51.02) informative prior for r
   skip_if_no_rho_deaths_prior()
   # Beta(36.95, 51.02): mean 0.420, 95% CI [0.319, 0.524]. Derived from
   # random-effects meta-analysis of three SSA studies (Routh 2017, Shikanga 2009,
-  # Bwire 2013); informative variant fit to the pooled-mean CI
-  # (SYNTHESIS_REPORT sec 3.3 + 3.4). The wider
+  # Bwire 2013; references with the prior in data-raw/make_priors_default.R);
+  # informative variant fit to the pooled-mean CI. The wider
   # prediction-interval variant Beta(6.30, 8.52) is retained for sensitivity.
   prior <- MOSAIC::priors_default$parameters_global$rho_deaths
   expect_equal(prior$distribution, "beta")

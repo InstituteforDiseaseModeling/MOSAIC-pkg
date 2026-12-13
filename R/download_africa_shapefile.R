@@ -20,10 +20,6 @@
 #' @export
 download_africa_shapefile <- function(PATHS) {
 
-     # Load necessary packages
-     requireNamespace('rnaturalearth')
-     requireNamespace('sf')
-
      # Define output path for shapefiles
      path_out <- file.path(PATHS$DATA_PROCESSED, "shapefiles")
 

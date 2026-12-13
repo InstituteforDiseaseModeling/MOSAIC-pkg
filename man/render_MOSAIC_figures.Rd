@@ -45,7 +45,15 @@ memory-heavy families regardless. Default \code{1L} (serial, unchanged).}
 }
 \value{
 Invisibly, a named logical vector indicating which figure groups were
-attempted (\code{TRUE}) vs skipped (\code{FALSE}).
+attempted (\code{TRUE}) vs skipped (\code{FALSE}), with attribute
+\code{"failures"}: a data frame (\code{group}, \code{message}) with one
+row per figure, or set of figures, that an attempted group could not
+produce (a plot that failed, or an input artifact that is missing or
+unreadable). Each is also raised as a warning; zero rows when every figure
+was drawn. Figures a run has no data for by design (mobility figures of a
+single-location run, trajectories of a run with
+\code{capture_trajectories = FALSE}) are skipped with a message and are
+not failures.
 }
 \description{
 Reconstructs every \code{run_MOSAIC()} pipeline figure \strong{from the data

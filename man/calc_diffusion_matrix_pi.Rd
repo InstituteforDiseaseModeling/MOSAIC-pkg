@@ -31,7 +31,6 @@ or weight of location \eqn{j}. The diagonal of the output matrix is set to \code
 to be used conditionally alongside the departure probability \eqn{\tau_i}.
 }
 \examples{
-\dontrun{
 set.seed(123)
 D <- matrix(runif(100, 1, 10), nrow = 10)
 D <- (D + t(D)) / 2; diag(D) <- 0
@@ -39,6 +38,5 @@ N <- runif(10, 100, 1000)
 names(N) <- LETTERS[1:10]
 
 pi_mat <- calc_diffusion_matrix_pi(D, N, omega = 0.5, gamma = 2)
-}
 
 }

@@ -167,3 +167,31 @@ test_that("the suitability writers reference no undefined variables (catches cro
                                                               character(1), collapse = ","),
                                      collapse = "; ")))
 })
+
+test_that("a source panel under the home directory is recorded as ~/..., without the user name", {
+     # The manifest is committed to a public repository; a refit on a VM recorded
+     # the panel as /home/<user>/... in model/input/psi_suitability_config.json.
+     home <- path.expand("~")
+     skip_if(!nzchar(home) || home %in% c("~", "/"), "no usable home directory")
+     src <- file.path(home, "psi_panel", "cholera_country_weekly_suitability_data.csv")
+     prov <- MOSAIC:::.psi_manifest_provenance(source_csv = src, ac = list(),
+                                              arch_hp = list(), n_rw_steps = 1L)
+     expect_identical(prov$source_csv, "~/psi_panel/cholera_country_weekly_suitability_data.csv")
+     expect_identical(path.expand(prov$source_csv), src)
+
+     # A real file: the path round-trips and the fingerprint is the file's own,
+     # whether or not the temporary directory is under the home directory.
+     csv <- withr::local_tempfile(fileext = ".csv")
+     writeLines("iso_code,cases", csv)
+     prov <- MOSAIC:::.psi_manifest_provenance(source_csv = csv, ac = list(),
+                                              arch_hp = list(), n_rw_steps = 1L)
+     expect_identical(path.expand(prov$source_csv), csv)
+     expect_identical(prov$source_csv_md5, unname(tools::md5sum(csv)))
+
+     # Anything not strictly under the home directory is recorded as given.
+     tilde <- MOSAIC:::.mosaic_tilde_path
+     expect_identical(tilde(paste0(home, "_other/panel.csv")), paste0(home, "_other/panel.csv"))
+     expect_identical(tilde("data/panel.csv"), "data/panel.csv")
+     expect_identical(tilde("~/panel.csv"), "~/panel.csv")
+     expect_identical(tilde(NA_character_), NA_character_)
+})

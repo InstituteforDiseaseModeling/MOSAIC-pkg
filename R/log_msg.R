@@ -34,17 +34,19 @@
 #' @return Invisible NULL. Function is called for its side effects.
 #'
 #' @examples
-#' \dontrun{
 #' # Recommended: set the log file once at the start of a long-running
 #' # pipeline, then every helper's log_msg() call lands in the same file.
-#' options(MOSAIC.log_file = file.path(tempdir(), "run.log"))
-#' on.exit(options(MOSAIC.log_file = NULL), add = TRUE)
+#' log_file <- file.path(tempdir(), "run.log")
+#' options(MOSAIC.log_file = log_file)
 #'
 #' log_msg("Starting analysis")
 #' log_msg("Processing %d simulations with %d cores", 100, 8)
 #' log_warn("Worker %d failed: %s", 17L, "OOM")
-#' log_fatal("Aborting — convergence target unreachable")
-#' }
+#' log_fatal("Aborting - convergence target unreachable")
+#' readLines(log_file)
+#'
+#' options(MOSAIC.log_file = NULL)
+#' unlink(log_file)
 #'
 #' @export
 log_msg <- function(msg, ...) {
@@ -98,12 +100,10 @@ log_msg <- function(msg, ...) {
 #' @return Invisible NULL.
 #'
 #' @examples
-#' \dontrun{
 #' log_info("Calibration converged after %d batches", 12L)
 #' log_warn("Worker %d returned non-finite likelihood; dropping", 33L)
 #' log_error("client$gather() failed: %s", "ConnectionError")
 #' log_fatal("Best-seed sample_parameters failed; cannot continue")
-#' }
 #'
 #' @name severity_logging
 #' @export

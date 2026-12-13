@@ -15,7 +15,7 @@
 #' logit(0.8)   # Positive value
 #' logit(0.2)   # Negative value
 #'
-#' @seealso \code{\link{inv_logit}} for the inverse logit (logistic) function.
+#' @seealso \code{\link[stats]{plogis}} for the inverse logit (logistic) function.
 #'
 #' @export
 logit <- function(p) {

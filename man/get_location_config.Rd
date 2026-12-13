@@ -7,7 +7,7 @@
 get_location_config(iso, config = NULL)
 }
 \arguments{
-\item{iso}{Character vector of ISO3 country codes to extract (e.g., "ETH" or c("ETH", "KEN")).}
+\item{iso}{Character vector of location names to extract (e.g. "ETH", c("ETH", "KEN") or "MOZ_Cabo_Delgado"), matched exactly; a name not found is upper-cased, so ISO3 codes may be given in any case.}
 
 \item{config}{A configuration list object in the format of MOSAIC::config_default.
 If NULL, will use MOSAIC::config_default.}

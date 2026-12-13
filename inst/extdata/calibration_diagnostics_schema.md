@@ -1,9 +1,14 @@
 # MOSAIC output contract: summary.json schema 2 and calibration_diagnostics.json
 
-Versioned with the package (MOSAIC 1.5.1; installed at
+Versioned with the package (MOSAIC 2.0.0; installed at
 `system.file("extdata", "calibration_diagnostics_schema.md", package = "MOSAIC")`).
-It is sections 1-2 of the project's contract (`claude/plan_convergence/SCHEMA_v2.md`),
-including the 1.5.1 additions. Words, formulas, target templates and the
+It is sections 1-2 of the project's contract, `dev/specs/SCHEMA_v2.md` in the source
+repository (not installed; its sections 3-5 cover `run_state.json`, the control keys and
+clarifications for consumers), including the 1.5.1 additions and the optional 2.0.0 ones
+(`schema_revision` stays `"1.5.1"`: a file without them renders as before). "SPEC" is the
+convergence design, `dev/specs/SPEC_CONVERGENCE.md` in the source repository; "round 1",
+"round 2" and "round 3" mark changes made in the MOSAIC 1.4.0 red-team rounds (NEWS.md,
+MOSAIC 1.4.0). Words, formulas, target templates and the
 rich-text tokens of the `*_display` strings are defined in
 `inst/extdata/metric_glossary.yml` (its header documents its schema).
 A test checks that every field of a real calibration_diagnostics.json is named here.
@@ -43,7 +48,7 @@ A test checks that every field of a real calibration_diagnostics.json is named h
 | `khat_status` | string | e.g. `"0.12 (good)"`, `"undefined (weights nearly flat)"` |
 | `eta_star` | number or null | Largest η supported at the ESS target (diagnostic only since round 1) |
 | `eta_star_n_eff` | number or null | `eta_star × n_obs_scored` |
-| `flat_likelihood` | bool or null | TRUE iff `ess_untempered_frac >= status_thresholds$flat_ess_frac` (round 1; was `eta_star >= 0.999`); null when not assessable |
+| `flat_likelihood` | bool or null | TRUE iff `ess_untempered_frac >= status_thresholds$flat_ess_frac` and the untempered Kish ESS (`ess_untempered_frac × sims_used`) is at least 20 (round 2; round 1 had the share alone, before that `eta_star >= 0.999`); null when not assessed (fewer than two valid draws) |
 | `ess_growth_slope` | number or null | Log–log slope of ESS_all vs draws over the latter part of the run |
 | `sims_used` | integer | Valid draws used (finite likelihood); may be fewer than `n_simulations_successful` |
 | `sims_projected_for_target` | number or null | `sims_used × ess_all_target / ess_all` when the target is not met; null when met. Units: valid draws |
@@ -80,7 +85,8 @@ A test checks that every field of a real calibration_diagnostics.json is named h
   "run": {mosaic_version, locations[], n_locations, n_simulations, mode, posterior_weighting, coarsening_alpha, eta,
           n_obs_scored, burn_in_days, n_iterations, n_iter_ensemble, date_start, date_stop,
           n_simulations_requested, max_simulations_total, min_ensemble_members, max_ensemble_members,   # 1.5.1
-          central_method: {cases, deaths}, glossary_version},                                         # 1.5.1
+          central_method: {cases, deaths}, glossary_version,                                          # 1.5.1
+          score_start: {cases, deaths}},                                                              # 2.0.0, optional
   "status": {convergence_status, convergence_label, reasons[], flags[], flags_text, stopping_rule_met,
              checks: [{check, label, value, threshold_green, threshold_yellow, colour, reason,
                        key, operator, operator_yellow, value_display, threshold_green_display,          # 1.5.1
@@ -122,7 +128,8 @@ Field notes (added 2026-10-20 from the WS3 renderer):
 - `status.checks[].label` is the human-readable check name (e.g. "Ensemble ESS"); `check` is the id (`ess`, `mce`, `khat`, `informativeness`).
 - `status.flags_text` and `status.stopping_rule_met` mirror the summary.json fields of the same names (`stopping_rule_met` null in fixed mode).
 - `run.n_simulations` is the simulations attempted (valid draws are `sampling.sims_used`); round 2.
-- `kl_summary.withheld` counts parameters whose KL band is withheld because the ensemble ESS is below 100; round 2.
+- `run.score_start` (written since MOSAIC 2.0.0; optional): each channel's first scored day, `YYYY-MM-DD` (`.mosaic_resolve_score_window()`): `date_start` plus `burn_in_days`, or later when the run set `control$likelihood$score_start_cases` or `deaths_score_start`. The weekly rows before it have no model values. Page 3 of the report shades each channel's series up to it and says "not scored before" that date when it is later than the burn-in. A file without it (MOSAIC 1.9.1 and earlier, and upgraded files, which do not reconstruct it) is shaded over the burn-in alone.
+- `kl_summary.withheld` counts parameters without a KL band: the ensemble ESS is below 100, or the KL could not be computed (`kl` null, as for every parameter when the posterior weights' Kish ESS is below 20); round 2. Up to MOSAIC 1.9.1 it counted only the first, so a run whose KL could not be computed at all wrote 0.
 - `flat_likelihood` additionally requires an untempered Kish ESS >= 20 (round 2).
 - `kl_summary.band_edges` are the KL cut points (nats on the PIT scale) separating largely prior / partly informed / data informed.
 - `fit.table[].subset` is `"scored"` (the same days as the summary.json fit fields) or `"tier12"` (observed and reconstructed weeks only); round 1.
@@ -151,8 +158,8 @@ The report (`plot_model_calibration_report()`) reads only this file and `inst/ex
 - in a multi-location run, also one **all-locations** row per week and channel, `location` = `weekly_meta.all_locations_id` ("ALL", suffixed with "_" if a location already has that name): each trajectory's daily series is summed over the locations and then to the week, and summarised exactly as below, never by adding per-location lines; a day is scored only when every location is scored; its weeks start on Monday plus the locations' common offset, or Monday when they differ (`all_locations_week_offset`). The report's page 3 draws this row for a multi-location run; page 4 uses the per-location rows;
 - `scored` TRUE when all seven days are scored (finite observation and central line, the days of `fit.table`); `observed` is their total, **null when not scored**;
 - `predicted`, `lo50`, `hi50`, `lo95`, `hi95` null for a week touching the channel's unscored head (burn-in); otherwise from **weekly-summed trajectories**: each member × stochastic run's daily series is summed to the week, X_{r,w} = Σ_{t∈w} x_{r,t}, with trajectory weight v_r = w_p / S (member weight shared by its S runs; a trajectory missing a day that week is dropped and the rest renormalised). `predicted` is the weighted median (`central_method` "median") or weighted mean ("mean") of the **engine-level** totals (the daily central-line convention); the bounds are the weighted 2.5 / 25 / 75 / 97.5% quantiles (`weighted_quantiles()`) of the **observation-level** totals (the draws behind `cases_array` / `deaths_array`). `fit.weekly_meta` records `source` (`"trajectories"`), `central_method`, `intervals` per channel (`"observation"`, or `"engine"` for an ensemble without an observation model), `quantiles` and `week_start`.
-- `weekly_meta.source = "daily_sums"`: only an upgraded file (2.3) whose run did not persist its ensemble arrays; the model values are then weekly sums of the daily table (the all-locations row: the line only, no bands), so they differ slightly from what the run would have written; the report says so under the series.
+- `weekly_meta.source = "daily_sums"`: only an upgraded file (2.3) whose run did not persist its ensemble arrays; the model values are then weekly sums of the daily table (the all-locations row: the line only, no bands), so on sparse series they can differ markedly from what the run would have written (a sum of daily medians stays near zero; sums of daily bounds are not weekly intervals); the report says so under the series.
 
 ### 2.3 Older files
 
-`render_MOSAIC_figures()` (group `"convergence"`) upgrades a file without `schema_revision` before drawing (`.mosaic_upgrade_calibration_diagnostics()`): the run fields and thresholds from `1_inputs/control.json`, `fit.weekly` from `3_results/predictions/predictions_ensemble_*.csv` and the persisted ensemble (`2_calibration/ensemble_optimized.rds`, else `ensemble_candidate.rds`; trajectories when its arrays were persisted, as production sets `persist_ensemble_arrays = TRUE`), then the display fields by the same function the writer uses, so an upgraded 1.5.0 file equals what 1.5.1 writes for that run (tested). It **replaces** `calibration_diagnostics.json` (atomically), keeps the original byte for byte as `calibration_diagnostics.pre151.json` (never overwritten), leaves `run.mosaic_version` as the version that ran the calibration, and adds the `upgrade` block. `plot_model_calibration_report()` given an older file completes the display fields in memory (package-default thresholds when the file has none; the weekly series it holds, scored weeks only, labelled as such). Pre-1.4.0 runs keep the legacy notice.
+`render_MOSAIC_figures()` (group `"convergence"`) upgrades a file without `schema_revision` before drawing (`.mosaic_upgrade_calibration_diagnostics()`): the run fields and thresholds from `1_inputs/control.json`, `fit.weekly` from `3_results/predictions/predictions_ensemble_*.csv` and the persisted ensemble (`2_calibration/ensemble_optimized.rds`, else `ensemble_candidate.rds`; trajectories when its arrays were persisted, as production sets `persist_ensemble_arrays = TRUE`), then the display fields by the same function the writer uses, so an upgraded 1.5.0 file equals what 1.5.1 writes for that run (tested; `run.score_start`, written since 2.0.0, is not reconstructed). It **replaces** `calibration_diagnostics.json` (atomically), keeps the original byte for byte as `calibration_diagnostics.pre151.json` (never overwritten), leaves `run.mosaic_version` as the version that ran the calibration, and adds the `upgrade` block. `plot_model_calibration_report()` given an older file completes the display fields in memory (package-default thresholds when the file has none; the weekly series it holds, scored weeks only, labelled as such). Pre-1.4.0 runs keep the legacy notice.

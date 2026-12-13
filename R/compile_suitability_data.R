@@ -178,14 +178,9 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
                                     backfill_case_gaps = FALSE, backfill_max_weeks = 2L,
                                     backfill_method = "linear") {
 
-     requireNamespace('arrow')
-     requireNamespace('ISOweek')
-     requireNamespace('dplyr')
-     requireNamespace('tidyr')
-     requireNamespace('zoo')
-     requireNamespace('lubridate')
-     requireNamespace('rlang')
-     requireNamespace('slider')
+     # The MOSAIC country set, read by name below. Lazy-loaded data is not in
+     # the namespace, so a bare iso_codes_mosaic resolves only with MOSAIC attached.
+     iso_codes_mosaic <- MOSAIC::iso_codes_mosaic
 
      # Load climate data for all countries (weekly)
      message("Loading climate data...")
@@ -324,6 +319,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
 
      message(sprintf("After merge: %d observations, columns: %s",
                      nrow(d), paste(head(names(d), 10), collapse = ", ")))
+     .csd_warn_missing_climate(d, iso_codes_mosaic)
 
      # DA-01 build-time guard. Duplicate (iso_code, year, week) keys mean an
      # upstream processor has paired CALENDAR year with ISO week, which date-stamps
@@ -466,7 +462,8 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      # Leakage note: the global/per-country p99 anchors are full-window
      # statistics. For retrospective rolling-CV validation this is leakage; for
      # real-time forecasting there is no future to leak from. User has explicitly
-     # accepted this trade-off (see plan_data_pipeline_part_a.md).
+     # accepted this trade-off (recorded in a planning note that is not in this
+     # repository).
      # ========================================================================
      message("  - Adding per-capita rate and candidate response variables...")
 
@@ -1407,7 +1404,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      # Source the required-column list from the imputation function itself
      # so the gate cannot drift out of sync with the GAM contract as the
      # formula evolves.
-     gam_required <- MOSAIC:::.impute_flood_probability_required()
+     gam_required <- .impute_flood_probability_required()
      gam_missing  <- setdiff(gam_required, names(d))
      if (isTRUE(include_flood_prob) && length(gam_missing) == 0) {
 
@@ -1484,7 +1481,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      # emdat_cyclone_prob + emdat_cyclone_prob_12w_max (mirroring the flood
      # 12w_max). Gated on include_flood_prob (the hazard-imputation master
      # switch) and on the cyclone GAM's required columns being present.
-     cyc_required <- MOSAIC:::.impute_cyclone_probability_required()
+     cyc_required <- .impute_cyclone_probability_required()
      cyc_missing  <- setdiff(cyc_required, names(d))
      if (isTRUE(include_flood_prob) && length(cyc_missing) == 0) {
           message("Imputing cyclone probability with wind/coastal binomial GAM...")
@@ -1524,7 +1521,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
      # antecedent temp/precip deficit (concurrent spei_approx EXCLUDED to avoid
      # circular leakage). Emits drought_prob + drought_prob_26w_mean (slow
      # long-memory integrator).
-     drt_required <- MOSAIC:::.impute_drought_probability_required()
+     drt_required <- .impute_drought_probability_required()
      drt_missing  <- setdiff(drt_required, names(d))
      if (isTRUE(include_flood_prob) && length(drt_missing) == 0) {
           message("Imputing drought probability with teleconnection binomial GAM...")
@@ -1536,7 +1533,7 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
                output_col     = "drought_prob",
                integrator_col = "drought_prob_26w_mean",
                gam_train_stop = gam_train_stop,
-               climate_obs_stop = MOSAIC:::.drought_climate_obs_stop(PATHS),
+               climate_obs_stop = .drought_climate_obs_stop(PATHS),
                diagnostics    = TRUE,
                diag_dir       = diag_dir_drt,
                verbose        = TRUE
@@ -2095,4 +2092,19 @@ compile_suitability_data <- function(PATHS, cutoff, use_epidemic_peaks = FALSE,
           return(p_legacy)
      }
      p_cur
+}
+
+# Warn about MOSAIC locations absent from the merged panel. The panel is built
+# on the climate rows (merge(..., all.y = TRUE)), so a location with no climate
+# data drops out of it silently, and est_suitability() then predicts no psi for
+# it. Returns the missing codes invisibly (character(0) when none).
+#' @keywords internal
+#' @noRd
+.csd_warn_missing_climate <- function(d, iso_expected) {
+     missing <- sort(setdiff(iso_expected, unique(d$iso_code)))
+     if (length(missing) > 0L)
+          warning(sprintf(
+               "compile_suitability_data: no climate data for %d MOSAIC location(s): %s. They are absent from the suitability panel, so est_suitability() predicts no psi for them; check the climate parquet files in PATHS$DATA_CLIMATE.",
+               length(missing), paste(missing, collapse = ", ")), call. = FALSE)
+     invisible(missing)
 }

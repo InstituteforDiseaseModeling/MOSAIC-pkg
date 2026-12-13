@@ -22,12 +22,15 @@ and rewrites it with proper formatting (auto_unbox = TRUE).
 This is useful for cleaning up JSON files created without auto_unbox.
 }
 \examples{
-\dontrun{
+priors_file <- file.path(tempdir(), "priors.json")
+write_model_json(priors_default, priors_file, type = "priors")
+
 # Clean a priors file in place (creates .bak backup)
-clean_priors_json("priors.json")
+clean_priors_json(priors_file)
 
 # Clean to a new file without backup
-clean_priors_json("old_priors.json", "clean_priors.json", backup = FALSE)
-}
+clean_file <- file.path(tempdir(), "clean_priors.json")
+clean_priors_json(priors_file, clean_file, backup = FALSE)
+unlink(c(priors_file, paste0(priors_file, ".bak"), clean_file))
 
 }

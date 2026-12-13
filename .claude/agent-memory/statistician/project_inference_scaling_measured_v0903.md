@@ -12,7 +12,7 @@ saturated `pmin(delta,4)`/eta=0.5 -> `calc_model_ess` / `calc_is_diagnostics` /
 `weighted_quantiles`). Harness reproduced both run.logs exactly at full n (|B|=115,
 ESS_B=107.475, A=0.98574, CVw=0.56197, khat=73.8786, retained 95,344).
 Runs: `dugong:~/prod100k_v087` (40 loc x 100k) and
-`/Users/johngiles/MOSAIC/output/eth25k_v0903` (ETH x 25k). Report:
+`~/MOSAIC/output/eth25k_v0903` (ETH x 25k). Report:
 `MOSAIC-pkg/claude/review_inference/findings/SCALE.md`; scripts/figures in
 `.../review_inference/scratch/SCALE/`.
 

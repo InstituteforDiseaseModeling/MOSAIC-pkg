@@ -47,6 +47,7 @@ parallel without re-solving the coverage gap.
 
 **Tiering:** `skip_if_slow()` gates on `MOSAIC_RUN_SLOW_TESTS` (mirrors
 MOSAIC_RUN_INTEGRATION/MOSAIC_RUN_KERAS_TESTS); applied to the est_zeta_{1,2,ratio}
-prior-derivation tests (PNG-rendering, off hot path). Nightly schedule job sets it.
+prior-derivation tests (PNG-rendering, off hot path). Only a manual dispatch of R-CMD-check.yaml
+sets it (no nightly run since 2.0.0).
 
 See also [[project-testthat-runtime-profile]].

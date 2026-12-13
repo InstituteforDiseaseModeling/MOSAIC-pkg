@@ -6,7 +6,7 @@ metadata:
 ---
 
 Measured 2026-09-16 during the v0.84 deep review (STAT-A), on
-`/Users/johngiles/MOSAIC/output/psi_compare_{MOZ,KEN,ETH,COD,NGA}_nmme_3k/` (3000-sim
+`~/MOSAIC/output/psi_compare_{MOZ,KEN,ETH,COD,NGA}_nmme_3k/` (3000-sim
 single-country runs, 2026-06-26) plus live `run_simulation()` calls from each run's
 `config_medoid.json`. Scripts: `MOSAIC-pkg/claude/review_v084/scratch/STAT-A/exp*.R`.
 

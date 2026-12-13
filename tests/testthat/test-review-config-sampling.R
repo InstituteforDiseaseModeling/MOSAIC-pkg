@@ -193,3 +193,19 @@ test_that("a location NA draw with no config fallback stops and leaves the globa
                "Failed to sample parameter 'new_param'")
   expect_false(exists("failed_locations", envir = globalenv()))
 })
+
+test_that("an NA draw for a location parameter keeps the config value and warns once", {
+  cfg <- cfg_eth()
+  pri <- priors_default
+  pri$parameters_location$theta_j$location$ETH <- list(
+    distribution = "beta", parameters = list(shape1 = NA_real_, shape2 = 2))
+  rm(list = ls(MOSAIC:::.mosaic_once, pattern = "^location_prior_na_"),
+     envir = MOSAIC:::.mosaic_once)
+  # Up to MOSAIC 1.9.1 the fallback was reported only under verbose = TRUE, as a message
+  expect_warning(out <- sample_quiet(config = cfg, priors = pri, seed = 4),
+                 "location parameter 'theta_j' in ETH returned NA")
+  expect_identical(out$theta_j, cfg$theta_j)
+  expect_no_warning(out2 <- sample_quiet(config = cfg, priors = pri, seed = 5),
+                    message = "theta_j")
+  expect_identical(out2$theta_j, cfg$theta_j)
+})

@@ -1,9 +1,14 @@
 ---
 name: plots-gated-data-writes
-description: Full inventory of data artifacts (CSVs/objects) computed-or-written only under if(control$paths$plots) in run_MOSAIC tail + plot_* fns — the real surface for any viz/data-layer separation
+description: HISTORICAL (pre-0.52.0) - full inventory of data artifacts (CSVs/objects) computed-or-written only under if(control$paths$plots) in run_MOSAIC tail + plot_* fns — the real surface for any viz/data-layer separation
 metadata:
   type: project
 ---
+
+**HISTORICAL (pre-0.52.0).** 0.52.0 made these data writes unconditional (gated by `io`, not
+`plots`); 1.4.0 replaced `convergence_status.csv` with the calibration report; 2.0.0 removed
+`plot_model_convergence_status()` and `plot_model_ensemble(mask_final_deaths_step)`. Line numbers
+below predate all three.
 
 When auditing the run_MOSAIC post-calibration tail (R/run_MOSAIC.R:2233-3190) for data
 artifacts trapped behind `if(control$paths$plots)`, the COMPLETE set as of v0.50.0 is:

@@ -17,14 +17,14 @@ make_test_config <- function(N = 1000000L,
                              rho = 0.2,
                              chi_endemic = 0.5,
                              iota = 0.5,
-                             gamma_1 = 0.5) {
+                             gamma_1 = 0.5,
+                             gamma_2 = 0.5) {
   if (is.null(reported_cases)) {
     # 100 days, first 10 are zero, then 10 cases/day for a week
     reported_cases <- c(rep(0, 10), rep(10, 7), rep(5, 83))
   }
-  # gamma_1 is required by .moment_match_E_I's steady-state formula
-  # (E = Isym * gamma_1 / (sigma * iota)); without it the function falls
-  # back to prior ICs but the guard clause must still receive a numeric.
+  # gamma_1 and gamma_2 are required by .moment_match_E_I's flow-balance
+  # stocks; without them the function falls back to prior ICs.
   list(
     N_j_initial     = N,
     reported_cases  = reported_cases,
@@ -33,8 +33,17 @@ make_test_config <- function(N = 1000000L,
     chi_endemic     = chi_endemic,
     iota            = iota,
     gamma_1         = gamma_1,
+    gamma_2         = gamma_2,
     location_name   = "TST"
   )
+}
+
+# Helper: the engine's flow-balance E and I stocks for a constant reported rate
+# (daily per-tick probabilities -expm1(-rate), as in sim_params())
+flow_balance <- function(obs, sigma, rho, chi_endemic, iota, gamma_1, gamma_2) {
+  onsets <- obs * chi_endemic / (rho * sigma)
+  list(E = onsets / -expm1(-iota),
+       I = onsets * (sigma / -expm1(-gamma_1) + (1 - sigma) / -expm1(-gamma_2)))
 }
 
 # Helper: build a sampled_props matrix (single location)
@@ -94,7 +103,10 @@ test_that(".mosaic_validate_sampling_args warns if ic_moment_match is non-logica
 # 2. DETERMINISTIC MATH (.moment_match_E_I)
 # ===========================================================================
 
-test_that(".moment_match_E_I derives Isym from incidence new_sym/gamma_1 (v0.14.0)", {
+test_that(".moment_match_E_I sets E and total I to the engine's flow-balance stocks", {
+  # Before MOSAIC 1.9.2: E = new_sym/(sigma*iota) (continuous rate, 0.71x the
+  # engine's stock at iota 0.714) and I = new_sym/gamma_1, the symptomatic stock
+  # only, which the engine then split by sigma as if it were the total.
   cfg <- make_test_config(
     N = 1000000L,
     reported_cases = c(rep(0, 5), rep(100, 7), rep(50, 88)),
@@ -102,24 +114,57 @@ test_that(".moment_match_E_I derives Isym from incidence new_sym/gamma_1 (v0.14.
     rho = 0.2,
     chi_endemic = 0.4,
     iota = 0.3,
-    gamma_1 = 0.5
+    gamma_1 = 0.5,
+    gamma_2 = 0.8
   )
   props <- make_test_props()
 
   result <- MOSAIC:::.moment_match_E_I(cfg, props, "TST", verbose = FALSE)
 
-  # v0.14.0: reported = Binom(new_symptomatic, rho) / chi, so invert to the daily
-  # incidence then map to steady-state stocks (Isym = new_sym/gamma_1,
-  # E = new_sym/(sigma*iota)).
-  obs_week1 <- 100  # first 7 positive days are all 100
-  new_sym   <- obs_week1 * 0.4 / 0.2         # = 200 (incidence)
-  expected_I_count <- new_sym / 0.5          # Isym = new_sym/gamma_1 = 400
-  expected_E_count <- new_sym / (0.5 * 0.3)  # E = new_sym/(sigma*iota) = 1333.33
-  expected_prop_I <- expected_I_count / 1000000
-  expected_prop_E <- expected_E_count / 1000000
+  # First 7 positive days are all 100: onsets = 100 * 0.4 / (0.2 * 0.5) = 400/day
+  fb <- flow_balance(100, sigma = 0.5, rho = 0.2, chi_endemic = 0.4, iota = 0.3,
+                     gamma_1 = 0.5, gamma_2 = 0.8)
+  expect_equal(result[1, "E"] * 1e6, fb$E, tolerance = 1e-10)
+  expect_equal(result[1, "I"] * 1e6, fb$I, tolerance = 1e-10)
+  expect_equal(fb$E, 400 / -expm1(-0.3))
+  expect_equal(fb$I, 400 * (0.5 / -expm1(-0.5) + 0.5 / -expm1(-0.8)))
+})
 
-  expect_equal(result[1, "I"], expected_prop_I, tolerance = 1e-10)
-  expect_equal(result[1, "E"], expected_prop_E, tolerance = 1e-10)
+test_that(".moment_match_E_I E and I hold the engine's flow balance in a run_simulation() tick", {
+  # Engine check (expected mode, no transmission, deaths or vaccination): the
+  # seeded E produces the target onsets in the first tick, and with
+  # gamma_1 = gamma_2 (so the engine's sigma split of I_j_initial cannot matter)
+  # the seeded I loses as many to recovery as the onsets add.
+  sim <- MOSAIC::config_simulation_epidemic
+  sim$gamma_2 <- sim$gamma_1
+  obs <- 10
+  n_loc <- length(sim$location_name)
+  N <- sim$N_j_initial
+  cfg <- list(N_j_initial = N, location_name = sim$location_name,
+              reported_cases = matrix(obs, nrow = n_loc, ncol = 30),
+              sigma = sim$sigma, rho = sim$rho, chi_endemic = sim$chi_endemic,
+              iota = sim$iota, gamma_1 = sim$gamma_1, gamma_2 = sim$gamma_2)
+  props <- cbind(S = 1 - 3e-4, V1 = 0, V2 = 0, E = 1e-4, I = 1e-4, R = 1e-4)[rep(1, n_loc), , drop = FALSE]
+  rownames(props) <- sim$location_name
+  mm <- MOSAIC:::.moment_match_E_I(cfg, props, sim$location_name, verbose = FALSE)
+
+  fb <- flow_balance(obs, sim$sigma, sim$rho, sim$chi_endemic, sim$iota, sim$gamma_1, sim$gamma_2)
+  E0 <- round(mm[, "E"] * N)
+  I0 <- round(mm[, "I"] * N)
+  expect_true(all(abs(E0 - fb$E) <= 1))
+  expect_true(all(abs(I0 - fb$I) <= 1))
+
+  sim$beta_j0_hum[] <- 0; sim$beta_j0_env[] <- 0
+  sim$nu_1_jt[] <- 0; sim$nu_2_jt[] <- 0; sim$mu_jt[] <- 0
+  sim$b_jt[] <- 0; sim$d_jt[] <- 0
+  sim$V1_j_initial[] <- 0L; sim$V2_j_initial[] <- 0L; sim$R_j_initial[] <- 0L
+  sim$E_j_initial <- as.integer(E0); sim$I_j_initial <- as.integer(I0)
+  sim$S_j_initial <- as.integer(N - E0 - I0)
+  r <- run_simulation(sim, seed = 1L, quiet = TRUE, rng = "expected")$results
+  I1 <- r$Isym[, 1] + r$Iasym[, 1]
+  onsets_tick0 <- I1 - I0 * exp(-sim$gamma_1)
+  expect_true(all(abs(onsets_tick0 - fb$E * -expm1(-sim$iota)) <= 1))
+  expect_true(all(abs(I1 - I0) <= 1))
 })
 
 test_that(".moment_match_E_I normalizes compartments to sum to 1", {
@@ -156,9 +201,9 @@ test_that(".moment_match_E_I adjusts S as residual", {
   expect_equal(result[1, "S"], expected_S, tolerance = 1e-12)
 })
 
-test_that(".moment_match_E_I uses first positive observation window", {
-  # 50 leading zeros, then cases start at day 51
-  cases <- c(rep(0, 50), rep(200, 7), rep(100, 43))
+test_that(".moment_match_E_I uses the first positive week within the first 28 days", {
+  # 20 leading zeros, then cases start at day 21
+  cases <- c(rep(0, 20), rep(200, 7), rep(100, 73))
   cfg <- make_test_config(
     reported_cases = cases,
     sigma = 0.25,
@@ -170,12 +215,25 @@ test_that(".moment_match_E_I uses first positive observation window", {
 
   result <- MOSAIC:::.moment_match_E_I(cfg, props, "TST", verbose = FALSE)
 
-  # obs_week1 should be 200 (first 7 positive days); gamma_1 = 0.5 (default)
-  new_sym    <- 200 * 0.5 / 0.4           # = 250 (incidence)
-  expected_I <- new_sym / 0.5             # Isym = new_sym/gamma_1 = 500
-  expected_prop_I <- expected_I / 1000000
+  # obs_week1 is 200 (the first 7 positive days)
+  fb <- flow_balance(200, sigma = 0.25, rho = 0.4, chi_endemic = 0.5, iota = 0.2,
+                     gamma_1 = 0.5, gamma_2 = 0.5)
+  expect_equal(result[1, "I"] * 1e6, fb$I, tolerance = 1e-10)
+  expect_equal(result[1, "E"] * 1e6, fb$E, tolerance = 1e-10)
+})
 
-  expect_equal(result[1, "I"], expected_prop_I, tolerance = 1e-10)
+test_that(".moment_match_E_I keeps the prior E/I when the first case comes after 28 days", {
+  # Before MOSAIC 1.9.2 the first positive anywhere in the series anchored the
+  # match, so a location quiet at t0 was seeded from an outbreak months later.
+  cases <- c(rep(0, 59), rep(200, 7), rep(100, 34))   # first positive on day 60
+  cfg <- make_test_config(reported_cases = cases)
+  props <- make_test_props(E = 0.001, I = 0.002)
+
+  result <- MOSAIC:::.moment_match_E_I(cfg, props, "TST", verbose = FALSE)
+
+  expect_identical(result[1, "E"], props[1, "E"])
+  expect_identical(result[1, "I"], props[1, "I"])
+  expect_identical(result, props)
 })
 
 test_that(".moment_match_E_I handles partial first week (< 7 positive days)", {
@@ -193,17 +251,16 @@ test_that(".moment_match_E_I handles partial first week (< 7 positive days)", {
 
   result <- MOSAIC:::.moment_match_E_I(cfg, props, "TST", verbose = FALSE)
 
-  # obs_week1 = mean(80, 100, 120) = 100; gamma_1 = 0.5 (default)
-  new_sym    <- 100 * 0.5 / 0.2           # = 250 (incidence)
-  expected_I <- new_sym / 0.5             # Isym = new_sym/gamma_1 = 500
-  expected_prop_I <- expected_I / 1000000
-
-  expect_equal(result[1, "I"], expected_prop_I, tolerance = 1e-10)
+  # obs_week1 = mean(80, 100, 120) = 100
+  fb <- flow_balance(100, sigma = 0.5, rho = 0.2, chi_endemic = 0.5, iota = 0.5,
+                     gamma_1 = 0.5, gamma_2 = 0.5)
+  expect_equal(result[1, "I"] * 1e6, fb$I, tolerance = 1e-10)
 })
 
-test_that(".moment_match_E_I reproduces the v0.14.0 reporting identity", {
-  # v0.14.0: reported = Binom(new_symptomatic, rho)/chi with new_symptomatic =
-  # gamma_1 * Isym at steady state, so (gamma_1 * Isym) * rho / chi ≈ obs_week1.
+test_that(".moment_match_E_I reproduces the engine's reporting identity", {
+  # The engine reports rho * new_symptomatic / chi, and new_symptomatic is the
+  # sigma share of E's daily progression E * -expm1(-iota), so the seeded E
+  # reports at the observed rate.
   cfg <- make_test_config(
     N = 10000000L,
     reported_cases = c(rep(0, 5), rep(500, 7), rep(200, 88)),
@@ -217,12 +274,12 @@ test_that(".moment_match_E_I reproduces the v0.14.0 reporting identity", {
 
   result <- MOSAIC:::.moment_match_E_I(cfg, props, "TST", verbose = FALSE)
 
-  # Reconstruct incidence from the seeded Isym stock, then the reported rate.
-  I_count <- result[1, "I"] * 10000000
-  est_t1  <- (0.5 * I_count) * 0.15 / 0.6   # (gamma_1 * Isym) * rho / chi
+  # Reconstruct the reported rate from the seeded E stock.
+  E_count <- result[1, "E"] * 10000000
+  est_t1  <- (0.3 * E_count * -expm1(-0.4)) * 0.15 / 0.6
   obs_week1 <- 500  # all 7 positive days are 500
 
-  expect_equal(est_t1, obs_week1, tolerance = 0.01)
+  expect_equal(est_t1, obs_week1, tolerance = 1e-10)
 })
 
 
@@ -307,10 +364,10 @@ test_that(".moment_match_E_I preserves E/I ratio when cap triggers", {
 
   result <- MOSAIC:::.moment_match_E_I(cfg, props, "TST", verbose = FALSE)
 
-  # Steady-state E/Isym ratio (v0.30.40 fix): gamma_1 / (sigma * iota)
-  # With gamma_1 = 0.5, sigma = 0.01, iota = 0.4: ratio = 125.
-  # Scaling preserves the ratio when the 10% cap triggers.
-  expected_ratio <- 0.5 / (0.01 * 0.4)
+  # Flow-balance E/I ratio, preserved when the 10% cap scales both down
+  fb <- flow_balance(10000, sigma = 0.01, rho = 0.01, chi_endemic = 0.5, iota = 0.4,
+                     gamma_1 = 0.5, gamma_2 = 0.5)
+  expected_ratio <- fb$E / fb$I
   ratio <- result[1, "E"] / result[1, "I"]
   expect_equal(ratio, expected_ratio, tolerance = 1e-6)
 })

@@ -140,8 +140,10 @@ with median, p90 and max.}
 weights), \code{ess_untempered_frac} (that ESS / valid draws),
 \code{n_tied_max} (valid draws tied at the best log-likelihood) and
 \code{flat_ess_frac} (the threshold). \code{flat} is
-\code{ess_untempered_frac >= flat_ess_frac}, \code{NA} when not
-assessable (fewer than \code{1 / flat_ess_frac} valid draws).}
+\code{ess_untempered_frac >= flat_ess_frac} with \code{ess_untempered}
+at least 20 (the rule of \code{\link{calc_convergence_status}}: on a
+small run a collapsed likelihood reaches the share), \code{NA} when not
+assessed (fewer than two valid draws).}
 \item{\code{eta_star}}{A diagnostic only (since red-team round 1): the
 largest \eqn{\eta \le 1} at which the Kish ESS over all draws still
 reaches the ESS_all target (\code{ess_best_target / best_subset_ratio}),

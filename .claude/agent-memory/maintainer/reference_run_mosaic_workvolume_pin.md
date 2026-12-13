@@ -1,6 +1,6 @@
 ---
 name: run-mosaic-workvolume-pin
-description: The ONLY way to pin run_MOSAIC() to an exact simulation count is control$calibration$n_simulations (FIXED mode) — min/max_batches_adaptive and target_r2_adaptive do NOT bound total sims
+description: The ONLY way to pin run_MOSAIC() to an exact simulation count is control$calibration$n_simulations (FIXED mode); the adaptive knobs do NOT bound total sims (max_batches_adaptive and target_r2_adaptive were retired in 1.4.0)
 metadata:
   type: reference
 ---
@@ -16,7 +16,8 @@ adaptive knobs. That does not work.
 - Caveat (from [[coiled-longrun-psock]] territory): FIXED mode loses a whole un-gathered batch if the
   process dies; AUTO checkpoints per batch.
 
-**Why the adaptive knobs don't pin:**
+**Why the adaptive knobs didn't pin (v0.69.1 internals: 1.4.0 replaced this loop with the convergence-status
+stop that CLAUDE.md describes, and 2.0.0 removed `calc_bookend_batch_size()`):**
 - The loop break is `if (state$converged || state$total_sims_run >= max_simulations_total) break`
   (`R/run_MOSAIC.R:1286`).
 - `state$converged <- TRUE` comes solely from `prop_converged >= control$targets$ESS_param_prop`,

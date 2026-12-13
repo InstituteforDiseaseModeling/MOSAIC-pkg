@@ -8,7 +8,7 @@
 # FEATURES:
 # - Loops over all 40 countries in iso_codes_mosaic
 # - Each country runs as separate calibration (single-location)
-# - Automatic resume detection (skips completed countries)
+# - Automatic resume (skips completed countries, resumes interrupted ones)
 # - Robust error handling (one failure doesn't stop others)
 # - Progress tracking with detailed logging
 # - Summary statistics at completion
@@ -30,13 +30,21 @@
 #   A country is complete -- and skipped -- only when
 #   3_results/summary.json exists. run_MOSAIC() writes it last, after the
 #   ensemble and figures, so it is the canonical completion marker.
-#   A directory holding 2_calibration/samples.parquet but no summary.json
-#   crashed AFTER the per-sim shards were combined (and deleted). run_MOSAIC()
-#   cannot resume that state (resume = TRUE is rejected once samples.parquet
-#   exists with no shards behind it), so the country is flagged in the log and
-#   the summary table and rerun fresh. Any other incomplete directory is also
-#   rerun fresh. To force a re-run of a complete country, delete its directory
-#   or set FORCE_RERUN.
+#   Any other existing directory is resumed: run_MOSAIC(resume = TRUE) with
+#   clean_output = FALSE, so nothing is deleted.
+#   - Killed while sampling: sampling continues from the per-simulation shards
+#     in 2_calibration/samples.
+#   - Killed after sampling (2_calibration/samples.parquet and the sampling
+#     marker 2_calibration/state/sampling_complete.rds, but no summary.json):
+#     sampling is skipped and post-calibration restarts from samples.parquet
+#     (MOSAIC 1.5.0 and later).
+#   A samples.parquet without the sampling marker was combined by a MOSAIC
+#   release before 1.5.0 and cannot be resumed; that country is flagged in the
+#   log and the summary table and rerun fresh.
+#   Resuming requires the config, priors and control of the interrupted run:
+#   run_MOSAIC() stops on a mismatch and the country is reported FAILED. After
+#   changing CONTROL_SETTINGS or the inputs, delete the country's directory or
+#   set FORCE_RERUN = TRUE, which also reruns complete countries fresh.
 #
 # OUTPUT STRUCTURE:
 #   ~/MOSAIC/output/{ISO_CODE}/        # Per-country output
@@ -112,7 +120,7 @@ CONTROL_SETTINGS <- list(
 
   # I/O
   io_preset = "fast",           # I/O compression preset
-  clean_output = TRUE,          # Clean temporary files
+  clean_output = TRUE,          # Wipe the country directory before a fresh run (never when resuming)
 
   # Logging
   verbose = TRUE                # Verbose output
@@ -132,9 +140,10 @@ log_message <- function(msg, log_file) {
 #'
 #' "complete": 3_results/summary.json exists (written last by run_MOSAIC).
 #' "crashed_after_combine": 2_calibration/samples.parquet exists but
-#'   summary.json does not -- the run died after combining (and deleting) its
-#'   shards. Not resumable; must be rerun fresh.
-#' "incomplete": the directory exists but neither marker does.
+#'   summary.json does not -- the run died after sampling, in post-calibration.
+#'   Resumable when the sampling marker exists (see sampling_marker_exists()).
+#' "incomplete": the directory exists but neither file does -- the run died
+#'   while sampling (or before). Resumable from its shards.
 #' "absent": no directory.
 country_run_state <- function(dir_output) {
   if (!dir.exists(dir_output)) return("absent")
@@ -143,6 +152,12 @@ country_run_state <- function(dir_output) {
   if (file.exists(file.path(dir_output, "2_calibration", "samples.parquet")))
     return("crashed_after_combine")
   "incomplete"
+}
+
+#' TRUE when sampling finished under MOSAIC 1.5.0 or later, whose marker lets
+#' run_MOSAIC(resume = TRUE) restart post-calibration from samples.parquet.
+sampling_marker_exists <- function(dir_output) {
+  file.exists(file.path(dir_output, "2_calibration", "state", "sampling_complete.rds"))
 }
 
 #' Get directory size in GB
@@ -242,9 +257,9 @@ for (i in seq_along(COUNTRIES)) {
 
   # Progress header
   progress_msg <- sprintf(
-    "\n==============================================================================\n",
-    "Country %d/%d: %s\n",
-    "==============================================================================\n",
+    paste0("\n==============================================================================\n",
+           "Country %d/%d: %s\n",
+           "==============================================================================\n"),
     i, length(COUNTRIES), iso
   )
   log_message(progress_msg, master_log_file)
@@ -270,15 +285,24 @@ for (i in seq_along(COUNTRIES)) {
     next
   }
 
+  # Resume an interrupted run rather than wiping it; see RESUME BEHAVIOR above.
   rerun_note <- NA_character_
-  if (run_state == "crashed_after_combine") {
-    rerun_note <- paste0("previous run crashed after combining shards ",
-                         "(samples.parquet, no summary.json); rerun fresh")
+  resume_run <- !FORCE_RERUN && run_state %in% c("crashed_after_combine", "incomplete")
+  if (resume_run && run_state == "crashed_after_combine" && !sampling_marker_exists(dir_output)) {
+    resume_run <- FALSE
+    rerun_note <- paste0("previous run combined its shards under MOSAIC < 1.5.0 ",
+                         "(samples.parquet, no sampling marker); rerun fresh")
     log_message(sprintf(paste0(
-      "   WARNING: %s crashed after its shards were combined: ",
-      "2_calibration/samples.parquet exists but 3_results/summary.json does not.\n",
+      "   WARNING: %s stopped after its shards were combined by a MOSAIC release before 1.5.0 ",
+      "(2_calibration/samples.parquet without 2_calibration/state/sampling_complete.rds).\n",
       "   run_MOSAIC() cannot resume this state; rerunning fresh.\n"), iso),
       master_log_file)
+  } else if (resume_run) {
+    rerun_note <- if (run_state == "crashed_after_combine")
+      "resumed: post-calibration restarted from samples.parquet" else
+      "resumed: sampling continues from any shards already written"
+    log_message(sprintf("   %s has an interrupted run; resuming it (%s).\n", iso,
+                        sub("^resumed: ", "", rerun_note)), master_log_file)
   }
 
   # Create output directory
@@ -330,7 +354,7 @@ for (i in seq_along(COUNTRIES)) {
     control$predictions$n_iter_ensemble <- CONTROL_SETTINGS$n_iter_ensemble
 
     # I/O and paths
-    control$paths$clean_output <- CONTROL_SETTINGS$clean_output
+    control$paths$clean_output <- if (resume_run) FALSE else CONTROL_SETTINGS$clean_output
     control$io <- mosaic_io_presets(CONTROL_SETTINGS$io_preset)
     control$logging$verbose <- CONTROL_SETTINGS$verbose
 
@@ -340,7 +364,8 @@ for (i in seq_along(COUNTRIES)) {
       dir_output = dir_output,
       config = config,
       priors = priors,
-      control = control
+      control = control,
+      resume = resume_run
     )
 
     log_message("   Calibration completed successfully\n", master_log_file)

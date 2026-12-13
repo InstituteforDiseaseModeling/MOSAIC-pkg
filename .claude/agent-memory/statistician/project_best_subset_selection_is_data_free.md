@@ -6,7 +6,7 @@ metadata:
 ---
 
 The best-subset selection rule contains **no free response to the data**. Verified @ v0.90.3 on
-ETH 25,000 draws (local `/Users/johngiles/MOSAIC/output/eth25k_v0903/`) and 40-loc 100,000
+ETH 25,000 draws (local `~/MOSAIC/output/eth25k_v0903/`) and 40-loc 100,000
 draws (`dugong:~/prod100k_v087/`).
 
 **Why:** both runs wrote *bit-identical* `subset_selection_summary.csv` metrics
@@ -46,6 +46,6 @@ they are functions of `ESS_best` alone. Read `ess_is_all` / `khat_all` from `sum
 instead (`calc_is_diagnostics()`, computed but NOT gated). Before attributing any run-to-run
 difference to the subset rule, check whether `|B|` moved — if `ESS_best` is unchanged it did not.
 
-Full report: `/Users/johngiles/MOSAIC/MOSAIC-pkg/claude/review_inference/findings/SUBSET.md`;
+Full report: `~/MOSAIC/MOSAIC-pkg/claude/review_inference/findings/SUBSET.md`;
 scripts `.../review_inference/scratch/SUBSET/`. See also
 [[project_subset_weights_do_no_work]] and [[project_weighting_stack_measured_v085]].

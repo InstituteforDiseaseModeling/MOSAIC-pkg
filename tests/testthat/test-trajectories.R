@@ -259,6 +259,29 @@ test_that("plot_model_trajectories renders for multi-location (n_loc = 3)", {
   }
 })
 
+# The subtitle was one 230-character line and ran off the right of the
+# 8.5 in page (shelf review 2026-12, DOC-8).
+test_that("the trajectories subtitle fits the page width", {
+  skip_if_not_installed("ggplot2")
+  local_null_device()
+  fx <- .make_fixture(n_loc = 1L)
+  saved <- list()
+  testthat::local_mocked_bindings(
+    ggsave = function(filename, plot, width, ...) {
+      saved[[length(saved) + 1L]] <<- list(plot = plot, width = width)
+      invisible(filename)
+    },
+    .package = "ggplot2"
+  )
+  plot_model_trajectories(fx, location = "AAA", output_dir = withr::local_tempdir(),
+                          verbose = FALSE)
+  expect_length(saved, 2L)
+  g <- ggplot2::ggplotGrob(saved[[1]]$plot)
+  sub <- g$grobs[[which(g$layout$name == "subtitle")]]
+  expect_lt(grid::convertWidth(grid::grobWidth(sub), "in", valueOnly = TRUE),
+            saved[[1]]$width - 0.3)
+})
+
 test_that("plot_model_trajectories errors on unknown location", {
   fx <- .make_fixture(n_loc = 1L)
   expect_error(plot_model_trajectories(fx, location = "ZZZ",

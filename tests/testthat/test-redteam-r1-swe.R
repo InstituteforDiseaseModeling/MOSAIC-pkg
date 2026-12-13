@@ -1,6 +1,9 @@
-# MOSAIC 1.4.0 red team round 1: pipeline, reporting and consumer fixes
-# (claude/redteam/ROUND1_DECISIONS.md, the "swe" items). The stub runs use
-# helper-stub-run.R and skip on CRAN.
+# MOSAIC 1.4.0 red team round 1: pipeline, reporting and consumer fixes (the
+# "swe" items of the round-1 decision record, a working file that is not in the
+# repository; NEWS.md summarises them under MOSAIC 1.4.0, "Red team round 1").
+# C2, C14, D11, P10 and R14 in test names are that record's finding numbers;
+# SWE-3 is a later (2.0.0) review finding. The stub runs use helper-stub-run.R
+# and skip on CRAN.
 
 test_that("a run with fewer than two valid draws gets a RED status and both diagnostics JSONs (C2)", {
   skip_on_cran()
@@ -8,6 +11,13 @@ test_that("a run with fewer than two valid draws gets a RED status and both diag
   local_test_root()
   d <- withr::local_tempdir()
   .stub_run_mosaic(d, mode = "fixed", n_sims = 40L, ll_mode = "onegood")
+  # The batch line counts only finite likelihoods as successes; it called all
+  # 40 written rows successful (2026-12 shelf review, round 2).
+  bl <- grep("Fixed batch complete", readLines(file.path(d, "run.log"), warn = FALSE),
+             fixed = TRUE, value = TRUE)
+  expect_length(bl, 1L)
+  expect_true(endsWith(bl, paste0(": 1/40 simulations with a finite likelihood (2.5%), ",
+                                  "39 with a non-finite likelihood, 0 failed")))
   sm <- jsonlite::read_json(file.path(d, "3_results", "summary.json"))
   expect_identical(sm$convergence_status, "red")
   expect_identical(sm$convergence_label, "Run failed: no usable draws")   # round 3: never "more simulations"
@@ -24,6 +34,148 @@ test_that("a run with fewer than two valid draws gets a RED status and both diag
   # the report is the real report, not the pre-1.4.0 notice
   expect_message(MOSAIC:::.mosaic_render_calibration_report(d, file.path(d, "fig"), verbose = TRUE),
                  "Calibration report \\([0-9]+ pages\\)")
+})
+
+test_that("a run with no valid draw writes the RED summary and diagnostics, and resumes to them", {
+  # With no ensemble member, calc_model_posterior_distributions() stopped with
+  # "No rows found in quantiles file" before either JSON was written, on a
+  # fresh run and on resume = TRUE alike (2026-12 shelf review, SWE-1).
+  skip_on_cran()
+  skip_if_not_installed("arrow")
+  local_test_root()
+  check_red <- function(d) {
+    sm <- jsonlite::read_json(file.path(d, "3_results", "summary.json"))
+    expect_identical(sm$convergence_status, "red")
+    expect_identical(sm$convergence_label, "Run failed: no usable draws")
+    expect_match(sm$convergence_reasons[[1]], "^the run failed: only 0 of 30 simulations")
+    cd <- jsonlite::read_json(file.path(d, "3_results", "calibration_diagnostics.json"))
+    expect_identical(cd$status$convergence_status, "red")
+  }
+  d <- withr::local_tempdir()
+  .stub_run_mosaic(d, mode = "fixed", n_sims = 30L, ll_mode = "allfail")
+  check_red(d)
+  # The log gives the empty ensemble as 0 members, not "NA members" (follow-up 4).
+  lg <- readLines(file.path(d, "run.log"), warn = FALSE)
+  expect_true(any(grepl("Ensemble: 0 members (0 unique)", lg, fixed = TRUE)))
+  expect_true(any(grepl("\\(ESS_all NA of [0-9,]+, 0 members\\)", lg)))
+  expect_false(any(grepl("NA member", lg, fixed = TRUE)))
+  # resume = TRUE on the finished run is the completed-run no-op
+  expect_no_error(.stub_run_mosaic(d, mode = "fixed", n_sims = 30L, ll_mode = "allfail", resume = TRUE))
+  check_red(d)
+
+  # A run killed after sampling finished resumes at post-calibration to the same outputs.
+  d2 <- withr::local_tempdir()
+  kill <- function(...) stop(structure(class = c("mosaic_test_kill", "condition"),
+                                       list(message = "test kill", call = NULL)))
+  killed <- tryCatch(
+    testthat::with_mocked_bindings(
+      .stub_run_mosaic(d2, mode = "fixed", n_sims = 30L, ll_mode = "allfail"),
+      calc_model_posterior_quantiles = kill, .package = "MOSAIC"),
+    mosaic_test_kill = function(c) c)
+  expect_s3_class(killed, "mosaic_test_kill")
+  expect_true(file.exists(file.path(d2, "2_calibration", "state", "sampling_complete.rds")))
+  expect_false(file.exists(file.path(d2, "3_results", "summary.json")))
+  .stub_run_mosaic(d2, mode = "fixed", n_sims = 30L, ll_mode = "allfail", resume = TRUE)
+  check_red(d2)
+})
+
+test_that("an adaptive run in which every simulation fails stops after min_batches_adaptive batches (SWE-3)", {
+  # With no finite likelihood the convergence check was skipped, so no history
+  # entry was made and the stopping rule could never be met: the run went on to
+  # max_simulations_total (420 draws in 7 batches here), and the engine's error
+  # was nowhere in the log (2026-12 shelf review, SWE-3).
+  skip_on_cran()
+  skip_if_not_installed("arrow")
+  local_test_root()
+  engine_error <- "Simulation 1 iteration 1 model run failed: stub engine: every simulation fails"
+  check_stopped <- function(d) {
+    smp <- arrow::read_parquet(file.path(d, "2_calibration", "samples.parquet"))
+    expect_identical(nrow(smp), 180L)                       # 3 batches of 60
+    expect_false(any(is.finite(smp$likelihood)))
+    sm <- jsonlite::read_json(file.path(d, "3_results", "summary.json"))
+    expect_identical(sm$convergence_status, "red")
+    expect_identical(sm$convergence_label, "Run failed: no usable draws")
+    expect_match(sm$convergence_reasons[[1]], "^the run failed: only 0 of 180 simulations")
+    expect_false("budget_cap_reached" %in% unlist(sm$convergence_flags))
+    lg <- readLines(file.path(d, "run.log"), warn = FALSE)
+    stop_line <- grep("Sampling stopped after 3 batches", lg, fixed = TRUE, value = TRUE)
+    expect_length(stop_line, 1L)
+    expect_match(stop_line, paste0("First worker error: ", engine_error), fixed = TRUE)
+    expect_true(any(grepl(paste0("No simulation has a finite likelihood: the posterior is undefined and ",
+                                 "no ensemble is built. First worker error: ", engine_error), lg, fixed = TRUE)))
+    expect_false(any(grepl("Budget cap reached", lg, fixed = TRUE)))
+    # Each batch line said "60/60 successful (100.0%)" (round 2).
+    bl <- grep("Batch [0-9]+ complete", lg, value = TRUE)
+    expect_length(bl, 3L)
+    expect_true(all(endsWith(bl, paste0(": 0/60 simulations with a finite likelihood (0.0%), ",
+                                        "60 with a non-finite likelihood, 0 failed"))))
+  }
+  d <- withr::local_tempdir()
+  .stub_run_mosaic(d, mode = "auto", ll_mode = "allfail")
+  check_stopped(d)
+
+  # Killed after the third batch's checkpoint: the resumed run stops before
+  # simulating more, and quotes the error the first session recorded.
+  d2 <- withr::local_tempdir()
+  save_checkpoint <- MOSAIC:::.mosaic_save_checkpoint
+  n_saved <- 0L
+  killed <- tryCatch(
+    testthat::with_mocked_bindings(
+      .stub_run_mosaic(d2, mode = "auto", ll_mode = "allfail"),
+      .mosaic_save_checkpoint = function(state, checkpoint_file) {
+        save_checkpoint(state, checkpoint_file)
+        n_saved <<- n_saved + 1L
+        if (n_saved == 3L) stop(structure(class = c("mosaic_test_kill", "condition"),
+                                          list(message = "test kill", call = NULL)))
+        invisible(checkpoint_file)
+      }, .package = "MOSAIC"),
+    mosaic_test_kill = function(c) c)
+  expect_s3_class(killed, "mosaic_test_kill")
+  expect_false(file.exists(file.path(d2, "3_results", "summary.json")))
+  .stub_run_mosaic(d2, mode = "auto", ll_mode = "allfail", resume = TRUE)
+  check_stopped(d2)
+})
+
+test_that("a fixed run resumed after its batch quotes the error its first session recorded (SWE-3)", {
+  skip_on_cran()
+  skip_if_not_installed("arrow")
+  local_test_root()
+  d <- withr::local_tempdir()
+  killed <- tryCatch(
+    testthat::with_mocked_bindings(
+      .stub_run_mosaic(d, mode = "fixed", n_sims = 30L, ll_mode = "allfail"),
+      .mosaic_flag_results = function(...) stop(structure(class = c("mosaic_test_kill", "condition"),
+                                                          list(message = "test kill", call = NULL))),
+      .package = "MOSAIC"),
+    mosaic_test_kill = function(c) c)
+  expect_s3_class(killed, "mosaic_test_kill")
+  expect_false(file.exists(file.path(d, "2_calibration", "state", "sampling_complete.rds")))
+  unlink(file.path(d, "run.log"))
+  .stub_run_mosaic(d, mode = "fixed", n_sims = 30L, ll_mode = "allfail", resume = TRUE)
+  lg <- readLines(file.path(d, "run.log"), warn = FALSE)
+  expect_true(any(grepl("Nothing to do: all 30 simulations already complete", lg, fixed = TRUE)))
+  expect_true(any(grepl(paste0("no ensemble is built. First worker error: Simulation 1 iteration 1 model ",
+                               "run failed: stub engine: every simulation fails"), lg, fixed = TRUE)))
+})
+
+test_that("a run whose every parameter draw fails stops quoting the worker's error (SWE-3)", {
+  # No simulation writes a row, so there is nothing to combine; the run used
+  # to stop with "No simulation results to process in: <dir>" and no cause.
+  skip_on_cran()
+  skip_if_not_installed("arrow")
+  local_test_root()
+  d <- withr::local_tempdir()
+  expect_error(
+    testthat::with_mocked_bindings(
+      .stub_run_mosaic(d, mode = "fixed", n_sims = 20L),
+      sample_parameters = function(...) stop("prior draw rejected"), .package = "MOSAIC"),
+    paste0("No simulation produced a result in .*First worker error: Simulation 1 failed during ",
+           "parameter sampling: prior draw rejected"))
+  bl <- grep("Fixed batch complete", readLines(file.path(d, "run.log"), warn = FALSE),
+             fixed = TRUE, value = TRUE)
+  expect_length(bl, 1L)
+  expect_true(endsWith(bl, paste0(": 0/20 simulations with a finite likelihood (0.0%), ",
+                                  "0 with a non-finite likelihood, 20 failed")))
 })
 
 test_that("calibration_diagnostics.json is assembled when no parameter varies or there is no status (C2)", {

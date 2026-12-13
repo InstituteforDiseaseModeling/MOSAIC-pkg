@@ -135,7 +135,7 @@ sim_args <- list(
      chi_epidemic     = 0.75,      # PPV during epidemic periods
      epidemic_threshold = 0.0001,  # Isym/N prevalence above which reported cases use chi_epidemic
      rho              = 0.52,
-     rho_deaths       = 0.42,      # Death detection rate (laser-cholera#49; mean of informative Beta(36.95, 51.02))
+     rho_deaths       = 0.42,      # Death detection rate (mean of the informative Beta(36.95, 51.02) prior)
      sigma            = 0.24,
      delta_reporting_cases  = 0,   # Symptom-onset-to-case reporting delay (days)
      longitude        = longitude,
@@ -206,23 +206,18 @@ message("Toy simulation config written to:\n  - ", normalizePath(fp_json))
 identical(sim_config, MOSAIC::read_json_to_list(fp_json))
 
 
-# The transmission engine is pure R as of v0.68.0; laser-cholera left the
-# package entirely in v0.69.0, so the reticulate import that used to stand
-# here can no longer resolve. Seed comes from sim_config$seed, exactly as
-# run_model(paramfile=) resolved it.
+# With no `seed` argument, run_simulation() takes the seed from sim_config$seed.
 sim <- MOSAIC::run_simulation(config = sim_config, quiet = TRUE)
 
 
 
-# ORIENTATION, and it changed with the engine. Python's `patches` frame is
-# [time + 1, patch] including the t = 0 seed row, which is why this block used
-# to read `t(exp_cases[-1, ])`. run_simulation()'s return contract is already
-# [n_loc, time] with the seed row trimmed (see sim_results.R), so applying that
-# transpose now would both transpose AND shift the synthetic surveillance
-# series by one step -- and the result would still look plausible.
+# ORIENTATION: run_simulation() returns [n_loc, time] with the t = 0 seed row
+# already trimmed (see sim_results.R), so use the matrices as they are.
+# Dropping a further first time step would shift the synthetic surveillance
+# series by one day, and the result would still look plausible.
 #
-# Semantics are unchanged: reported_cases is rho/chi-adjusted (surveillance-
-# comparable scale) and reported_deaths has rho_deaths applied, on
+# reported_cases is rho/chi-adjusted (surveillance-comparable scale) and
+# reported_deaths has rho_deaths applied, on
 # the same lag as the cases (delta_reporting_cases). Both populate config$reported_cases /
 # $reported_deaths consumed downstream by calc_model_likelihood().
 exp_cases  <- sim$results$reported_cases

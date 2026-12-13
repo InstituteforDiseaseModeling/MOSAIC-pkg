@@ -283,3 +283,17 @@ test_that("same-source duplicate rows collapse to one row per week", {
   expect_equal(c(out$cases, out$deaths), c(20, 1))
   expect_equal(out$source_deaths, "JHU")
 })
+
+test_that("a week whose date_start is not a Monday stops the combiner instead of vanishing", {
+  # The weekly grid is a sequence of Mondays joined on date_start. AI weeks keyed on
+  # their Thursday used to drop out of the combined files without a word, while the
+  # include_ai warning reported them as merged.
+  fx <- make_fixture(); P <- fx$P
+  f <- file.path(P$DATA_AI_WEEKLY, "cholera_country_weekly_processed.csv")
+  ai <- utils::read.csv(f, stringsAsFactors = FALSE)
+  ai$date_start <- as.character(as.Date(ai$date_start) + 3)
+  utils::write.csv(ai, f, row.names = FALSE)
+  expect_error(suppressWarnings(suppressMessages(process_cholera_surveillance_data(P, include_ai = TRUE))),
+               "2 surveillance row\\(s\\) have a date_start that is not a Monday \\(source: AI; first: 2020-06-18\\)")
+  expect_false(file.exists(file.path(P$DATA_CHOLERA_WEEKLY, "cholera_surveillance_weekly_combined.csv")))
+})

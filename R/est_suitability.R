@@ -205,10 +205,18 @@
 #'                 bias_correct = TRUE)
 #' }
 #'
-#' @return This function processes climate and cholera case data, fits an LSTM model, makes predictions on
-#'         environmental suitability (psi), and saves both the predictions and covariate data. It also
-#'         generates a plot showing the model fit (MAE and loss over training epochs) and saves it to a
-#'         specified directory.
+#' @return Called for its side effects: it writes the suitability files to
+#'   \code{PATHS$MODEL_INPUT}. On the default \code{"lstm_v2_hierarchical_film"}
+#'   path these are \code{pred_psi_suitability_day.csv} (the canonical
+#'   \code{psi} that \code{config_default$psi_jt} is built from),
+#'   \code{pred_psi_suitability_week.csv}, \code{data_psi_suitability.csv} and
+#'   the run manifest \code{psi_suitability_config.json}, and it invisibly
+#'   returns a list with elements \code{daily} and \code{weekly} (the written
+#'   prediction tables), \code{fit_info} (one row per seed: validation loss and
+#'   metric, epochs, status and error) and \code{config} (the manifest). The
+#'   frozen \code{"lstm_v1_legacy"} path writes the same four files plus a
+#'   training-curve plot (MAE and loss by epoch) to \code{PATHS$DOCS_FIGURES},
+#'   and invisibly returns \code{NULL}.
 #'
 #' @examples
 #' \dontrun{
@@ -416,7 +424,8 @@ est_suitability <- function(PATHS,
 # tunable); `bias_correct` drives the v0.33 `calibrate` switch, and
 # `exclude_covariates` is fixed at NULL (its v0.33 default: derived from
 # feature_set). Everything from "# All required packages loaded via NAMESPACE"
-# onward is unchanged v0.33 source -- see the legacy-parity test.
+# onward is the v0.33 code, less a commented-out attention block that the model
+# never used. (No test pins it to v0.33; the dispatch tests mock this function.)
 # =============================================================================
 
 #' @keywords internal
@@ -430,6 +439,12 @@ est_suitability <- function(PATHS,
                                     response_var = "target_D_rate_per_country_floored",
                                     bias_correct = TRUE,
                                     plot_country_diagnostics = FALSE) {
+
+     # keras3 is in Suggests; stop before any data is read when it is missing.
+     if (!requireNamespace("keras3", quietly = TRUE))
+          stop("est_suitability(architecture = 'lstm_v1_legacy'): package 'keras3' is required ",
+               "(install.packages('keras3')); its Python environment comes from ",
+               "MOSAIC::install_dependencies().", call. = FALSE)
 
      # ---- Frozen v0.33 process knobs (legacy path is NOT tunable) ---------
      n_splits           <- 10L
@@ -934,9 +949,9 @@ est_suitability <- function(PATHS,
 
 
 
-     message("Building 2-layer LSTM model with attention and Huber loss...")
+     message("Building 3-layer LSTM model with Huber loss...")
 
-     # Use Functional API to support multi-head attention
+     # Functional API
      inputs <- keras3::layer_input(shape = c(timesteps, n_features), name = "inp")
 
      # First LSTM layer
@@ -956,22 +971,6 @@ est_suitability <- function(PATHS,
                      kernel_regularizer = keras3::regularizer_l2(0.0005),
                      recurrent_dropout = 0.15, name = "lstm3")
      x <- keras3::layer_dropout(x, rate = 0.3, name = "drop3")
-
-     # ---- Multi-Head Self-Attention (correct keras3 R syntax) ----
-     #attn_out <- layer_multi_head_attention(
-     #     inputs    = list(query = x, value = x, key = x),  # self-attention
-     #     num_heads = 4,
-     #     key_dim   = 16,
-     #     dropout   = 0.1,
-     #     name      = "mha_self"
-     #)
-#
-     # (Optional but recommended) residual + LayerNorm around attention
-     #x <- layer_add(x, attn_out)
-     #x <- layer_layer_normalization(x, name = "mha_norm")
-
-     # Pool over time (you can use avg or max; max sharpens peaks)
-     #x <- layer_global_max_pooling_1d(x, name = "pool")
 
      # Final dense layer with linear activation for logit predictions
      outputs <- keras3::layer_dense(x, units = 1, activation = "linear", name = "logit_head")

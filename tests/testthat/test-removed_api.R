@@ -6,10 +6,11 @@
 # NAMESPACE is exportPattern("^[[:alpha:]]+"), so every one of these was public
 # API. They are deleted rather than deprecated -- the user base is this team and
 # each had zero callers outside the package -- but deletion is only safe if the
-# old call shape errors. An argument that is accepted and ignored is the exact
-# failure mode of CLAUDE.md lesson #13, where a back-compat shim silently
-# reverted user settings to defaults for fifteen minor versions because nothing
-# validated unknown keys.
+# old call shape errors. A deleted function does ("could not find function"); an
+# argument that is accepted and ignored does not, which is the exact failure
+# mode of CLAUDE.md lesson #13, where a back-compat shim silently reverted user
+# settings to defaults for fifteen minor versions because nothing validated
+# unknown keys.
 #
 # These tests are the "unknown key validator" that was missing then.
 # =============================================================================
@@ -25,24 +26,40 @@ test_that("the Dask/Coiled helpers are gone entirely", {
                       inherits = FALSE))
 })
 
-test_that("LASER-named functions error with a pointer to the new name", {
-  # Renamed, not aliased: an alias that silently forwards is how a dead name
-  # survives for years. These must say the new name out loud.
-  expect_error(run_LASER(config = list()), "run_simulation")
-  expect_error(run_laser(config = list()), "run_simulation")
-  expect_error(make_LASER_config(), "make_simulation_config")
-  expect_error(get_default_LASER_config(), "get_default_config")
-  # ... and say WHY, so the reader is not left guessing whether behaviour moved.
-  expect_error(run_LASER(config = list()), "renamed")
+test_that("functions removed outright are gone from the namespace", {
+  # Deleted in MOSAIC 2.0.0 with no caller left in the package or any
+  # sibling repository: the 1.4.0 deprecations, unused utilities, plot_shedding_rate()
+  # (it always errored), the four stubs that only said "renamed", and the two
+  # oracle-dump converters, whose only input came from development scripts that
+  # were not kept (the frozen replay fixtures are documented in
+  # fixtures/ORACLE.md). A name here coming back means a merge resurrected a
+  # deleted file.
+  gone <- c(
+    "calc_model_convergence_status", "plot_model_convergence_status",
+    "calc_bookend_batch_size", "calculate_kl_divergence", "plot_model_parameters",
+    "load_or_install_packages", "batch_clean_json",
+    "detect_sampled_parameters_from_configs", "store_sampling_metadata",
+    "extract_sampling_metadata", "pgompertz", "make_lagged_data",
+    "generate_country_grid_dist", "read_hdf5_to_list", "read_yaml_to_list",
+    "inv_logit", "get_greek_unicode", "plot_effective_range",
+    "get_effective_aic_range", "plot_shedding_rate",
+    "run_LASER", "run_laser", "make_LASER_config", "get_default_LASER_config",
+    "sim_convert_oracle_dump", "sim_convert_tier_a_dump",
+    # their internal helpers
+    ".mosaic_convergence_status_table", ".mosaic_status_table_finish",
+    ".mosaic_status_table_v2", ".mosaic_format_status_value",
+    ".mosaic_ess_growth_fit", ".mosaic_renamed_stop", ".MOSAIC_RENAMED_FUNS")
+  ns <- asNamespace("MOSAIC")
+  present <- gone[vapply(gone, exists, logical(1), envir = ns, inherits = FALSE)]
+  expect_identical(present, character(0))
 })
 
-test_that("every renamed stub points at a function that actually exists", {
-  # The failure this catches: renaming the stub's target later and leaving the
-  # error message pointing at a name the package no longer has.
-  for (new in unname(MOSAIC:::.MOSAIC_RENAMED_FUNS)) {
-    expect_true(is.function(get(new, envir = asNamespace("MOSAIC"))),
-                info = new)
-  }
+test_that("lock_python_env() errors and says what to call instead", {
+  expect_error(lock_python_env(), "has been removed")
+  expect_error(lock_python_env(), "attach_mosaic_env\\(\\)")
+  expect_error(lock_python_env(), "check_dependencies\\(\\)")
+  expect_true(is.function(attach_mosaic_env))
+  expect_true(is.function(check_dependencies))
 })
 
 test_that("make_mosaic_cluster() is NOT removed", {
@@ -55,8 +72,16 @@ test_that("make_mosaic_cluster() is NOT removed", {
 })
 
 test_that("run_MOSAIC() rejects dask_spec instead of ignoring it", {
-  expect_error(
+  # The arguments are checked before the config is read, so a stub config
+  # raises no config warning on the way to the error.
+  expect_no_warning(expect_error(
     run_MOSAIC(config = list(location_name = "ETH"), priors = list(a = 1),
+               dir_output = tempfile(), dask_spec = list(type = "coiled")),
+    "dask_spec` has been removed"
+  ))
+  # ... and before the config's own checks
+  expect_error(
+    run_MOSAIC(config = list(a = 1), priors = list(a = 1),
                dir_output = tempfile(), dask_spec = list(type = "coiled")),
     "dask_spec` has been removed"
   )
@@ -65,11 +90,11 @@ test_that("run_MOSAIC() rejects dask_spec instead of ignoring it", {
 test_that("run_MOSAIC() rejects unknown arguments", {
   # Absent this check, a typo'd or stale argument vanishes into `...` and the
   # run silently proceeds on defaults.
-  expect_error(
+  expect_no_warning(expect_error(
     run_MOSAIC(config = list(location_name = "ETH"), priors = list(a = 1),
                dir_output = tempfile(), n_wrokers = 4L),
     "unknown argument"
-  )
+  ))
 })
 
 test_that("the removed-argument registry covers every deleted argument", {

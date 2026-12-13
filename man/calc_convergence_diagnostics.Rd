@@ -132,8 +132,8 @@ legacy tier verdict \code{tier_status})}
 \item{likelihood_concentration, weight_health}{When supplied}
 }
 
-The returned list is ready for JSON serialization and contains all information
-needed for visualization by \code{\link{plot_model_convergence_status}}.
+The returned list is ready for JSON serialization; \code{run_MOSAIC()} writes
+it to \code{convergence_diagnostics.json}.
 }
 \description{
 Assembles the convergence diagnostics of a BFRS calibration
@@ -205,8 +205,11 @@ ESS proportion instead:
 }
 
 \examples{
-\dontrun{
 # After running BFRS calibration and calculating metrics
+# Per-parameter ESS, e.g. from calc_model_ess_parameter()
+param_ess_df <- data.frame(parameter = c("phi_1", "gamma_1", "iota"),
+                           ess = c(410, 275, 120))
+
 diagnostics <- calc_convergence_diagnostics(
     n_total = 10000,
     n_successful = 9500,
@@ -228,16 +231,17 @@ diagnostics <- calc_convergence_diagnostics(
 # Save to JSON. digits = NA preserves full numerical precision;
 # the default digits = 4 silently rounds small diagnostic values
 # (p-values, ESS ratios, etc.) to zero.
-jsonlite::write_json(diagnostics, "convergence_diagnostics.json",
+json_file <- file.path(tempdir(), "convergence_diagnostics.json")
+jsonlite::write_json(diagnostics, json_file,
                      pretty = TRUE, auto_unbox = TRUE, digits = NA)
 
 # Check overall status
 print(diagnostics$summary$convergence_status)
-}
+unlink(json_file)
 
 }
 \seealso{
-\code{\link{plot_model_convergence_status}},
+\code{\link{plot_model_calibration_report}},
 \code{\link{calc_model_ess}},
 \code{\link{calc_model_agreement_index}}
 

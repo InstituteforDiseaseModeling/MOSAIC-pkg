@@ -7,9 +7,10 @@
 #' hazard-covariate redesign; \code{"default"} is the full production candidate
 #' set (no restriction).
 #'
-#' Provenance: \code{MOSAIC-Mozambique/claude/minfeat_v7_iterations.md} and the
-#' multi-discipline covariate-screening review. The v7.3 set was selected by the
-#' est_suitability ablation sweep (9 variations x 6 cutoffs x 22 countries).
+#' Provenance: the multi-discipline covariate-screening review and the
+#' est_suitability ablation sweep (9 variations x 6 cutoffs x 22 countries)
+#' that selected the v7.3 set. Their working notes (MOSAIC-Mozambique project,
+#' 2026-06) are not in this repository.
 #'
 #' @format Character vector of covariate column names.
 #' @seealso \code{\link{get_feature_set}}, \code{\link{est_suitability}}
@@ -61,7 +62,11 @@ MINFEAT_V7_3_FEATURE_SET <- c(
 #' drought channels (\code{drought_prob}, \code{drought_prob_26w_mean}). These
 #' are INPUT feature-channels to the psi LSTM (which emits the single psi the
 #' SEIR engine consumes) -- they never touch the engine directly. Total: 42
-#' features. Provenance: \code{claude/plan_forecast_cv/PLAN_HAZARD_COVARIATES_V7_4.md}.
+#' features. Provenance: the v7.4 hazard-covariate design (2026-07-08), which
+#' gave EMDAT tropical cyclones and storm surge their own wind/coastal GAM
+#' (the flood label had excluded them) and labelled drought from a sustained
+#' SPEI deficit rather than from EMDAT events. The design note is not in the
+#' repository.
 #'
 #' The new features are subject to the same OOS psi-CV screening gate that
 #' produced v7.3 (cross-country Pearson + WIS-skill, per-fold hazard-GAM

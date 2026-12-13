@@ -42,8 +42,10 @@
 #'     weights), \code{ess_untempered_frac} (that ESS / valid draws),
 #'     \code{n_tied_max} (valid draws tied at the best log-likelihood) and
 #'     \code{flat_ess_frac} (the threshold). \code{flat} is
-#'     \code{ess_untempered_frac >= flat_ess_frac}, \code{NA} when not
-#'     assessable (fewer than \code{1 / flat_ess_frac} valid draws).}
+#'     \code{ess_untempered_frac >= flat_ess_frac} with \code{ess_untempered}
+#'     at least 20 (the rule of \code{\link{calc_convergence_status}}: on a
+#'     small run a collapsed likelihood reaches the share), \code{NA} when not
+#'     assessed (fewer than two valid draws).}
 #'   \item{\code{eta_star}}{A diagnostic only (since red-team round 1): the
 #'     largest \eqn{\eta \le 1} at which the Kish ESS over all draws still
 #'     reaches the ESS_all target (\code{ess_best_target / best_subset_ratio}),
@@ -347,7 +349,7 @@ calc_weight_health <- function(log_lik, weights = NULL, params, n_obs, sim = NUL
 #'
 #' @examples
 #' \dontrun{
-#' wh <- calc_run_weight_health("output/national/MOZ/v2026-10-08.01")
+#' wh <- calc_run_weight_health("~/MOSAIC/output/ETH_fixed")   # a run_MOSAIC() output directory
 #' wh$fields$convergence_status
 #' wh$fields$convergence_reasons
 #' }
@@ -553,7 +555,7 @@ calc_run_weight_health <- function(dir_output, write = TRUE, coarsening_alpha = 
      out(exp(lo), ess_at(exp(lo)), "ess")
 }
 
-# Flat summary.json schema 2 fields (claude/plan_convergence/SCHEMA_v2.md
+# Flat summary.json schema 2 fields (dev/specs/SCHEMA_v2.md
 # section 1, with the round-1 additions sims_projected_for_green,
 # projection_reliable, ess_untempered_frac, n_locations and
 # alpha_per_location) that the weight health supplies, plus the two aliases it can fill
@@ -653,7 +655,7 @@ calc_run_weight_health <- function(dir_output, write = TRUE, coarsening_alpha = 
 # Sampled-parameter columns of a samples.parquet frame: estimated parameters,
 # without the compartment counts that are derived from the sampled proportions.
 .mosaic_weight_health_param_cols <- function(nms) {
-     est <- get("estimated_parameters", envir = asNamespace("MOSAIC"))$parameter_name
+     est <- MOSAIC::estimated_parameters$parameter_name
      base <- .mosaic_param_base(nms)
      nms[base %in% est & !grepl("^[NSEIRV][12]?_j_initial", nms)]
 }

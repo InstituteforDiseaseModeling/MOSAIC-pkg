@@ -49,3 +49,30 @@ test_that("cells whose estimate is masked are not counted as scored", {
   expect_identical(wm$n_obs, 180L)
   expect_identical(wm$date_start, as.character(s$dates[11]))
 })
+
+# model_fit_windows.png: the R2 and bias labels sat on each other where a bar
+# top and a bias point met, and a window whose R2 is undefined (no observed
+# deaths in the last 60 days) was a blank gap with a "Removed rows" warning
+# (shelf review 2026-12, DOC-8).
+test_that("the windowed fit panel puts R2 on the axis and explains undefined windows", {
+  skip_if_not_installed("ggplot2")
+  local_null_device()
+  wm <- data.frame(window = c("full", "last_365obs", "last_60obs"), n_obs = c(600L, 365L, 60L),
+                   r2_deaths = c(0.84, 0.05, NA), bias_deaths = c(0.97, 0.82, NA))
+  wm$window_label <- factor(c("Full\n(n=600)", "365d\n(n=365)", "60d\n(n=60)"),
+                            levels = c("Full\n(n=600)", "365d\n(n=365)", "60d\n(n=60)"))
+  p <- MOSAIC:::.mosaic_windowed_metrics_panel(wm, "r2_deaths", "bias_deaths", "red", "Deaths")
+  expect_no_warning(b <- ggplot2::ggplot_build(p))
+  expect_identical(as.vector(b$layout$panel_params[[1]]$x$get_labels()),
+                   c("Full\n(n=600)\nR² 0.840", "365d\n(n=365)\nR² 0.050",
+                     "60d\n(n=60)\nR² n/a"))
+  # The only text in the panel is the bias labels, one per defined window.
+  txt <- which(vapply(p$layers, function(l) inherits(l$geom, "GeomText"), logical(1)))
+  expect_length(txt, 1L)
+  expect_identical(b$data[[txt]]$label, c("0.97", "0.82"))
+  expect_match(p$labels$caption, "^n/a: not defined")
+
+  wm$r2_deaths[3] <- 0.1; wm$bias_deaths[3] <- 1.1
+  p <- MOSAIC:::.mosaic_windowed_metrics_panel(wm, "r2_deaths", "bias_deaths", "red", "Deaths")
+  expect_null(p$labels$caption)
+})

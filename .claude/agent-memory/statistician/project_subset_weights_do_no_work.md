@@ -49,4 +49,4 @@ consistency needs `k_N/log log N -> inf` AND `k_N/N -> 0`. MOSAIC has k fixed, s
 a point mass at the prior-constrained MLE, not to the posterior. Measured: 100x more draws moves
 the median marginal posterior width ratio by -0.0021 (0.9642 -> 0.9621).
 
-Full report: `/Users/johngiles/MOSAIC/MOSAIC-pkg/claude/review_inference/findings/SUBSET.md`.
+Full report: `~/MOSAIC/MOSAIC-pkg/claude/review_inference/findings/SUBSET.md`.

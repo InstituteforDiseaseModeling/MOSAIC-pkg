@@ -2,7 +2,7 @@
   "schema_version": "2",
   "schema_revision": "1.5.1",
   "run": {
-    "mosaic_version": "1.5.1",
+    "mosaic_version": "2.0.0",
     "locations": ["MOZ"],
     "n_locations": 1,
     "mode": "fixed",
@@ -16,6 +16,10 @@
     "n_iter_ensemble": 1,
     "date_start": "2018-01-01",
     "date_stop": "2027-04-29",
+    "score_start": {
+      "cases": "2018-01-31",
+      "deaths": "2018-01-31"
+    },
     "n_simulations_requested": 300,
     "max_simulations_total": 150000,
     "min_ensemble_members": 30,
@@ -24,7 +28,7 @@
       "cases": "median",
       "deaths": "mean"
     },
-    "glossary_version": "1.5.1"
+    "glossary_version": "2.0.0"
   },
   "status": {
     "convergence_status": "red",
@@ -609,7 +613,7 @@
       "location": null,
       "prior_family": "gamma",
       "mce": 0.231043889479145,
-      "kl": 0.0133007887784911,
+      "kl": 0.0133007887784912,
       "kl_band": null
     },
     {
@@ -708,7 +712,7 @@
       "location": null,
       "prior_family": "gamma",
       "mce": 0.208139693548616,
-      "kl": 0.0834743784330806,
+      "kl": 0.0834743784330807,
       "kl_band": null
     },
     {
@@ -726,7 +730,7 @@
       "location": "MOZ",
       "prior_family": "lognormal",
       "mce": 0.112030400067496,
-      "kl": 0.0204100150060569,
+      "kl": 0.020410015006057,
       "kl_band": null
     },
     {
@@ -780,7 +784,7 @@
       "location": "MOZ",
       "prior_family": "truncnorm",
       "mce": 0.103640429355738,
-      "kl": 0.0100626837845709,
+      "kl": 0.010062683784571,
       "kl_band": null
     },
     {
@@ -825,7 +829,7 @@
       "location": null,
       "prior_family": "lognormal",
       "mce": 0.143659819005691,
-      "kl": 0.0727847359413812,
+      "kl": 0.0727847359413813,
       "kl_band": null
     },
     {
@@ -834,7 +838,7 @@
       "location": null,
       "prior_family": "truncnorm",
       "mce": 0.241917945632105,
-      "kl": 0.0196115187869903,
+      "kl": 0.0196115187869904,
       "kl_band": null
     },
     {
@@ -852,7 +856,7 @@
       "location": null,
       "prior_family": "truncnorm",
       "mce": 0.153712391479854,
-      "kl": 0.0282963326180432,
+      "kl": 0.0282963326180433,
       "kl_band": null
     },
     {

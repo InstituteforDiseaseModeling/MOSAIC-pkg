@@ -120,7 +120,7 @@ test_that("an in-progress year is excluded and an early-ending country is held a
 
 test_that("the validation block reports both forecast rules with a proper coverage", {
   # validate = TRUE refits the model once per held-out year, which made this
-  # the single slowest test in the fast tier; it runs in the nightly slow tier,
+  # the single slowest test in the fast tier; it runs in the slow tier,
   # on the same edge-case panel (early-ending country, in-progress year).
   skip_if_slow()
   out <- .run_est(.edge_who(), validate = TRUE)

@@ -143,7 +143,7 @@ est_overland_tau_prior <- function(PATHS,
                                    verbose            = TRUE) {
 
      family <- match.arg(family)
-     if (is.null(iso_codes)) iso_codes <- iso_codes_mosaic
+     if (is.null(iso_codes)) iso_codes <- MOSAIC::iso_codes_mosaic
      iso_codes <- sort(unique(toupper(iso_codes)))
      if (is.null(tau_weekly_default)) tau_weekly_default <- stats::median(tau_weekly)
 
@@ -303,7 +303,7 @@ rake_mobility_od_to_tau <- function(PATHS,
                "  install.packages('mipfp')", call. = FALSE)
      }
      if (is.null(iso_codes)) {
-          iso_codes <- get("iso_codes_mosaic", envir = asNamespace("MOSAIC"))
+          iso_codes <- MOSAIC::iso_codes_mosaic
      }
      iso_codes <- sort(unique(toupper(iso_codes)))
 

@@ -687,10 +687,9 @@ plot_mosaic_palette <- function(colors, labels = TRUE, main = NULL) {
 #' @return A ggplot2 theme object.
 #'
 #' @examples
-#' \dontrun{
 #' library(ggplot2)
-#' ggplot(data, aes(x, y)) + geom_point() + theme_mosaic()
-#' }
+#' df <- data.frame(x = 1:10, y = (1:10)^2)
+#' ggplot(df, aes(x, y)) + geom_point() + theme_mosaic()
 #'
 #' @export
 theme_mosaic <- function(base_size = 11, base_family = "", grid = "major") {
@@ -743,9 +742,10 @@ theme_mosaic <- function(base_size = 11, base_family = "", grid = "major") {
 #' @return A ggplot2 scale object.
 #'
 #' @examples
-#' \dontrun{
+#' library(ggplot2)
+#' df <- data.frame(x = 1:9, y = c(2, 4, 3, 5, 7, 6, 8, 9, 7),
+#'                  group = rep(c("a", "b", "c"), each = 3))
 #' ggplot(df, aes(x, y, color = group)) + geom_point() + scale_color_mosaic_d()
-#' }
 #'
 #' @export
 scale_color_mosaic_d <- function(palette = "default", direction = 1, alpha = 1, ...) {
@@ -779,9 +779,10 @@ scale_fill_mosaic_d <- function(palette = "default", direction = 1, alpha = 1, .
 #' @return A ggplot2 scale object.
 #'
 #' @examples
-#' \dontrun{
+#' library(ggplot2)
+#' df <- expand.grid(x = 1:10, y = 1:10)
+#' df$value <- df$x * df$y
 #' ggplot(df, aes(x, y, fill = value)) + geom_tile() + scale_fill_mosaic_c("heat")
-#' }
 #'
 #' @export
 scale_color_mosaic_c <- function(palette = "blues", direction = 1,
@@ -842,10 +843,11 @@ scale_fill_mosaic_div <- function(palette = "blue_red", direction = 1, ...) {
 #' @return A ggplot2 scale object.
 #'
 #' @examples
-#' \dontrun{
+#' library(ggplot2)
+#' df <- data.frame(x = rep(1:10, 2), y = c(1:10, (1:10) / 2),
+#'                  scenario = rep(c("Baseline", "Vaccination"), each = 10))
 #' ggplot(df, aes(x, y, color = scenario)) +
 #'   geom_line() + scale_color_mosaic_scenario()
-#' }
 #'
 #' @export
 scale_color_mosaic_scenario <- function(...) {

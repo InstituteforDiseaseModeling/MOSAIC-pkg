@@ -15,18 +15,6 @@ library(MOSAIC)
 # gone: the same config runs in ~1.2 s of pure R and system.file() resolves
 # under every profile, so the file is un-gated and now actually runs.
 
-plot_diagnostics <- FALSE
-
-# Only needed for the plot_diagnostics blocks, which are off by default. Loaded
-# conditionally so a missing plotting package cannot skip the engine checks.
-if (plot_diagnostics) {
-     library(reshape2)
-     library(ggplot2)
-     library(ggExtra)
-     library(grid)
-     library(gridExtra)
-}
-
 filename <- system.file("extdata", "config_default.json", package = "MOSAIC")
 skip_if_not(nzchar(filename) && file.exists(filename),
             message = "config_default.json not found in the installed package")
@@ -70,57 +58,6 @@ testthat::test_that("beta_j_seasonality matches", {
      testthat::expect_equal(beta_jt_hum_expected, beta_jt_hum_model, tolerance = 1e-04)
 
 
-     if (plot_diagnostics) {
-
-          # 1. get dimensions
-          T_model    <- ncol(beta_jt_hum_model)
-          T_expected <- ncol(beta_jt_hum_expected)
-          nloc       <- length(location_names)
-
-          # 2. build long-form data.frames in base R
-          df_model <- data.frame(
-               time     = rep(seq_len(T_model), each  = nloc),
-               location = rep(location_names,   times = T_model),
-               beta     = as.vector(beta_jt_hum_model),
-               Series   = "Model",
-               stringsAsFactors = FALSE
-          )
-
-          df_expected <- data.frame(
-               time     = rep(seq_len(T_expected), each  = nloc),
-               location = rep(location_names,       times = T_expected),
-               beta     = as.vector(beta_jt_hum_expected),
-               Series   = "Expected",
-               stringsAsFactors = FALSE
-          )
-
-          df_beta <- rbind(df_model, df_expected)
-
-          ggplot(df_beta, aes(x = time, y = beta, color = Series)) +
-               geom_line(linewidth = 1.2) +
-               scale_color_manual(
-                    values = c("Model" = "dodgerblue", "Expected" = "darkorange")
-               ) +
-               facet_wrap(~ location, scales = "free_x", ncol = 4) +
-               labs(
-                    x     = NULL,
-                    y     = expression(beta[j]^{human}),
-                    title = "Human–human seasonality: Model vs Expected"
-               ) +
-               theme_minimal(base_size = 9) +
-               theme(
-                    panel.spacing    = unit(0.05, "lines"),
-                    plot.margin      = unit(rep(1, 4), "mm"),
-                    strip.text       = element_text(margin = margin(t = 1, b = 1, unit = "mm"),
-                                                    size   = 8),
-                    axis.text        = element_text(size = 6),
-                    axis.title       = element_text(size = 8),
-                    legend.position  = "bottom",
-                    legend.key.size  = unit(4, "mm"),
-                    legend.spacing.x = unit(1, "mm")
-               )
-     }
-
 })
 
 # Check environmental seasonality computation
@@ -146,67 +83,6 @@ testthat::test_that("beta_env matches", {
 
      # compare to what the Python model actually produced
      testthat::expect_equal(beta_jt_env_expected, beta_jt_env_model, tolerance = 1e-04)
-
-     if (plot_diagnostics) {
-
-          dates          <- seq(
-               as.Date(baseline$date_start),
-               as.Date(baseline$date_stop),
-               by = "day"
-          )                          # length = 717
-          location_names <- baseline$location_name  # length = 40
-
-          beta_model    <- model$results$beta_jt_env
-          beta_expected <- beta_jt_env_expected
-
-          # sanity‐check dims
-          stopifnot(
-               length(dates)        == ncol(beta_model),
-               length(location_names) == nrow(beta_model)
-          )
-
-          df_model <- data.frame(
-               date     = rep(dates,               each  = nrow(beta_model)),  # 40×717 entries
-               location = rep(location_names,      times = ncol(beta_model)),
-               beta     = as.vector(beta_model),
-               Series   = "Model",
-               stringsAsFactors = FALSE
-          )
-          df_expected <- data.frame(
-               date     = rep(dates,               each  = nrow(beta_expected)),
-               location = rep(location_names,      times = ncol(beta_expected)),
-               beta     = as.vector(beta_expected),
-               Series   = "Expected",
-               stringsAsFactors = FALSE
-          )
-
-          df_plot <- rbind(df_model, df_expected)
-
-          ggplot(df_plot, aes(x = date, y = beta, color = Series)) +
-               geom_line(linewidth = 1.2) +
-               scale_color_manual(values = c(Model = "darkgreen", Expected = "red3")) +
-               facet_wrap(~ location, scales = "free_x", ncol = 4) +
-               labs(
-                    x     = "Date",
-                    y     = expression(beta[j]^{env}),
-                    title = "Environmental seasonality: Model vs Expected"
-               ) +
-               theme_minimal(base_size = 9) +
-               theme(
-                    panel.spacing     = unit(0.05, "lines"),
-                    plot.margin       = unit(rep(1, 4), "mm"),
-                    strip.text        = element_text(
-                         margin = margin(t = 1, b = 1, unit = "mm"),
-                         size   = 8
-                    ),
-                    axis.text         = element_text(size = 6),
-                    axis.title        = element_text(size = 8),
-                    legend.position   = "bottom",
-                    legend.key.size   = unit(4, "mm"),
-                    legend.spacing.x  = unit(1, "mm")
-               )
-     }
-
 
 
 })
@@ -237,67 +113,7 @@ testthat::test_that("delta_jt matches", {
      testthat::expect_equal(delta_jt_expected, delta_jt_model, tolerance = 1e-04)
 
 
-     if (plot_diagnostics) {
-
-          # 1. date & location vectors
-          dates     <- seq(
-               as.Date(baseline$date_start),
-               as.Date(baseline$date_stop),
-               by = "day"
-          )                            # length = 717
-          locations <- baseline$location_name   # length = 40
-
-          # 2. sanity‐check dims
-          stopifnot(
-               length(locations) == nrow(delta_jt_model),
-               length(dates)     == ncol(delta_jt_model)
-          )
-
-          # 3. build long form
-          df_model <- data.frame(
-               date     = rep(dates,                       each  = nrow(delta_jt_model)),
-               location = rep(locations,                   times = ncol(delta_jt_model)),
-               delta    = as.vector(delta_jt_model),
-               Series   = "Model",
-               stringsAsFactors = FALSE
-          )
-          df_expected <- data.frame(
-               date     = rep(dates,                       each  = nrow(delta_jt_expected)),
-               location = rep(locations,                   times = ncol(delta_jt_expected)),
-               delta    = as.vector(delta_jt_expected),
-               Series   = "Expected",
-               stringsAsFactors = FALSE
-          )
-          df_plot <- rbind(df_model, df_expected)
-
-          # 4. facet‐wrapped comparison (still plotting 1/delta)
-          ggplot(df_plot, aes(x = date, y = 1/delta, color = Series)) +
-               geom_line(linewidth = 1.2) +
-               scale_color_manual(values = c(Model = "purple", Expected = "green3")) +
-               facet_wrap(~ location, scales = "free_x", ncol = 4) +
-               labs(
-                    x     = "Date",
-                    y     = expression(delta[jt]),
-                    title = "Decay rate (delta): Model vs Expected"
-               ) +
-               theme_minimal(base_size = 9) +
-               theme(
-                    panel.spacing     = unit(0.05, "lines"),
-                    plot.margin       = unit(rep(1, 4), "mm"),
-                    strip.text        = element_text(
-                         margin = margin(t = 1, b = 1, unit = "mm"),
-                         size   = 8
-                    ),
-                    axis.text         = element_text(size = 6),
-                    axis.title        = element_text(size = 8),
-                    legend.position   = "bottom",
-                    legend.key.size   = unit(4, "mm"),
-                    legend.spacing.x  = unit(1, "mm")
-               )
-     }
-
 })
-
 
 
 # Check OCV first dose schedule
@@ -370,44 +186,8 @@ testthat::test_that("pi_ij calculations match", {
 
      testthat::expect_equal(expected, actual, tolerance = 1e-04)
 
-     if (plot_diagnostics) {
-
-          df_exp <- melt(expected,
-                         varnames = c("origin", "destination"),
-                         value.name = "value")
-          df_exp$matrix <- "expected"
-
-          df_act <- melt(actual,
-                         varnames = c("origin", "destination"),
-                         value.name = "value")
-          df_act$matrix <- "actual"
-
-          df_long <- rbind(df_exp, df_act)
-
-          ggplot(df_long, aes(x = destination, y = origin, fill = value)) +
-               geom_tile() +
-               facet_wrap(~ matrix, ncol = 2) +
-               scale_fill_gradient(low = "white", high = "steelblue") +
-               labs(x = NULL, y = NULL, fill = "Value") +
-               theme_minimal() +
-               theme(
-                    axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5),
-                    panel.grid = element_blank()
-               )
-
-     }
 
 })
-
-
-# The "log likelihood calculations match" test that stood here compared
-# MOSAIC's calc_model_likelihood() against the Python engine's own
-# `model$log_likelihood`. That attribute belonged to laser-cholera's engine-side
-# likelihood module, which was not ported: scoring is R-only now, so the test
-# had no second implementation left to compare against. It asserted nothing
-# about calc_model_likelihood() beyond agreement with Python, and that function
-# is covered by eight dedicated test files (test-calc_model_likelihood*.R), so
-# nothing was re-homed with it.
 
 
 # Check spatial hazard computation
@@ -478,47 +258,6 @@ testthat::test_that("spatial hazard calculations", {
 
      testthat::expect_equal(expected, actual, tolerance = 1e-06)
 
-     if (plot_diagnostics) {
-
-          # 1. Flatten into a data.frame
-          df <- data.frame(
-               Expected = as.vector(expected),
-               Actual   = as.vector(actual)
-          )
-
-          # 2. Base scatter
-          p <- ggplot(df, aes(x = Expected, y = Actual)) +
-               geom_point(alpha = 0.4) +
-               geom_abline(slope = 1, intercept = 0,
-                           linetype = "dashed", color = "red") +
-               labs(
-                    x     = "Expected spatial hazard",
-                    y     = "Actual spatial hazard",
-                    title = "Actual vs Expected Spatial Hazard"
-               ) +
-               theme_classic()
-
-          # 3. Add 1D marginal histograms
-          ggMarginal(
-               p,
-               type    = "histogram",
-               margins = "both",       # show on top and right
-               size    = 5,            # relative size of the marginals
-               fill    = "lightgray",
-               color   = "black",
-               alpha   = 0.6
-          )
-
-          p1 <- MOSAIC::plot_spatial_hazard(expected) +
-               ggtitle("Expected Spatial Hazard")
-
-          p2 <- MOSAIC::plot_spatial_hazard(actual) +
-               ggtitle("Actual Spatial Hazard")
-
-          gridExtra::grid.arrange(p1, p2, ncol = 2)
-
-
-     }
 
 })
 
@@ -566,49 +305,6 @@ testthat::test_that("spatial coupling calculations", {
      testthat::expect_true(any(ok))
      testthat::expect_equal(expected[ok], actual[ok], tolerance = 1e-12)
      testthat::expect_true(all(diag(actual)[!constant_patch] == 1))
-
-
-     if (plot_diagnostics) {
-
-          # 1. Flatten into a data.frame
-          df <- data.frame(
-               Expected = as.vector(expected),
-               Actual   = as.vector(actual)
-          )
-
-          # 2. Base scatter
-          par(mfrow=c(1,1))
-          p <- ggplot(df, aes(x = Expected, y = Actual)) +
-               geom_point(alpha = 0.4) +
-               geom_abline(slope = 1, intercept = 0,
-                           linetype = "dashed", color = "blue") +
-               labs(
-                    x     = "Expected spatial correlation",
-                    y     = "Actual spatial correlation",
-                    title = "Actual vs Expected Spatial Correlation"
-               ) +
-               theme_classic()
-
-          ggMarginal(
-               p,
-               type    = "histogram",
-               margins = "both",       # show on top and right
-               size    = 5,            # relative size of the marginals
-               fill    = "lightgray",
-               color   = "black",
-               alpha   = 0.6
-          )
-
-
-          p1 <- MOSAIC::plot_spatial_correlation_heatmap(expected) +
-               ggtitle("Expected Spatial Correlation")
-
-          p2 <- MOSAIC::plot_spatial_correlation_heatmap(actual) +
-               ggtitle("Actual Spatial Correlation")
-
-          gridExtra::grid.arrange(p1, p2, ncol = 2)
-
-     }
 
 
 })
@@ -680,54 +376,6 @@ testthat::test_that("UN population trends", {
                         round(max(abs(ratios - 1)), 4))
      )
 
-     if (plot_diagnostics) {
-
-          par(mfrow = c(1, 2))
-          plot(expected_sums, actual_sums,
-               xlab = "Expected population total",
-               ylab = "Actual population total",
-               main = "Actual vs Expected Population Totals",
-               pch  = 19)
-          abline(0, 1, col = "red", lty = 2)
-
-          hist(ratios,
-               main = "Histogram of ratios (actual:expected)",
-               xlab = "Actual / Expected")
-          abline(v = 1, col = "red", lty = 2)
-
-
-          df_exp <- melt(expected,
-                         varnames   = c("location", "date"),
-                         value.name = "population")
-          df_exp$source <- "expected"
-
-          df_act <- melt(actual,
-                         varnames   = c("location", "date"),
-                         value.name = "population")
-          df_act$source <- "actual"
-
-          df_long <- rbind(df_exp, df_act)
-          df_long$date     <- as.Date(df_long$date)
-          df_long$location <- factor(df_long$location, levels = location_names)
-
-
-          ggplot(df_long, aes(x = date, y = population, color = source)) +
-               geom_line(size = 1.2) +
-               facet_wrap(~ location, scales = "free_y", ncol = 4) +
-               labs(
-                    x     = "Date",
-                    y     = "Population size",
-                    color = "Data type",
-                    title = "Expected vs Actual Population Over Time"
-               ) +
-               theme_minimal() +
-               theme(
-                    axis.text.x      = element_text(angle = 45, hjust = 1),
-                    panel.grid.major = element_line(color = "grey80"),
-                    panel.grid.minor = element_blank()
-               )
-     }
-
 
 })
 
@@ -736,7 +384,4 @@ testthat::test_that("UN population trends", {
 # are now realized as the Cori R_eff implementation and live, un-skipped tests:
 #   - calc_Reff() / .cori_reff() / .mosaic_reff_route_kernel()
 #   - tests/testthat/test-reproductive_numbers.R
-# (Phase 1 of claude/plan_r0_rt/PLAN.md). They are covered there rather than in
-# this file, whose engine/ggExtra file-level skip gates would render them inert.
-
-
+# They are tested there, not in this file.

@@ -19,10 +19,13 @@
 #' @examples
 #' \dontrun{
 #' # Write priors with standardized formatting
-#' write_model_json(priors_default, "priors.json", type = "priors")
+#' write_model_json(priors_default, file.path(tempdir(), "priors.json"), type = "priors")
 #'
-#' # Write posteriors
-#' write_model_json(posteriors, "posteriors.json", type = "posteriors")
+#' # Write posteriors, e.g. those of a run_MOSAIC() output directory
+#' dir_output <- "~/MOSAIC/output/ETH_fixed"   # see the Running MOSAIC article
+#' posteriors <- read_model_json(
+#'   file.path(dir_output, "2_calibration", "posterior", "posteriors.json"))
+#' write_model_json(posteriors, file.path(tempdir(), "posteriors.json"), type = "posteriors")
 #' }
 #'
 #' @export
@@ -70,13 +73,15 @@ write_model_json <- function(object, path, type = c("priors", "posteriors"), val
 #' @return List object containing the parsed JSON
 #'
 #' @examples
-#' \dontrun{
+#' priors_file <- file.path(tempdir(), "priors.json")
+#' write_model_json(priors_default, priors_file, type = "priors")
+#'
 #' # Read priors
-#' priors <- read_model_json("priors.json")
+#' priors <- read_model_json(priors_file)
 #'
 #' # Read with simplification (not recommended for priors/posteriors)
-#' data <- read_model_json("data.json", simplify = TRUE)
-#' }
+#' data <- read_model_json(priors_file, simplify = TRUE)
+#' unlink(priors_file)
 #'
 #' @export
 read_model_json <- function(path, simplify = FALSE, validate = TRUE) {
@@ -114,13 +119,14 @@ read_model_json <- function(path, simplify = FALSE, validate = TRUE) {
 #' @return TRUE if valid (invisibly), otherwise stops with error
 #'
 #' @examples
-#' \dontrun{
 #' # Validate a priors file
-#' validate_priors_json("priors.json")
+#' priors_file <- file.path(tempdir(), "priors.json")
+#' write_model_json(priors_default, priors_file, type = "priors")
+#' validate_priors_json(priors_file)
+#' unlink(priors_file)
 #'
 #' # Validate a priors object
 #' validate_priors_json(priors_default)
-#' }
 #'
 #' @export
 validate_priors_json <- function(priors_object, verbose = TRUE) {
@@ -276,13 +282,16 @@ validate_priors_json <- function(priors_object, verbose = TRUE) {
 #' @return Invisibly returns the output path
 #'
 #' @examples
-#' \dontrun{
+#' priors_file <- file.path(tempdir(), "priors.json")
+#' write_model_json(priors_default, priors_file, type = "priors")
+#'
 #' # Clean a priors file in place (creates .bak backup)
-#' clean_priors_json("priors.json")
+#' clean_priors_json(priors_file)
 #'
 #' # Clean to a new file without backup
-#' clean_priors_json("old_priors.json", "clean_priors.json", backup = FALSE)
-#' }
+#' clean_file <- file.path(tempdir(), "clean_priors.json")
+#' clean_priors_json(priors_file, clean_file, backup = FALSE)
+#' unlink(c(priors_file, paste0(priors_file, ".bak"), clean_file))
 #'
 #' @export
 clean_priors_json <- function(input_path, output_path = input_path, backup = TRUE) {
@@ -316,61 +325,4 @@ clean_priors_json <- function(input_path, output_path = input_path, backup = TRU
   })
 
   invisible(output_path)
-}
-
-#' Batch clean multiple JSON files
-#'
-#' Applies clean_priors_json to multiple files, useful for
-#' cleaning up calibration directories.
-#'
-#' @param pattern File pattern to match (e.g., "**/priors.json")
-#' @param path Base path to search in
-#' @param dry_run Logical; if TRUE, only shows what would be cleaned (default FALSE)
-#'
-#' @return Character vector of cleaned file paths (invisibly)
-#'
-#' @examples
-#' \dontrun{
-#' # Dry run to see what would be cleaned
-#' batch_clean_json("**/priors.json", "local/calibration", dry_run = TRUE)
-#'
-#' # Actually clean all priors.json files
-#' batch_clean_json("**/priors.json", "local/calibration")
-#' }
-#'
-#' @export
-batch_clean_json <- function(pattern, path = ".", dry_run = FALSE) {
-  # Find matching files
-  files <- list.files(path, pattern = pattern,
-                     recursive = TRUE, full.names = TRUE)
-
-  if (length(files) == 0) {
-    message("No files found matching pattern: ", pattern)
-    return(invisible(character()))
-  }
-
-  message("Found ", length(files), " file(s) to clean")
-
-  if (dry_run) {
-    message("DRY RUN - would clean:")
-    for (f in files) {
-      message("  - ", f)
-    }
-    return(invisible(files))
-  }
-
-  # Clean each file
-  cleaned <- character()
-  for (f in files) {
-    tryCatch({
-      message("\nCleaning: ", f)
-      clean_priors_json(f, backup = TRUE)
-      cleaned <- c(cleaned, f)
-    }, error = function(e) {
-      warning("Failed to clean ", f, ": ", e$message)
-    })
-  }
-
-  message("\n\u2713 Successfully cleaned ", length(cleaned), " file(s)")
-  invisible(cleaned)
 }

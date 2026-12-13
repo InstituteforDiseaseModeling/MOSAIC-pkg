@@ -22,8 +22,6 @@ conditions for the cholera metapopulation transmission model. The function uses 
 that all parameter values meet model specifications.
 }
 \examples{
-\dontrun{
 default_config <- get_default_config()
-}
 
 }

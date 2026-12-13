@@ -13,15 +13,21 @@
 #' The JSON text is then parsed with \code{jsonlite::fromJSON()} into an R list.
 #'
 #' @examples
-#' \dontrun{
-#'   # Read from a plain JSON file.
-#'   data_list <- read_json_to_list("output.json")
-#'   print(data_list)
+#' # Write a list as plain and gzipped JSON (see write_list_to_json()).
+#' output_file <- file.path(tempdir(), "output.json")
+#' sample_data <- list(group1 = list(value1 = rnorm(5)),
+#'                     group2 = list(message = "Hello, MOSAIC!"))
+#' write_list_to_json(sample_data, output_file, compress = FALSE)
+#' write_list_to_json(sample_data, output_file, compress = TRUE)
 #'
-#'   # Read from a gzipped JSON file.
-#'   data_list_gz <- read_json_to_list("output.json.gz")
-#'   print(data_list_gz)
-#' }
+#' # Read from a plain JSON file.
+#' data_list <- read_json_to_list(output_file)
+#' print(data_list)
+#'
+#' # Read from a gzipped JSON file.
+#' data_list_gz <- read_json_to_list(paste0(output_file, ".gz"))
+#' print(data_list_gz)
+#' unlink(c(output_file, paste0(output_file, ".gz")))
 #'
 #' @import jsonlite
 #' @export
@@ -40,8 +46,11 @@ read_json_to_list <- function(file_path) {
      # so the old route materialised a 5.76 MB intermediate string on top of
      # the line vector for no benefit: 0.167 s against 0.123 s, same result
      # (verified identical on the default config).
+     # Binary mode: jsonlite reads a connection with readBin() and decodes the
+     # UTF-8 itself, so a text-mode ("rt") gzfile failed with "can only read
+     # from a binary connection".
      if (grepl("\\.gz$", file_path, ignore.case = TRUE)) {
-          con <- gzfile(file_path, "rt")
+          con <- gzfile(file_path, "rb")
           on.exit(close(con), add = TRUE)
           return(jsonlite::fromJSON(con))
      }

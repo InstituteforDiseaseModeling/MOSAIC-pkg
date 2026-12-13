@@ -7,7 +7,7 @@
 get_location_priors(iso, priors = NULL)
 }
 \arguments{
-\item{iso}{Character vector of ISO3 country codes to extract (e.g., "ETH" or c("ETH", "KEN")).}
+\item{iso}{Character vector of location names to extract (e.g. "ETH", c("ETH", "KEN") or "MOZ_Cabo_Delgado"), matched exactly; a name not found is upper-cased, so ISO3 codes may be given in any case.}
 
 \item{priors}{A priors list object in the format of MOSAIC::priors_default.
 If NULL, will use MOSAIC::priors_default.}
@@ -32,7 +32,7 @@ This function preserves the exact structure of the priors object:
 \itemize{
 \item \code{metadata}: Copied unchanged
 \item \code{parameters_global}: All global parameters preserved
-\item \code{parameters_location}: Filtered to include only the specified ISO codes
+\item \code{parameters_location}: Filtered to include only the specified locations
 \item \code{mu_jt}: Global widths kept; per-location table filtered
 }
 
@@ -50,16 +50,18 @@ east_africa_priors <- get_location_priors(
   iso = c("ETH", "KEN", "UGA", "TZA")
 )
 
-# Use with custom priors object
+# Use with a custom priors object (here a copy of the defaults)
+my_custom_priors <- priors_default
 my_priors <- get_location_priors(
   priors = my_custom_priors,
   iso = "SEN"
 )
 
 # Use extracted priors with sample_parameters
+eth_config <- get_location_config(iso = "ETH")
 config_sampled <- sample_parameters(
   priors = eth_priors,
-  config = my_config,
+  config = eth_config,
   seed = 123
 )
 }

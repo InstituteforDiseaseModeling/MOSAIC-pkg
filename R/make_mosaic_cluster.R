@@ -50,11 +50,20 @@
 #' library(MOSAIC)
 #' set_root_directory("~/MOSAIC")
 #'
+#' config <- get_location_config(iso = "ETH")
+#' priors <- get_location_priors(iso = "ETH")
+#' control <- mosaic_control_defaults()
+#' control$calibration$n_simulations <- 1000
+#' control$parallel$enable <- TRUE
+#' control$parallel$n_cores <- 8
+#'
 #' # Create cluster once
 #' cl <- make_mosaic_cluster(n_cores = 8)
 #'
 #' # Use across multiple calibration stages
 #' result_s1 <- run_MOSAIC(config, priors, "./stage_1", control, cluster = cl)
+#' priors_s2 <- update_priors_from_posteriors(
+#'   priors, file.path("./stage_1", "2_calibration", "posterior", "posteriors.json"))
 #' result_s2 <- run_MOSAIC(config, priors_s2, "./stage_2", control, cluster = cl)
 #'
 #' # Clean up
@@ -98,6 +107,19 @@ make_mosaic_cluster <- function(n_cores = parallel::detectCores() - 1L,
   message(sprintf("Creating %s cluster with %d cores...", type, n_cores))
   cl <- parallel::makeCluster(n_cores, type = type)
 
+  # Record the worker PIDs now, while every worker is known to be idle. They
+  # cannot be obtained later in the one case that needs them -- a wedged worker
+  # would make the query queue behind the task that wedged it -- so
+  # .mosaic_stop_cluster() reads them from here. See ?.mosaic_stop_cluster.
+  attr(cl, "mosaic_worker_pids") <- .mosaic_cluster_worker_pids(cl)
+
+  # If the initialisation below fails, the caller never receives `cl` and could
+  # not stop its workers, which would hold their memory and connections for the
+  # rest of the session. Stop them here instead, with the PIDs recorded above
+  # (asking a cluster whose initialisation failed for them could itself fail).
+  initialised <- FALSE
+  on.exit(if (!initialised) .mosaic_stop_cluster(cl), add = TRUE)
+
   # One-time worker initialization
   .root_dir_val <- root_dir
   # Give workers the SAME library paths as this parent (so they load the same
@@ -125,12 +147,7 @@ make_mosaic_cluster <- function(n_cores = parallel::detectCores() - 1L,
     NULL
   })
 
-  # Record the worker PIDs now, while every worker is known to be idle. They
-  # cannot be obtained later in the one case that needs them -- a wedged worker
-  # would make the query queue behind the task that wedged it -- so
-  # .mosaic_stop_cluster() reads them from here. See ?.mosaic_stop_cluster.
-  attr(cl, "mosaic_worker_pids") <- .mosaic_cluster_worker_pids(cl)
-
+  initialised <- TRUE
   message(sprintf("Cluster ready (%d workers)", n_cores))
   cl
 }

@@ -22,15 +22,14 @@ test_that("deaths mask blanks only the last column", {
   expect_equal(out[, 1:5], m[, 1:5])
 })
 
-test_that("NULL spec falls back to default (cases_warmup=2, deaths_final=TRUE)", {
+test_that("NULL spec falls back to calc_model_ensemble()'s default (cases_warmup=2, deaths_final=FALSE)", {
   m <- matrix(1:12, nrow = 2, byrow = TRUE)
   out_c <- mask_fn(m, "cases", NULL)
   expect_true(all(is.na(out_c[, 1:2])))
   expect_false(any(is.na(out_c[, 3:6])))
 
   out_d <- mask_fn(m, "deaths", NULL)
-  expect_true(all(is.na(out_d[, 6])))
-  expect_false(any(is.na(out_d[, 1:5])))
+  expect_equal(out_d, m)
 })
 
 test_that("cases_warmup = 0 disables the cases mask", {

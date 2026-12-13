@@ -128,7 +128,9 @@ central line, and with it `r2_*_ensemble`/`bias_ratio_*_ensemble` — see `?calc
 - `n_simulations = NULL` ⇒ **AUTO** (adaptive): each batch is dispatch→gather→write→checkpoint, so
   per-batch resume works. After every batch the convergence status is computed on all draws so far;
   the run **stops at GREEN** once `min_batches_adaptive` and `min_draws` are met, else at
-  `max_simulations_total` (flag `budget_cap_reached`; YELLOW never stops a run). Batches are sized from
+  `max_simulations_total` (flag `budget_cap_reached`; YELLOW never stops a run), or early, after
+  `min_batches_adaptive` batches with no finite likelihood (RED "no usable draws"; the log quotes the
+  first worker error). Batches are sized from
   the projection N x 1000 / ESS_all while k-hat < 0.5 and the ESS growth slope >= 0.8, otherwise grow by
   a quarter of the draws so far. `run_state.json` carries the per-check `convergence_history`. Prefer
   AUTO for production fits.

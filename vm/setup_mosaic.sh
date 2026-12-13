@@ -26,7 +26,7 @@ fi
 echo ""
 
 # Clean up previous failed installations
-echo "[0/7] Cleaning up previous installation attempts..."
+echo "[0/8] Cleaning up previous installation attempts..."
 rm -rf ~/.local/share/r-miniconda 2>/dev/null || true
 rm -rf ~/.virtualenvs 2>/dev/null || true
 rm -rf ~/.conda 2>/dev/null || true
@@ -36,12 +36,12 @@ echo "Cleanup complete"
 echo ""
 
 # Update system
-echo "[1/7] Updating system packages..."
+echo "[1/8] Updating system packages..."
 sudo apt-get update
 sudo apt-get upgrade -y
 
 # Install essential build tools
-echo "[2/7] Installing essential build tools..."
+echo "[2/8] Installing essential build tools..."
 sudo apt-get install -y \
   git \
   ca-certificates \
@@ -50,7 +50,7 @@ sudo apt-get install -y \
   cmake
 
 # Install R and dependencies
-echo "[3/7] Installing R (>= 4.1.1)..."
+echo "[3/8] Installing R (>= 4.1.1)..."
 sudo apt-get install -y software-properties-common dirmngr
 wget -qO- https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc | sudo tee -a /etc/apt/trusted.gpg.d/cran_ubuntu_key.asc
 sudo add-apt-repository "deb https://cloud.r-project.org/bin/linux/ubuntu $(lsb_release -cs)-cran40/"
@@ -58,7 +58,7 @@ sudo apt-get update
 sudo apt-get install -y r-base r-base-dev
 
 # Install system dependencies for geospatial operations and R packages
-echo "[4/7] Installing system libraries (GDAL, PROJ, GEOS, HDF5)..."
+echo "[4/8] Installing system libraries (GDAL, PROJ, GEOS, HDF5)..."
 sudo apt-get install -y \
   gdal-bin libgdal-dev \
   libproj-dev proj-bin \
@@ -82,7 +82,7 @@ sudo apt-get install -y \
 # This takes longer but avoids repository configuration issues
 
 # Install Python 3.9+
-echo "[5/7] Installing Python 3.9+..."
+echo "[5/8] Installing Python 3.9+..."
 sudo apt-get install -y \
   python3 \
   python3-pip \
@@ -107,7 +107,7 @@ else
 fi
 
 # Install critical geospatial R packages first (these often fail)
-echo "[6/7] Installing critical geospatial R packages..."
+echo "[6/8] Installing critical geospatial R packages..."
 sudo Rscript -e "
 options(repos = c(CRAN = 'https://cloud.r-project.org'))
 
@@ -149,12 +149,12 @@ cat('Geospatial packages installed successfully\n')
 "
 
 # Now install MOSAIC with all dependencies
-echo "[7/7] Installing MOSAIC R package..."
+echo "[7/8] Installing MOSAIC R package..."
 sudo Rscript -e "options(repos = c(CRAN = 'https://cloud.r-project.org')); \
   remotes::install_github('InstituteforDiseaseModeling/MOSAIC-pkg', dependencies = TRUE, upgrade = 'never')"
 
 # Install Python dependencies (run as user, not root)
-echo "[7/7] Installing Python dependencies..."
+echo "[8/8] Installing Python dependencies..."
 Rscript -e "MOSAIC::install_dependencies(force = TRUE)"
 
 # Configure R wrapper for Ubuntu 20.04 GLIBCXX compatibility

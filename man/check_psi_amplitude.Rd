@@ -24,8 +24,8 @@ the reference amplitude (default \code{"pred_smooth"}); ignored if absent.}
 
 \item{amp_range}{Length-2 numeric \code{c(lo, hi)}; a country is flagged
 \code{collapsed} when its logit-sd ratio to the reference is below
-\code{lo}, and \code{inflated} when above \code{hi} (default
-\code{c(0.5, 2)}).}
+\code{lo}, and \code{inflated} when above \code{hi} by more than 0.03 (see
+Details; default \code{c(0.5, 2)}).}
 
 \item{collapse_abs}{Absolute logit-sd floor; a country below it is flagged
 \code{collapsed} regardless of the reference (default 0.02).}
@@ -67,11 +67,21 @@ are computed:
 its shape relative to the model).
 \item \strong{inflated} — the corrected logit-sd exceeds
 \code{amp_range[2]} times the input prediction's logit-sd (amplitude blown
-up relative to the model).
+up relative to the model) by more than 0.03. That margin is the largest
+overshoot of the amplitude ceiling in
+\code{\link{calibrate_psi_predictions}}, which blends an inflated fit
+toward identity with a weight on a 0.02 grid: the blended amplitude ratio
+is \eqn{1 + w(a - 1)}, so one grid step moves it by at most 0.06 at the
+default slope clamp \eqn{a \le 4}, and the nearest grid point lands at
+most half a step above the ceiling.
 }
 When \code{pred_col} is supplied and present, the relative checks use the
 input prediction as the reference amplitude; otherwise only the absolute
-collapse check applies.
+collapse check applies. A collapsed country whose input prediction is itself
+near-constant (logit-sd below \code{collapse_abs}, e.g. pinned at the seed
+ensemble's 0.01 clamp) is reported in the warning as flat model output, not
+as a distortion by the bias correction; its \code{flag} is still
+\code{"collapsed"}.
 }
 \seealso{
 \code{\link{calibrate_psi_predictions}}, \code{\link{est_suitability}}

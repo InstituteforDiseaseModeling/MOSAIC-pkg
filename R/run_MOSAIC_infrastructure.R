@@ -173,13 +173,9 @@
     OPENBLAS_NUM_THREADS = n_chr,
     NUMEXPR_NUM_THREADS  = n_chr,
     TBB_NUM_THREADS      = n_chr,
-    # Retained deliberately although numba left the Python environment with
-    # laser-cholera in v0.69.0: this is a generic oversubscription guard and
-    # costs nothing to set for an absent package, so it keeps working if a
-    # future dependency pulls numba back in. Distinct from zzz.R's
-    # NUMBA_THREADING_LAYER = "workqueue", which WAS removed -- that was a
-    # workaround for a specific numba/data.table libiomp5 clash, and a
-    # workaround for a bug in an absent package is dead code, not a guard.
+    # A generic oversubscription guard: nothing in the package's Python
+    # environment uses numba, and the variable costs nothing to set for an
+    # absent package, so the guard holds if a dependency brings numba in.
     NUMBA_NUM_THREADS    = n_chr,
     ARROW_NUM_THREADS    = n_chr   # Apache Arrow CPU thread pool (parquet writer)
   )
@@ -206,14 +202,18 @@
   invisible(success)
 }
 
-#' Move shards left by an earlier run out of a fresh run's samples directory
+#' Move an earlier run's draws out of a fresh run's way
 #'
 #' A non-resume run starts its sim ids at 1 and later combines every
 #' \code{sim_*.parquet} in \code{2_calibration/samples}, so shards from an
 #' earlier interrupted run (higher ids, or other chunk ranges) would be pooled
-#' into the new posterior without the resume input checks. They are moved,
-#' not deleted, into a timestamped \code{2_calibration/samples_stale_<time>/}
-#' directory so the earlier draws are recoverable.
+#' into the new posterior without the resume input checks. An earlier run's
+#' consolidated \code{2_calibration/samples.parquet} goes too: left in place
+#' until this run's sampling ends, it made a run killed in that window read as
+#' the earlier, finished one, and \code{resume = TRUE} refused to replace it
+#' with the new run's shards. Both are moved, not deleted, into a timestamped
+#' \code{2_calibration/samples_stale_<time>/} directory so the earlier draws are
+#' recoverable.
 #'
 #' @param dirs The directory list from \code{.mosaic_ensure_dir_tree()}.
 #' @param log_warn Logging callback for the warning.
@@ -221,9 +221,11 @@
 #'   nothing to move.
 #' @noRd
 .mosaic_quarantine_stale_shards <- function(dirs, log_warn = function(...) invisible(NULL)) {
-  if (is.null(dirs$cal_samples) || !dir.exists(dirs$cal_samples)) return(invisible(NULL))
-  stale <- list.files(dirs$cal_samples, pattern = "^sim_.*\\.parquet$", full.names = TRUE)
-  if (!length(stale)) return(invisible(NULL))
+  stale <- if (!is.null(dirs$cal_samples) && dir.exists(dirs$cal_samples))
+    list.files(dirs$cal_samples, pattern = "^sim_.*\\.parquet$", full.names = TRUE) else character(0)
+  pooled <- if (!is.null(dirs$calibration)) file.path(dirs$calibration, "samples.parquet") else character(0)
+  pooled <- pooled[file.exists(pooled)]
+  if (!length(stale) && !length(pooled)) return(invisible(NULL))
   qdir <- file.path(dirs$calibration,
                     paste0("samples_stale_", format(Sys.time(), "%Y%m%d_%H%M%S")))
   base <- qdir
@@ -233,17 +235,19 @@
     k <- k + 1L
   }
   dir.create(qdir, recursive = TRUE, showWarnings = FALSE)
-  moved <- file.rename(stale, file.path(qdir, basename(stale)))
+  moved <- file.rename(c(stale, pooled), file.path(qdir, basename(c(stale, pooled))))
   if (!all(moved)) {
     stop(sprintf(paste0(
-      "resume = FALSE but %d shard(s) from an earlier run in %s could not be moved aside; ",
-      "they would be pooled into this run's posterior. Remove them, set resume = TRUE, ",
-      "or use a new dir_output."), sum(!moved), dirs$cal_samples), call. = FALSE)
+      "resume = FALSE but %d file(s) from an earlier run in %s could not be moved aside; ",
+      "they would be pooled into, or mistaken for, this run's draws. Remove them, set ",
+      "resume = TRUE, or use a new dir_output."), sum(!moved), dirs$calibration), call. = FALSE)
   }
-  log_warn(paste0("resume = FALSE: moved %d shard(s) left by an earlier run from ",
-                  "2_calibration/samples to %s so they are not pooled into this run. ",
-                  "Use resume = TRUE to continue an interrupted run."),
-           length(stale), file.path("2_calibration", basename(qdir)))
+  what <- c(if (length(stale)) sprintf("%d shard(s) from 2_calibration/samples", length(stale)),
+            if (length(pooled)) "2_calibration/samples.parquet")
+  log_warn(paste0("resume = FALSE: moved %s, left by an earlier run, to %s so they are not ",
+                  "pooled into or mistaken for this run. Use resume = TRUE to continue an ",
+                  "interrupted run."),
+           paste(what, collapse = " and "), file.path("2_calibration", basename(qdir)))
   invisible(qdir)
 }
 
@@ -398,18 +402,22 @@
 #' Git provenance of the working directory and of the MOSAIC code
 #'
 #' \code{sha}/\code{branch}/\code{path} describe the git repository of the
-#' working directory -- usually the country repo the run was launched from --
-#' and are omitted when the working directory is not in a git repository. This
-#' is the long-standing meaning of these fields, which downstream tools read
-#' as the country-repo commit (MOSAIC-OCV \code{promote_model.R}).
+#' working directory -- usually the country repo the run was launched from,
+#' which downstream tools read as the country-repo commit (MOSAIC-results
+#' \code{scripts/promote_model.R}).
 #'
 #' \code{mosaic_sha}/\code{mosaic_branch}/\code{mosaic_source} describe the
 #' MOSAIC package that is running: the \code{RemoteSha} (or
 #' \code{GithubSHA1}) recorded by a remotes/pak install when present
 #' (\code{mosaic_source = "remote"}), otherwise the git checkout the package
 #' was loaded from (\code{devtools::load_all()}; the checkout's DESCRIPTION
-#' must name MOSAIC; \code{"checkout"}), otherwise NA (\code{"unknown"}, e.g.
-#' a plain \code{R CMD INSTALL}, whose version is in \code{R$MOSAIC}).
+#' must name MOSAIC; \code{"checkout"}), otherwise \code{"unknown"} (e.g. a
+#' plain \code{R CMD INSTALL}, whose version is in \code{R$MOSAIC}).
+#'
+#' Every field is always present. A sha, branch or path that cannot be read
+#' (no git, a working directory outside a repository, an install that
+#' recorded none) is \code{NA}, which run_MOSAIC() writes to environment.json
+#' as JSON null; \code{mosaic_source} is the one categorical field.
 #'
 #' @param pkg_dir Directory the MOSAIC package was loaded from.
 #' @param cwd Working directory.
@@ -420,7 +428,7 @@
                                    cwd = getwd(),
                                    desc = tryCatch(utils::packageDescription("MOSAIC"),
                                                    error = function(e) NULL)) {
-  out <- list()
+  out <- list(sha = NA_character_, branch = NA_character_, path = NA_character_)
   mosaic <- list(mosaic_sha = NA_character_, mosaic_branch = NA_character_,
                  mosaic_source = "unknown")
   if (is.list(desc)) {
@@ -431,7 +439,16 @@
       mosaic$mosaic_source <- "remote"
     }
   }
-  if (!nzchar(Sys.which("git"))) return(c(out, mosaic))
+  # One missing-value convention for every value field: NA (JSON null).
+  finish <- function(out, mosaic) {
+    res <- c(out, mosaic)
+    for (k in c("sha", "branch", "path", "mosaic_sha", "mosaic_branch")) {
+      v <- res[[k]]
+      if (length(v) != 1L || is.na(v) || !nzchar(v)) res[k] <- list(NA_character_)
+    }
+    res
+  }
+  if (!nzchar(Sys.which("git"))) return(finish(out, mosaic))
 
   git_cmd <- function(dir, ...) {
     res <- tryCatch(
@@ -468,13 +485,15 @@
     mosaic$mosaic_branch <- git_cmd(pkg_dir, "rev-parse", "--abbrev-ref", "HEAD")
     mosaic$mosaic_source <- "checkout"
   }
-  c(out, mosaic)
+  finish(out, mosaic)
 }
 
 #' Capture Full Environment Snapshot
 #'
 #' Records all version, system, and runtime information needed to reproduce
-#' a calibration run. Written to 1_inputs/environment.json.
+#' a calibration run. Written to 1_inputs/environment.json, where a value that
+#' could not be read (an R or Python package that is not installed, a git
+#' field) is JSON null.
 #'
 #' @param config Model configuration (for priors metadata)
 #' @param priors Prior distributions (for priors metadata)
@@ -506,10 +525,9 @@
       sys      <- reticulate::import("sys", delay_load = FALSE)
       py_ver   <- strsplit(as.character(sys$version), " ")[[1]][1]
       importlib <- reticulate::import("importlib.metadata", delay_load = FALSE)
-      # laser-cholera / laser-core left this list in v0.69.0 with the Python
-      # engine. The Python environment now serves the suitability model only,
-      # so what is worth snapshotting is the TensorFlow stack. The transmission
-      # engine's version is the MOSAIC version, recorded under `R` above.
+      # The Python environment serves the suitability model only, so what is
+      # worth snapshotting is the TensorFlow stack. The transmission engine's
+      # version is the MOSAIC version, recorded under `R` above.
       py_pkgs  <- c("numpy", "tensorflow", "keras", "torch",
                     "sbi", "zuko", "scikit-learn")
       pkg_versions <- lapply(py_pkgs, function(pkg) {
@@ -533,7 +551,7 @@
     user = unname(sys_info["user"]),
     os = unname(sys_info["sysname"]),
     n_cores_available = n_cores,
-    n_cores_requested = if (!is.null(control)) control$parallel$n_cores else NA_integer_
+    n_cores_requested = if (!is.null(control)) control$parallel$n_cores %||% NA_integer_ else NA_integer_
   )
   cluster_vars <- c(
     "SLURM_JOB_ID", "SLURM_JOB_NAME", "SLURM_NODELIST",
@@ -602,7 +620,7 @@
 #' Write Summary JSON at Run Completion (summary.json schema 2)
 #'
 #' The machine-readable run summary, \code{3_results/summary.json}, in the
-#' MOSAIC 1.4.0 schema 2 (claude/plan_convergence/SCHEMA_v2.md section 1):
+#' MOSAIC 1.4.0 schema 2 (dev/specs/SCHEMA_v2.md section 1):
 #' provenance and counts, the simulation-convergence status
 #' (\code{convergence_status}, reasons, flags, the four checks) with every
 #' quantity behind it, the fit metrics (unchanged), and the deprecated aliases
@@ -614,6 +632,8 @@
 #' @param dirs Directory structure
 #' @param state Internal calibration state
 #' @param start_time POSIXct start time for wall-clock calculation
+#' @param end_time POSIXct end of the run (default now); run_MOSAIC() passes
+#'   the time its logged runtime ends, so the two agree.
 #' @param config Base simulation config (for provenance fields)
 #' @param nb_dispersion The per-location NB dispersion table.
 #' @param r2_cases_ensemble,r2_deaths_ensemble,bias_ratio_cases_ensemble,bias_ratio_deaths_ensemble
@@ -644,6 +664,7 @@
 #' @return The summary list (invisibly written to \code{3_results/summary.json}).
 #' @noRd
 .mosaic_write_summary_json <- function(dirs, state, start_time, config,
+                                       end_time = Sys.time(),
                                        nb_dispersion = NULL,
                                        r2_cases_ensemble = NA_real_,
                                        r2_deaths_ensemble = NA_real_,
@@ -689,7 +710,7 @@
   auto <- !identical(state$mode, "fixed")
   stopping_rule_met <- if (auto) isTRUE(state$converged) else NA
 
-  wall_time <- as.numeric(difftime(Sys.time(), start_time, units = "secs"))
+  wall_time <- as.numeric(difftime(end_time, start_time, units = "secs"))
 
   summary_obj <- list(
     schema_version = "2",
@@ -957,6 +978,75 @@
 }
 
 
+#' One panel of the windowed fit figure: R2 bars and the bias-ratio line
+#'
+#' @param metrics_df Windowed metrics with a \code{window_label} factor.
+#' @param r2_col,bias_col Column names of R2 and the bias ratio.
+#' @param color Bar colour.
+#' @param title Panel title.
+#' @return A ggplot.
+#' @noRd
+.mosaic_windowed_metrics_panel <- function(metrics_df, r2_col, bias_col, color, title) {
+  r2_vals   <- metrics_df[[r2_col]]
+  bias_vals <- metrics_df[[bias_col]]
+  pd <- metrics_df
+  pd$r2_bar     <- ifelse(is.na(r2_vals), 0, r2_vals)
+  pd$bias_y     <- bias_vals / 2
+  pd$bias_label <- sprintf("%.2f", bias_vals)
+  # R2 is printed under each window, on the axis, so it never meets the bias
+  # labels or the reference line, which share the bars' height range. A
+  # window where R2 or the bias ratio is not defined (NA: no observed deaths
+  # in a late window, say) reads "n/a" there and the caption says why,
+  # rather than leaving an unexplained gap.
+  r2_txt <- ifelse(is.na(r2_vals), "n/a", sprintf("%.3f", r2_vals))
+  x_lab  <- stats::setNames(paste0(as.character(pd$window_label), "\nR\u00b2 ", r2_txt),
+                            as.character(pd$window_label))
+  defined <- !is.na(r2_vals) & !is.na(bias_vals)
+
+  ggplot2::ggplot(pd, ggplot2::aes(x = window_label)) +
+    ggplot2::geom_col(
+      ggplot2::aes(y = .data$r2_bar),
+      fill = color, alpha = 0.7, width = 0.6
+    ) +
+    # Bias line on secondary axis (scaled: bias mapped to 0-1 range for overlay)
+    ggplot2::geom_line(
+      ggplot2::aes(y = .data$bias_y, group = 1),
+      color = mosaic_colors("data"), linewidth = 1.0, na.rm = TRUE
+    ) +
+    ggplot2::geom_point(
+      ggplot2::aes(y = .data$bias_y),
+      color = mosaic_colors("data"), size = 3, na.rm = TRUE
+    ) +
+    # Reference line at bias = 1.0 (mapped to 0.5 on left axis)
+    ggplot2::geom_hline(yintercept = 0.5, linetype = "dashed", color = "gray50", linewidth = 0.5) +
+    # Bias value labels on points
+    ggplot2::geom_text(
+      data = pd[!is.na(bias_vals), , drop = FALSE],
+      ggplot2::aes(y = .data$bias_y, label = .data$bias_label),
+      vjust = -1.2, size = 2.8, color = mosaic_colors("data")
+    ) +
+    ggplot2::scale_x_discrete(labels = x_lab) +
+    ggplot2::scale_y_continuous(
+      name = expression(R^2 ~ "(cor"^2 * ")"),
+      limits = c(0, max(c(1.0, r2_vals * 1.3, bias_vals / 2 * 1.2), na.rm = TRUE)),
+      sec.axis = ggplot2::sec_axis(~ . * 2, name = "Bias Ratio")
+    ) +
+    ggplot2::labs(
+      title = title, x = NULL,
+      caption = if (!all(defined))
+        paste0("n/a: not defined. R\u00b2 needs observed and predicted values that vary ",
+               "over the window; the bias ratio needs a non-zero observed total.")
+    ) +
+    ggplot2::theme_minimal(base_size = 11) +
+    ggplot2::theme(
+      plot.title = ggplot2::element_text(face = "bold", size = 12),
+      plot.caption = ggplot2::element_text(size = 8.5, color = "gray35"),
+      axis.title.y.left = ggplot2::element_text(color = color),
+      axis.title.y.right = ggplot2::element_text(color = mosaic_colors("data")),
+      panel.grid.minor = ggplot2::element_blank()
+    )
+}
+
 #' Plot Windowed Model Fit Metrics (R² + Bias Ratio)
 #'
 #' Generates a 2-panel figure (cases/deaths) showing R² as bars and bias ratio
@@ -985,60 +1075,8 @@
   col_cases  <- mosaic_colors("cases")
   col_deaths <- mosaic_colors("deaths")
 
-  make_panel <- function(r2_col, bias_col, color, title) {
-    r2_vals   <- metrics_df[[r2_col]]
-    bias_vals <- metrics_df[[bias_col]]
-    r2_vals[is.na(r2_vals)]     <- 0
-    bias_vals[is.na(bias_vals)] <- NA
-
-    # Base bar plot
-    p <- ggplot2::ggplot(metrics_df, ggplot2::aes(x = window_label)) +
-      ggplot2::geom_col(
-        ggplot2::aes(y = .data[[r2_col]]),
-        fill = color, alpha = 0.7, width = 0.6
-      ) +
-      # Bias line on secondary axis (scaled: bias mapped to 0-1 range for overlay)
-      ggplot2::geom_line(
-        ggplot2::aes(y = .data[[bias_col]] / 2, group = 1),
-        color = mosaic_colors("data"), linewidth = 1.0, na.rm = TRUE
-      ) +
-      ggplot2::geom_point(
-        ggplot2::aes(y = .data[[bias_col]] / 2),
-        color = mosaic_colors("data"), size = 3, na.rm = TRUE
-      ) +
-      # Reference line at bias = 1.0 (mapped to 0.5 on left axis)
-      ggplot2::geom_hline(yintercept = 0.5, linetype = "dashed", color = "gray50", linewidth = 0.5) +
-      # R² value labels on bars
-      ggplot2::geom_text(
-        ggplot2::aes(y = .data[[r2_col]], label = sprintf("%.3f", .data[[r2_col]])),
-        vjust = -0.5, size = 3, color = color
-      ) +
-      # Bias value labels on points
-      ggplot2::geom_text(
-        ggplot2::aes(y = .data[[bias_col]] / 2,
-                     label = ifelse(is.na(.data[[bias_col]]), "", sprintf("%.2f", .data[[bias_col]]))),
-        vjust = -1.2, size = 2.8, color = mosaic_colors("data"), na.rm = TRUE
-      ) +
-      ggplot2::scale_y_continuous(
-        name = expression(R^2 ~ "(cor"^2 * ")"),
-        limits = c(0, max(1.0, max(r2_vals, na.rm = TRUE) * 1.3,
-                       max(bias_vals / 2, na.rm = TRUE) * 1.2)),
-        sec.axis = ggplot2::sec_axis(~ . * 2, name = "Bias Ratio")
-      ) +
-      ggplot2::labs(title = title, x = NULL) +
-      ggplot2::theme_minimal(base_size = 11) +
-      ggplot2::theme(
-        plot.title = ggplot2::element_text(face = "bold", size = 12),
-        axis.title.y.left = ggplot2::element_text(color = color),
-        axis.title.y.right = ggplot2::element_text(color = mosaic_colors("data")),
-        panel.grid.minor = ggplot2::element_blank()
-      )
-
-    p
-  }
-
-  p_cases  <- make_panel("r2_cases", "bias_cases", col_cases, "Cases")
-  p_deaths <- make_panel("r2_deaths", "bias_deaths", col_deaths, "Deaths")
+  p_cases  <- .mosaic_windowed_metrics_panel(metrics_df, "r2_cases", "bias_cases", col_cases, "Cases")
+  p_deaths <- .mosaic_windowed_metrics_panel(metrics_df, "r2_deaths", "bias_deaths", col_deaths, "Deaths")
 
   title <- if (nchar(location) > 0) {
     paste0("Model Fit by Time Window: ", location)
@@ -1473,7 +1511,7 @@
 #' Assemble calibration_diagnostics.json (schema 2)
 #'
 #' Every number the calibration-diagnostics report and the dashboard show,
-#' computed once (claude/plan_convergence/SCHEMA_v2.md section 2): run
+#' computed once (dev/specs/SCHEMA_v2.md section 2): run
 #' description, the convergence status and its four checks, the sampling
 #' quantities with the ESS and best-fit paths (at most 60 points), per-parameter
 #' Monte Carlo error and prior-to-posterior KL with the prior family, the fit
@@ -1505,6 +1543,13 @@
   thin <- function(df, n = 60L) if (nrow(df) > n) df[unique(round(seq(1, nrow(df), length.out = n))), , drop = FALSE] else df
   conv <- conv_health$convergence
   locs <- as.character(config$location_name)
+  # Each channel's first scored day: the end of the burn-in, or later when the
+  # run set score_start_cases / deaths_score_start. Page 3 of the report shades
+  # the series up to it (the weekly rows before it have no model values).
+  sw <- .mosaic_resolve_score_window(config, control)
+  d0 <- tryCatch(as.Date(config$date_start %||% NA_character_)[1], error = function(e) as.Date(NA))
+  score_start <- lapply(c(cases = sw$idx_cases, deaths = sw$idx_deaths), function(i)
+    if (is.na(d0)) NA_character_ else format(d0 + (i - 1L), "%Y-%m-%d"))
 
   run <- list(
     mosaic_version = as.character(utils::packageVersion("MOSAIC")),
@@ -1522,6 +1567,7 @@
     n_iter_ensemble = as.integer(control$predictions$n_iter_ensemble %||% NA_integer_),
     date_start = as.character(config$date_start),
     date_stop = as.character(config$date_stop),
+    score_start = score_start,
     # 1.5.1: the budget and member bounds the report's info rows compare against
     n_simulations_requested = num(control$calibration$n_simulations),
     max_simulations_total = num(control$calibration$max_simulations_total),
@@ -1598,8 +1644,10 @@
     kl_summary = list(largely_prior = sum(band %in% "largely prior"),
                       partly_informed = sum(band %in% "partly informed"),
                       data_informed = sum(band %in% "data-informed"),
-                      # KL computed but its band withheld (ensemble ESS < 100, T12 / RN3)
-                      withheld = sum(is.finite(kl) & is.na(band)),
+                      # No band: withheld below an ensemble ESS of 100 (T12 / RN3), or no
+                      # KL at all (NA below a posterior Kish ESS of 20), which counted
+                      # nowhere and left the report reading "0 largely prior, ..."
+                      withheld = sum(is.na(band)),
                       band_edges = band_edges),
     fit = fit,
     likelihood_concentration = list(ess_is_all = num(is_diag_all$ess_is),
@@ -1614,7 +1662,10 @@
 #' significant digits (\code{.mosaic_signif_json()}); every scalar in
 #' \code{status}, \code{sampling}, \code{mce_summary}, \code{parameters} and
 #' \code{fit.table} keeps full precision, so the report and summary.json show
-#' the same number (RN2). Size: claude/redteam/swe_r1/p14_size_40loc.R.
+#' the same number (RN2). Size: a synthetic 40-location run (2018-01-01 to
+#' 2026-03-31, cases and deaths, 820 parameters, 35,260 weekly rows) writes
+#' 9.67 MB, against 11.58 MB unrounded (2026-12-12, one-off check not in the
+#' repository).
 #' @param obj \code{.mosaic_calibration_diagnostics()} result.
 #' @param path Destination.
 #' @return \code{path}, invisibly.

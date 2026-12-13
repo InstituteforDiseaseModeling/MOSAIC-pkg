@@ -81,13 +81,18 @@ order, and doses with no round information (a request without GTFCC Round
 events, or a WHO-only shipment) are first doses. The engine moves \code{phi_1} of
 each day's first doses from the \code{nu_jt_sources} compartments to \code{V1}, and
 \code{phi_2} of its second doses from \code{V1} to \code{V2}, capped at the \code{V1} stock, so a
-two-dose campaign immunises its first-round recipients once. Second rounds
-are pre-2023 campaigns (the ICG suspended two-dose outbreak response in
-October 2022), so over a 2023+ window \code{nu_2_jt} is zero. Up to v6.2 every
-dose was a first dose, \code{nu_2_jt} was zero everywhere, and every delivery of
-a request started at its first delivery date (this moved later deliveries
-of 22 pre-2023 requests up to 2.6 years (961 days) early and did not change
-the 2023+ series).
+two-dose campaign immunises its first-round recipients once. Most second
+rounds belong to campaigns up to 2022 (the ICG suspended two-dose outbreak
+response in October 2022). Since v8.0 the GTFCC log also has later second
+rounds: round C09-R02 of Zambia's request 2024-I03-D01 (99,700 doses,
+December 2025) and those of the requests approved via the GTFCC for the DRC
+(2025-G01-D01, 2.6M doses, May 2026) and Mozambique (2025-G03-D01, 3.4M,
+April 2026). So \code{nu_2_jt} carries 4.83M doses after 2022 (ZMB 88,150 in July
+2024; COD 2.94M and MOZ 1.80M in 2026), and \code{phi_2} and \code{omega_2} act in a
+window that starts in 2023. Up to v6.2 every dose was a first dose,
+\code{nu_2_jt} was zero everywhere, and every delivery of a request started at its
+first delivery date (this moved later deliveries of 22 pre-2023 requests up
+to 2.6 years (961 days) early and did not change the 2023+ series).
 
 \strong{Note on Initial Condition Formats}: This configuration includes both count
 (\verb{*_j_initial}) and proportion (\verb{prop_*_initial}) representations of initial

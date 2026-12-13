@@ -127,3 +127,20 @@ test_that("process_AI_cholera_data output is unchanged by the presence of a pilo
   expect_identical(readLines(file.path(tmp, "o1", "cholera_country_weekly_processed.csv")),
                    readLines(file.path(tmp, "o2", "cholera_country_weekly_processed.csv")))
 })
+
+test_that("process_AI_cholera_data stops on a week_start that is not a Monday", {
+  # The surveillance combiner keys weeks on their Monday; a midpoint-keyed AI file
+  # (Thursdays) would otherwise lose every week there.
+  tmp  <- withr::local_tempdir()
+  repo <- file.path(tmp, "repo"); d <- file.path(repo, "data", "MOZ"); dir.create(d, recursive = TRUE)
+  thu <- seq(as.Date("2024-06-06"), by = "week", length.out = 3)
+  utils::write.csv(data.frame(iso_code = "MOZ", year = 2024, iso_week = as.integer(format(thu, "%V")),
+                              week_start = as.character(thu), week_end = as.character(thu + 6),
+                              sCh = c(5, 7, 9), deaths = 0, source = "AI", confidence_weight = 0.9,
+                              disaggregation_method = "observed", stringsAsFactors = FALSE),
+                   file.path(d, "cholera_weekly_MOZ.csv"), row.names = FALSE)
+  out <- file.path(tmp, "out")
+  expect_error(process_AI_cholera_data(list(AI_CHOLERA_REPO = repo, DATA_AI_WEEKLY = out)),
+               "3 AI row\\(s\\) have a week_start that is not a Monday \\(country code\\(s\\): MOZ; first: 2024-06-06\\)")
+  expect_false(file.exists(file.path(out, "cholera_country_weekly_processed.csv")))
+})

@@ -67,10 +67,12 @@ peak statistic (attr \code{peak_Rt}) is annotated instead.
 }
 \examples{
 \dontrun{
-tr  <- readRDS("2_calibration/trajectories_ensemble.rds")
+dir_output <- "~/MOSAIC/output/ETH_fixed"   # a run_MOSAIC() output directory
+tr  <- readRDS(file.path(dir_output, "2_calibration", "trajectories_ensemble.rds"))
 # The medoid config carries the calibrated kernel and decay rates; the base
 # 1_inputs/config.json holds prior centres (see add_reproductive_numbers()).
-cfg <- jsonlite::fromJSON("2_calibration/best_model/config_medoid.json")
+cfg <- jsonlite::fromJSON(file.path(dir_output, "2_calibration", "best_model",
+                                    "config_medoid.json"))
 print(plot_Reff(calc_Reff(tr, cfg)))
 }
 

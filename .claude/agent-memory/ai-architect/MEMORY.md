@@ -1,4 +1,4 @@
-- [Skill refs must resolve on HEAD, not just in git](feedback_skill_refs_must_be_on_branch.md) — verify cited sibling docs are ancestors of HEAD; a doc on an unmerged branch = dangling ref
+- [Skill refs must resolve on HEAD, not just in git](feedback_skill_refs_must_be_on_branch.md) — cited docs must be on HEAD and tracked: unmerged branch, git mv, gitignored claude/ all dangle
 - [Canonical output-tree paths](reference_output_tree_canonical_paths.md) — no config_best.json; config_medoid.json is in 2_calibration/best_model/ NOT 3_results/; both CLAUDE.md clean as of Phase 1; grep dirs$ map in run_MOSAIC_helpers.R
 - [Skill constants rot despite hedge](feedback_skill_constants_rot_despite_hedge.md) — "reference don't transcribe" header does NOT excuse a wrong ENUM/preset/path in the body; verify enumerated arg values against the fn signature regardless
 - [Coiled steer drifts across skills](feedback_coiled_steer_drifts_across_skills.md) — Coiled/VM story spans 4 skills + 2 memories & drifts; audit all in one grep pass; >50min→local-PSOCK fact lives only in forecast-cv + alpha1 memory; laser version URLs rot one patch at a time
@@ -7,3 +7,4 @@
 - [Roster README drifts on scope, not counts](reference_roster_readme_drifts_on_scope.md) — counts/membership stay clean; scope wording rots independently of the agent frontmatter, so diff README cells against `description:`, not against its own tables; engine bit-identity contract is unowned
 - [Doc drift hotspots](project_doc_drift_hotspots.md) — root CLAUDE.md, VM skills, diagnose-fit map, control roxygen and NEWS go stale after engine/API releases
 - [Release-stream memory drift](feedback_release_stream_memory_drift.md) — worktree-written notes + RC red-team claims fixed pre-release go stale; consolidate file-by-file, sweep 'still/awaits/HELD' vs NEWS
+- [Public repo: no machine details](feedback_public_repo_machine_details.md) — pkg is PUBLIC: no VM IP/DNS/user or home paths in tracked .claude/CLAUDE.md; ssh aliases + ~/MOSAIC/...; leak grep every audit

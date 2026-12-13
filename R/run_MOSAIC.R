@@ -199,13 +199,18 @@
 #' The cost is crash granularity: a worker that dies mid-chunk loses the whole
 #' chunk instead of one simulation, because nothing is on disk until the chunk
 #' finishes. An R-level error in ONE simulation does not -- each is wrapped, so
-#' its siblings still land. Resume re-draws whatever is missing either way.
+#' its siblings still land, and the error is signalled as a recorded failure
+#' (\code{.mosaic_sim_failure()}) rather than dropped. Resume re-draws whatever
+#' is missing either way.
 #'
 #' @param sim_ids Integer vector of simulation ids for this chunk.
 #' @param dir_cal_samples Directory to write the shard into.
 #' @param io Control \code{io} list, passed to \code{.mosaic_write_parquet()}.
 #' @param ... Passed through to \code{.mosaic_run_simulation_worker()}.
-#' @return Logical vector, one element per element of \code{sim_ids}.
+#' @return Logical vector, one element per element of \code{sim_ids}: TRUE when
+#'   the simulation's row is in the shard. When some of those rows have a
+#'   non-finite likelihood, their count is attribute \code{"mosaic_nonfinite"}
+#'   (\code{.mosaic_mark_nonfinite()}).
 #' @noRd
 .mosaic_run_simulation_chunk <- function(sim_ids, dir_cal_samples, io, ...) {
 
@@ -218,7 +223,10 @@
                                     dir_cal_samples = dir_cal_samples,
                                     io = io, ...,
                                     write_shard = FALSE),
-      error = function(e) NULL
+      error = function(e) {
+        warning(.mosaic_sim_failure("Simulation ", id, " failed: ", conditionMessage(e)))
+        NULL
+      }
     )
   })
 
@@ -241,16 +249,16 @@
     # Say why. Without this a malformed `io`, a full disk or a permissions
     # problem all present as "every simulation in this chunk failed", with no
     # trace of the real cause anywhere in the run log.
-    warning(sprintf("shard write failed for sims %d-%d: %s",
-                    min(sim_ids), max(sim_ids), conditionMessage(e)),
-            call. = FALSE)
+    warning(.mosaic_sim_failure(sprintf("shard write failed for sims %d-%d: %s",
+                                        min(sim_ids), max(sim_ids), conditionMessage(e))))
     FALSE
   })
 
   # Nothing is successful unless the shard actually landed: a row that was
   # computed but not persisted is not a completed simulation, and claiming it
-  # would let the batch tally drift from what resume can see on disk.
-  ok & written
+  # would let the batch tally drift from what resume can see on disk. Written
+  # rows whose likelihood is not finite are counted on the result.
+  .mosaic_mark_nonfinite(ok & written, if (written) shard$likelihood)
 }
 
 #' Simulation Worker Function
@@ -271,6 +279,10 @@
 #' - Different iterations have different stochastic realizations
 #' - Seeds don't overlap between simulations
 #'
+#' @return With \code{write_shard = TRUE}, TRUE when the simulation's row is
+#'   on disk, with attribute \code{"mosaic_nonfinite"} = 1 when its likelihood
+#'   is not finite (\code{.mosaic_mark_nonfinite()}); FALSE otherwise. With
+#'   \code{write_shard = FALSE}, the row, or NULL when the parameter draw failed.
 #' @noRd
 .mosaic_run_simulation_worker <- function(sim_id, n_iterations, priors, config, PATHS,
                                           dir_cal_samples,
@@ -296,9 +308,8 @@
       validate = FALSE  # Skip per-sim validation (priors guarantee valid ranges)
     )
   }, error = function(e) {
-    # Log error details for debugging
-    warning("Simulation ", sim_id, " failed during parameter sampling: ",
-            e$message, call. = FALSE, immediate. = FALSE)
+    warning(.mosaic_sim_failure("Simulation ", sim_id, " failed during parameter sampling: ",
+                                conditionMessage(e)))
     NULL
   })
 
@@ -307,15 +318,10 @@
   # nothing to contribute for this sim_id).
   if (is.null(params_sim)) return(if (write_shard) FALSE else NULL)
 
-  # Guardrails: clamp transmission parameters to prevent the engine's ValueError
-  # (GitHub #24: p = -np.expm1(-rate) produces p > 1 when rate < 0). Single
+  # Guardrails: clamp transmission parameters into the engine's valid ranges (a
+  # negative rate makes the probability p = -expm1(-rate) exceed 1). Single
   # source of truth so re-sampled medoid/ensemble configs clamp identically.
   params_sim <- .mosaic_clamp_transmission_params(params_sim)
-
-  # (A `params_sim$calc_likelihood <- FALSE` stood here, stopping the Python
-  # engine from scoring internally alongside MOSAIC's own R likelihood. The
-  # R engine has no internal scoring and sim_params() does not read the
-  # field, so the assignment was a no-op from v0.68.0 onward.)
 
   # Pre-allocate simresults collector (validation mode only)
   simresults_raw <- if (!is.null(dir_cal_simresults)) vector("list", n_iterations) else NULL
@@ -399,15 +405,14 @@
       result_matrix[j, 6:(5 + n_params)] <- param_row
     }
 
-    # Run model. The engine is reached through run_simulation() and nowhere else:
-    # until the R port this worker imported and called the Python module
-    # directly, so run_simulation() was not in fact a chokepoint. It is now.
+    # Run model. The engine is reached through run_simulation() and nowhere else.
     model <- tryCatch({
       run_simulation(config = params_sim, seed = seed_ij, quiet = TRUE)
     }, error = function(e) {
-      # Log model run failure (but don't fail entire simulation)
-      warning("Simulation ", sim_id, " iteration ", j, " model run failed: ",
-              e$message, call. = FALSE, immediate. = FALSE)
+      # A failed run is a failed iteration (NA likelihood), not a failed
+      # simulation: the other iterations still run.
+      warning(.mosaic_sim_failure("Simulation ", sim_id, " iteration ", j, " model run failed: ",
+                                  conditionMessage(e)))
       NULL
     })
 
@@ -488,8 +493,8 @@
           NA_real_
         }
       }, error = function(e) {
-        warning("Simulation ", sim_id, " iteration ", j, " likelihood calculation failed: ",
-                e$message, call. = FALSE, immediate. = FALSE)
+        warning(.mosaic_sim_failure("Simulation ", sim_id, " iteration ", j,
+                                    " likelihood calculation failed: ", conditionMessage(e)))
         NA_real_
       })
 
@@ -558,8 +563,8 @@
       .mosaic_write_parquet(as.data.frame(result_matrix), output_file, io)
       TRUE
     }, error = function(e) {
-      warning(sprintf("shard write failed for sim %d: %s", sim_id, conditionMessage(e)),
-              call. = FALSE)
+      warning(.mosaic_sim_failure(sprintf("shard write failed for sim %d: %s",
+                                          sim_id, conditionMessage(e))))
       FALSE
     })
   }
@@ -583,16 +588,14 @@
     }
   }
 
-  # No per-simulation gc(). The Python full GC went with the Python engine --
-  # there is no reticulate finalizer queue or NumPy heap left to sweep -- and
-  # the R `gc()` that stayed behind was measured at 292 ms on a warm worker
-  # heap, 14.8% of the whole per-simulation worker budget across the two call
-  # sites that used to be here. A forced full collection also defeats R's
-  # generational collector. Removing it costs 44 MB of peak worker RSS
+  # No per-simulation gc(): a forced full collection costs 292 ms on a warm
+  # worker heap (14.8% of the per-simulation worker budget) and defeats R's
+  # generational collector, while leaving it out adds 44 MB of peak worker RSS
   # (913 -> 957 MB over 30 sims), which does not move the worker-count budget.
   # Measurements: v0.72.0 NEWS entry.
   if (!isTRUE(write_shard)) return(result_matrix)
-  return(shard_written && file.exists(output_file))
+  written <- shard_written && file.exists(output_file)
+  .mosaic_mark_nonfinite(written, if (written) result_matrix[, "likelihood"])
 }
 
 # =============================================================================
@@ -617,7 +620,10 @@
 #'     stop when the sampling checks of the simulation-convergence status
 #'     (\code{\link{calc_convergence_status}}; ensemble ESS, Monte Carlo error,
 #'     k-hat) are green at two consecutive checks, or at
-#'     \code{max_simulations_total}
+#'     \code{max_simulations_total}, or once \code{min_batches_adaptive}
+#'     batches have run without a single draw with a finite likelihood (the
+#'     status is then RED, "Run failed: no usable draws", and the run log
+#'     quotes the first error a worker recorded)
 #'   \item The coarsened posterior over all draws and the ensemble members
 #'     (\code{targets$posterior_weighting}; default \code{"bestfit"}), with the
 #'     convergence status of those members
@@ -654,10 +660,12 @@
 #'   the run continues from \code{max(sim_id)+1} and does \emph{not} backfill
 #'   interior gaps (a lost/quarantined shard reduces the pool); in fixed mode any
 #'   missing id within the target is re-run so the exact target is met. With
-#'   \code{resume = FALSE}, shards already in the samples directory are moved to
+#'   \code{resume = FALSE}, shards already in the samples directory and an
+#'   earlier run's \code{2_calibration/samples.parquet} are moved to
 #'   \code{2_calibration/samples_stale_<time>/} (never pooled), and the
-#'   post-calibration artifacts of an earlier run into the same directory are
-#'   removed before they are rebuilt.
+#'   post-calibration artifacts of an earlier run into the same directory
+#'   (\code{summary.json}, the ensembles, ...) and its resume checkpoint are
+#'   removed, before sampling starts.
 #'
 #'   \strong{Post-calibration resume (MOSAIC 1.5.0).} Once sampling has
 #'   finished, the shards are combined into \code{2_calibration/samples.parquet}
@@ -685,24 +693,24 @@
 #'       calibration mode (auto vs fixed) differ from those persisted in
 #'       \code{1_inputs/} (each changes the draws or likelihood, making the pool
 #'       incomparable);
-#'     \item the run directory was created before MOSAIC v0.68.0, so its shards
-#'       came from the Python \code{laser-cholera} engine rather than the R one
-#'       (the two agree statistically but not draw-for-draw, so pooling them
-#'       would give a posterior from neither simulator);
+#'     \item the shards were simulated by another version of the transmission
+#'       engine: \code{1_inputs/environment.json} lacks the current
+#'       engine-semantics stamp (every run started before MOSAIC 0.100.0) or
+#'       records another one, or the directory holds draws but no
+#'       \code{environment.json} at all (pooling draws from two engines would
+#'       mix two models);
 #'     \item the likelihood-value provenance differs -- i.e. the existing shards
-#'       were scored by a different likelihood engine or implementation than the
-#'       current session would produce (an archived Python-scored shard, or an
-#'       R likelihood-code change that altered values).
+#'       were scored by a different likelihood implementation than the current
+#'       session would produce (a likelihood change that altered values).
 #'   }
-#'   If the originating MOSAIC version cannot be determined (no
-#'   \code{1_inputs/environment.json}, or an unparseable version) the engine
-#'   check is skipped with a warning. Has no effect when no shards exist
-#'   (equivalent to a fresh run).
+#'   Has no effect when no shards exist (equivalent to a fresh run).
 #' @param cluster Optional pre-built R parallel cluster. When provided, skips
 #'   cluster creation and teardown, reusing existing workers. Useful for staged
 #'   estimation where multiple \code{run_MOSAIC} calls share a cluster. The
 #'   caller retains ownership of any cluster passed and is responsible for
-#'   stopping it after \code{run_MOSAIC} returns.
+#'   stopping it after \code{run_MOSAIC} returns. A worker that has died (in an
+#'   earlier run, say) is left out of the run with a warning; if every worker
+#'   has died, the run stops.
 #' @param ... Reserved. Supplying a removed argument (\code{dask_spec}) or any
 #'   unrecognised argument raises an error naming it rather than silently
 #'   ignoring it. See \link{removed_api}.
@@ -726,24 +734,70 @@
 #' }
 #'
 #' @section Output Files:
-#' Results are organized in a structured directory tree:
+#' Results are organized in a structured directory tree under
+#' \code{dir_output}, with \code{run.log} and \code{_README.md} at its root:
 #' \itemize{
-#'   \item \code{1_inputs/}: Configuration files (JSON format)
-#'   \item \code{2_calibration/samples/}: Simulation results (Parquet format)
-#'   \item \code{2_calibration/diagnostics/}: ESS metrics, convergence results
-#'   \item \code{2_calibration/posterior/}: Posterior quantiles and distributions
-#'   \item \code{3_results/figures/}: Diagnostic, parameter, and prediction plots
-#'   \item \code{3_results/}: Final combined results
+#'   \item \code{1_inputs/}: the inputs as the run used them:
+#'     \code{config.json}, \code{priors.json}, \code{control.json},
+#'     \code{environment.json} (package, R and system versions, and git
+#'     provenance; a value that could not be read is JSON null) and, when the
+#'     travel-probability fit is in the model inputs, \code{mobility_tau_ci.csv}
+#'   \item \code{2_calibration/samples.parquet}: every draw, with its
+#'     parameters, likelihood, weights and ensemble flags (the per-batch shards
+#'     under \code{2_calibration/samples/} are deleted once combined)
+#'   \item \code{2_calibration/posterior/}: \code{posterior_quantiles.csv},
+#'     \code{posteriors.json}
+#'   \item \code{2_calibration/diagnostics/}: \code{convergence_diagnostics.json},
+#'     \code{convergence_results.parquet}, \code{parameter_ess.csv},
+#'     \code{nb_dispersion.csv}
+#'   \item \code{2_calibration/best_model/config_medoid.json}: the medoid
+#'     member's configuration (no \code{config_best.json} is written)
+#'   \item \code{2_calibration/ensemble_candidate.rds},
+#'     \code{ensemble_optimized.rds} (the optimized subset, else the candidate
+#'     ensemble again), \code{medoid_ensemble.rds} and, when subset
+#'     optimization ran, \code{subset_opt.rds}: \code{mosaic_ensemble} objects,
+#'     saved without their per-draw arrays unless
+#'     \code{control$io$persist_ensemble_arrays = TRUE}
+#'   \item \code{2_calibration/trajectories_ensemble.rds} (when
+#'     \code{control$predictions$capture_trajectories}),
+#'     \code{spatial_hazard_ensemble.rds}, \code{coupling_ensemble.rds},
+#'     \code{pi_ij_ensemble.rds}: what the trajectory and spatial figures are
+#'     drawn from; \code{deaths_integration.rds}: the reported-CFR fit the
+#'     ensemble deaths are redrawn from
+#'   \item \code{2_calibration/state/}: \code{run_state.json} and the state a
+#'     resume continues from
+#'   \item \code{3_results/summary.json}: the machine-readable run summary
+#'     (convergence status, ensemble metrics, wall time)
+#'   \item \code{3_results/calibration_diagnostics.json}: every number and
+#'     display string of the calibration report, written whatever \code{plots}
+#'     is
+#'   \item \code{3_results/posterior/}: \code{parameter_estimates.csv},
+#'     \code{cfr_posterior.csv}
+#'   \item \code{3_results/predictions/}: \code{predictions_ensemble_<LOC>.csv}
+#'     and \code{predictions_medoid_<LOC>.csv} with their combined
+#'     \code{*_all.csv}, and \code{trajectories_<LOC>.csv} (when trajectories
+#'     are captured). \code{predicted_central} is the engine-level central line
+#'     (before observation noise; by default the weighted median for cases and
+#'     the weighted mean for deaths), while \code{predicted_median} and the
+#'     \code{ci_*} columns are quantiles of the observation-level posterior
+#'     predictive draws. \code{predicted_median} always lies within the
+#'     intervals, but \code{predicted_central} need not: on a day when nearly
+#'     all deaths draws are 0 the 95% bounds are 0 while the mean is not. Days
+#'     before the scoring window (the burn-in) are \code{NA}.
+#'   \item \code{3_results/figures/}: the diagnostic, posterior, prediction,
+#'     spatial and trajectory figures and
+#'     \code{diagnostics/calibration_report.pdf}, when \code{plots = TRUE};
+#'     \code{diagnostics/model_fit_windows.csv} and
+#'     \code{diagnostics/parameter_sensitivity.csv} are written whatever
+#'     \code{plots} is
 #' }
 #'
 #' @examples
 #' \dontrun{
-#' # === BASIC CUSTOM CONFIG ===
+#' # === BASIC RUN ===
 #'
-#' # Load and modify default config
+#' # Config and priors for one country, from the package defaults
 #' config <- get_location_config(iso = "ETH")
-#' config$population_size <- 1000000
-#'
 #' priors <- get_location_priors(iso = "ETH")
 #'
 #' run_MOSAIC(
@@ -782,19 +836,10 @@
 #'
 #' # === COMPLETELY CUSTOM CONFIG ===
 #'
-#' # Non-standard location names
-#' custom_config <- list(
-#'   location_name = c("Region1", "Region2"),
-#'   reported_cases = my_cases_data,
-#'   reported_deaths = my_deaths_data,
-#'   # ... all other simulation parameters
-#' )
-#'
-#' custom_priors <- list(
-#'   # ... custom prior specifications
-#' )
-#'
-#' run_MOSAIC(custom_config, custom_priors, "./output")
+#' # A config can also be built from scratch with make_simulation_config(), and
+#' # location names need not be ISO codes (e.g. "MOZ_Cabo_Delgado"). The priors
+#' # must then use the same location names: every location-specific prior is
+#' # keyed by name under priors$parameters_location$<parameter>$location.
 #'
 #' # === RESUME AN INTERRUPTED RUN ===
 #'
@@ -820,6 +865,11 @@ run_MOSAIC <- function(config,
   # ARGUMENT VALIDATION
   # ===========================================================================
 
+  # Removed arguments (`dask_spec`, and the engine-plotting arguments) and
+  # unknown ones are rejected loudly rather than absorbed -- see
+  # .mosaic_reject_removed_args(). Checked first, before the config is read.
+  .mosaic_reject_removed_args(list(...), "run_MOSAIC")
+
   stopifnot(
     "config is required and must be a list" =
       !missing(config) && is.list(config) && length(config) > 0,
@@ -843,10 +893,6 @@ run_MOSAIC <- function(config,
 
   # Extract iso_code from config for logging
   iso_code <- config$location_name
-
-  # Removed arguments (`dask_spec`, and the engine-plotting arguments) are
-  # rejected loudly rather than absorbed -- see .mosaic_reject_removed_args().
-  .mosaic_reject_removed_args(list(...), "run_MOSAIC")
 
   # ===========================================================================
   # SETUP MOSAIC ROOT DIRECTORY
@@ -920,21 +966,17 @@ run_MOSAIC <- function(config,
   # Validate sampling_args
   sampling_args <- .mosaic_validate_sampling_args(sampling_args)
 
-  # (No Python environment check: simulation and calibration are pure R since
-  # v0.68.0. check_python_env() remains available for est_suitability() users.)
-
   # ===========================================================================
   # BLAS THREAD CONTROL CHECK (Critical for cluster performance)
   # ===========================================================================
 
   .mosaic_check_blas_control()
 
-  # Pin every thread pool on THIS orchestrator process to 1 regardless of backend
-  # (local-sequential or local-PSOCK). This previously ran only inside the
-  # Dask branch, leaving the local in-process engine path (sequential calibration +
-  # calc_model_ensemble's sequential branch) able to oversubscribe numba/MKL/
-  # OpenBLAS on a multi-core host. Idempotent with the per-worker pins; PSOCK
-  # workers set their own pins separately (fresh processes).
+  # Pin every thread pool on THIS orchestrator process to 1, sequential or PSOCK:
+  # sequential calibration and calc_model_ensemble()'s sequential branch run the
+  # engine in this process, where unpinned MKL/OpenBLAS pools oversubscribe a
+  # multi-core host. Idempotent with the per-worker pins; PSOCK workers set their
+  # own pins separately (fresh processes).
   .mosaic_set_blas_threads(1L)
   try(arrow::set_cpu_count(1L), silent = TRUE)
   try(arrow::set_io_thread_count(2L), silent = TRUE)
@@ -988,11 +1030,6 @@ run_MOSAIC <- function(config,
   # Conditionally create simresults directory for validation output
   save_simresults <- isTRUE(control$io$save_simresults)
 
-  # `save_simresults` used to be rejected outright on the remote path, because
-  # remote workers returned per-iter scalar likelihoods rather than full
-  # time-series matrices and there was no raw (j, t) output to persist. With
-  # only the local path left, the restriction is gone and every run can capture
-  # diagnostics.
   if (save_simresults) {
     dirs$cal_simresults <- file.path(dir_output, "2_calibration/simulation_results")
     dir.create(dirs$cal_simresults, recursive = TRUE, showWarnings = FALSE)
@@ -1064,11 +1101,21 @@ run_MOSAIC <- function(config,
     # A fresh (non-resume) run issues sim ids from 1 and the combine step reads
     # every sim_*.parquet in the samples directory, so shards left by an
     # earlier interrupted run would be pooled into this posterior unchecked
-    # (possibly from other priors or another config). Move them aside.
+    # (possibly from other priors or another config). Move them aside, with an
+    # earlier run's samples.parquet.
     .mosaic_quarantine_stale_shards(dirs, log_warn)
     # A fresh run has not finished sampling: an earlier run's marker must not
     # let a later resume skip this run's sampling.
     unlink(.mosaic_sampling_marker_file(dirs), force = TRUE)
+    # Nor may an interrupted earlier run's resume checkpoint and run_state.json
+    # stand until this run saves its own after its first batch: a resume after
+    # a kill in that batch restored the earlier run's batch count and
+    # convergence history over this run's draws.
+    unlink(file.path(dirs$cal_state, c("resume_checkpoint.rds", "run_state.json")), force = TRUE)
+    # Nor may an earlier run's outputs (summary.json, the ensembles, ...) stay
+    # beside this run's inputs while it samples: a run killed then read as the
+    # earlier, finished run.
+    .mosaic_clear_posterior_artifacts(dirs, log_msg)
   }
 
   # Capture full environment snapshot (versions, system, git, data)
@@ -1078,7 +1125,7 @@ run_MOSAIC <- function(config,
   # Stamp the likelihood-value provenance and the engine semantics so a later
   # resume can refuse to pool shards scored or simulated by incompatible code.
   env_snapshot <- .mosaic_stamp_resume_provenance(env_snapshot)
-  .mosaic_write_json(env_snapshot, file.path(dirs$inputs, "environment.json"), control$io)
+  .mosaic_write_json(env_snapshot, file.path(dirs$inputs, "environment.json"), control$io, na = "null")
   log_msg("  Saved %s", "1_inputs/environment.json")
 
   control_record <- list(
@@ -1131,7 +1178,7 @@ run_MOSAIC <- function(config,
   # Filter to estimated parameters for ESS tracking using metadata table.
   # Uses the `scale` column ("global" vs "location") from estimated_parameters
   # to determine which params have ISO suffixes, instead of fragile regex.
-  est_params_df <- get("estimated_parameters", envir = asNamespace("MOSAIC"))
+  est_params_df <- MOSAIC::estimated_parameters
   if (!is.data.frame(est_params_df) || nrow(est_params_df) == 0) {
     stop("Failed to load MOSAIC::estimated_parameters")
   }
@@ -1439,6 +1486,22 @@ run_MOSAIC <- function(config,
     # User provided a pre-built cluster (e.g. from make_mosaic_cluster)
     cl <- cluster
     owns_cluster <- FALSE
+    # The caller's cluster outlives each run, so a worker may have died in an
+    # earlier one. The exports below write to every worker, and a write to a
+    # dead one fails ("error reading from connection") or raises "ignoring
+    # SIGPIPE signal", so this run leaves such workers out.
+    dead <- .mosaic_cluster_dead_workers(cl)
+    if (length(cl) && all(dead)) {
+      stop(sprintf(paste0(
+        "All %d worker(s) of the supplied cluster have died (a worker process crashed or ",
+        "was killed, e.g. in an earlier run). Create a new cluster, e.g. with ",
+        "make_mosaic_cluster()."), length(cl)), call. = FALSE)
+    }
+    if (any(dead)) {
+      log_warn("%d of the %d workers of the supplied cluster have died; this run uses the other %d",
+               sum(dead), length(cl), sum(!dead))
+      cl <- cl[!dead]
+    }
     log_msg("Using pre-built cluster (%d workers)", length(cl))
   } else if (control$parallel$n_cores > 1L) {
     # Create cluster internally via make_mosaic_cluster
@@ -1576,6 +1639,9 @@ run_MOSAIC <- function(config,
     if (isTRUE(resume)) {
       state$total_sims_successful <- length(done_ids)
       state$n_sims_reused <- length(done_ids)
+      # The first failure the earlier session recorded, for the run log.
+      if (length(done_ids) && file.exists(checkpoint_file))
+        state$first_worker_error <- .mosaic_load_checkpoint(checkpoint_file)$first_worker_error
       if (length(done_ids) == 0L) {
         log_msg("[RESUME] No existing shards in target range \u2014 running all %d from scratch", target)
       } else {
@@ -1668,7 +1734,12 @@ run_MOSAIC <- function(config,
         )
       }
 
-      n_success_batch <- sum(unlist(success_indicators))
+      # A simulation is complete once its row is on disk, which is what resume
+      # counts; the log line separates the rows with a finite likelihood.
+      tally <- .mosaic_batch_tally(success_indicators, length(sim_ids))
+      n_success_batch <- tally$written
+      state$first_worker_error <- state$first_worker_error %||%
+        .mosaic_batch_first_failure(success_indicators)
       state$total_sims_successful <- state$total_sims_successful + n_success_batch
       state$batch_success_rates <- c(state$batch_success_rates, (n_success_batch / length(sim_ids)) * 100)
       state$batch_sizes_used <- c(state$batch_sizes_used, length(sim_ids))
@@ -1676,9 +1747,7 @@ run_MOSAIC <- function(config,
       state$total_sims_run <- length(all_ids)
 
       batch_runtime <- difftime(Sys.time(), batch_start_time, units = "mins")
-      log_msg("Fixed batch complete: %d/%d successful (%.1f%%) in %.1f minutes",
-              n_success_batch, length(sim_ids), tail(state$batch_success_rates, 1),
-              as.numeric(batch_runtime))
+      log_msg("Fixed batch complete in %.1f minutes: %s", as.numeric(batch_runtime), tally$text)
 
       .mosaic_save_state(state, state_file)
       .mosaic_save_checkpoint(state, checkpoint_file)
@@ -1712,7 +1781,11 @@ run_MOSAIC <- function(config,
               sprintf("; each batch rounded up to fill %d workers", length(cl)) else "")
 
     repeat {
-      if (state$converged || state$total_sims_run >= control$calibration$max_simulations_total) break
+      # No draw with a finite likelihood after min_batches_adaptive batches:
+      # the stopping rule cannot be met, so stop instead of running to the cap.
+      state <- .mosaic_check_no_usable_draws(state, gate_pool$data, control)
+      if (isTRUE(state$sampling_failed) || state$converged ||
+          state$total_sims_run >= control$calibration$max_simulations_total) break
 
       decision <- .mosaic_next_batch_size(state, control,
                                           n_workers = if (is.null(cl)) 1L else length(cl))
@@ -1806,8 +1879,12 @@ run_MOSAIC <- function(config,
         )
       }
 
-      n_success_batch <- sum(unlist(success_indicators))
+      # Complete = row on disk, as in fixed mode; the log separates the finite ones.
+      tally <- .mosaic_batch_tally(success_indicators, length(sim_ids))
+      n_success_batch <- tally$written
       batch_success_rate <- (n_success_batch / length(sim_ids)) * 100
+      state$first_worker_error <- state$first_worker_error %||%
+        .mosaic_batch_first_failure(success_indicators)
 
       state$total_sims_successful <- state$total_sims_successful + n_success_batch
       state$batch_success_rates <- c(state$batch_success_rates, batch_success_rate)
@@ -1816,9 +1893,8 @@ run_MOSAIC <- function(config,
       state$total_sims_run <- batch_end
 
       batch_runtime <- difftime(Sys.time(), batch_start_time, units = "mins")
-      log_msg("Batch %d complete: %d/%d successful (%.1f%%) in %.1f minutes",
-              state$batch_number, n_success_batch, length(sim_ids),
-              batch_success_rate, as.numeric(batch_runtime))
+      log_msg("Batch %d complete in %.1f minutes: %s",
+              state$batch_number, as.numeric(batch_runtime), tally$text)
 
       # Convergence check on every draw so far -- always run, including after
       # the batch that reaches the cap, so the final status describes the
@@ -1829,7 +1905,7 @@ run_MOSAIC <- function(config,
       .mosaic_save_state(state, state_file)
       .mosaic_save_checkpoint(state, checkpoint_file)
     }
-    if (!isTRUE(state$converged)) {
+    if (!isTRUE(state$converged) && !isTRUE(state$sampling_failed)) {
       last <- utils::tail(state$convergence_history, 1L)
       log_warn("Budget cap reached: max_simulations_total = %s draws, convergence status %s (stopping rule not met)",
                .mosaic_fmt_count(control$calibration$max_simulations_total),
@@ -1861,440 +1937,526 @@ run_MOSAIC <- function(config,
   if (!is.null(ens_plan$note)) log_warn("%s", ens_plan$note)
 
   # ===========================================================================
-  # COMBINE RESULTS AND ADD FLAGS
+  # POST-CALIBRATION
   # ===========================================================================
-  # The shards are combined into samples.parquet, the sampling marker is
-  # written, and only then are the shards deleted: from that point a crash in
-  # post-calibration resumes from samples.parquet (resume = TRUE) rather than
-  # redoing the sampling. A post-calibration resume reads the draws back
-  # instead of combining.
-  parquet_files <- list.files(dirs$cal_samples, pattern = "^sim_.*\\.parquet$", full.names = TRUE)
-  simulations_file <- file.path(dirs$calibration, "samples.parquet")
+  # Every R warning raised from here to the end of the run (combining the
+  # draws, the ensembles, the posterior, the diagnostics, the parameter
+  # estimates, the figures) is also written to run.log as a [WARN] line
+  # (.mosaic_warning_logger()). It is not muffled, so it still reaches the
+  # console; a run watched through run.log used to see none of them. The
+  # block is evaluated in this function's frame, as before.
+  withCallingHandlers({
 
-  if (is.null(postcal)) {
-    log_msg("Combining simulation files")
+    # ===========================================================================
+    # COMBINE RESULTS AND ADD FLAGS
+    # ===========================================================================
+    # The shards are combined into samples.parquet, the sampling marker is
+    # written, and only then are the shards deleted: from that point a crash in
+    # post-calibration resumes from samples.parquet (resume = TRUE) rather than
+    # redoing the sampling. A post-calibration resume reads the draws back
+    # instead of combining.
+    parquet_files <- list.files(dirs$cal_samples, pattern = "^sim_.*\\.parquet$", full.names = TRUE)
+    simulations_file <- file.path(dirs$calibration, "samples.parquet")
 
-    # Load and combine all simulation files
-    # Default: streaming (memory-safe for large runs)
-    # Override via control$io$load_method if needed
-    load_method <- if (!is.null(control$io$load_method)) {
-      control$io$load_method
-    } else {
-      "streaming"  # Safe default
-    }
-
-    load_chunk_size <- control$io$load_chunk_size %||% 5000L
-
-    results <- .mosaic_load_and_combine_results(
-      dir_params = dirs$cal_samples,
-      method = load_method,
-      chunk_size = load_chunk_size,
-      verbose = TRUE
-    )
-    shard_cols <- names(results)
-  } else {
-    log_msg("[RESUME] Reading the sampled draws from %s", file.path("2_calibration", "samples.parquet"))
-    results <- .mosaic_load_sampled_results(simulations_file, postcal)
-    # The global RNG state an uninterrupted run had at this point.
-    .mosaic_restore_rng(postcal$random_seed)
-  }
-
-  results <- .mosaic_flag_results(results, control)
-  weighting_scheme <- control$targets$posterior_weighting
-  legacy_scheme <- !identical(weighting_scheme, "bestfit")
-
-  if (is.null(postcal)) {
-    # Write combined simulations, then the marker that sampling is complete.
-    .mosaic_write_parquet(results, simulations_file, control$io)
-    .mosaic_write_sampling_marker(dirs, results, state, shard_cols)
-  }
-
-  # Delete the shards: they are in samples.parquet (on a post-calibration
-  # resume, any left are shards a killed session had combined but not yet
-  # deleted).
-  if (length(parquet_files) > 0) {
-    unlink(parquet_files)
-    log_msg("  Cleaned up %d individual simulation files", length(parquet_files))
-  }
-
-  # The resume checkpoint is now stale (shards consolidated into samples.parquet).
-  # Remove it so the directory carries no dangling resume state.
-  unlink(checkpoint_file, force = TRUE)
-
-  if (is.null(postcal)) log_msg("  Combined simulations saved: %s", basename(simulations_file))
-
-  # ===========================================================================
-  # POSTERIOR WEIGHTS, ENSEMBLE MEMBERS AND THE CONVERGENCE STATUS
-  # ===========================================================================
-  # weight_all is the coarsened (generalised-Bayes) posterior over every valid
-  # draw, w propto exp(eta * (ll - max ll)), eta = coarsening_alpha / n_obs,
-  # under every scheme. The ensemble members (is_best_subset / weight_best)
-  # depend on the scheme:
-  #   "bestfit" (default): the best-fit selection, .mosaic_bestfit_select(),
-  #     carrying their coarsened weights renormalised;
-  #   "coarsened" (1.3.0): a systematic resample of K draws, count / K weights;
-  #   "saturated" / "tempered" (pre-1.3.0): the tier-searched best subset.
-  # The parameter posterior, the ensemble, the medoid and the trajectories are
-  # all built from these members (or the optimised subset, opt-in), and the
-  # convergence status describes them (calc_convergence_status(), through
-  # calc_weight_health()).
-  run_fixed <- identical(state$mode, "fixed")
-  eta_run <- .mosaic_coarsened_eta(control$targets$coarsening_alpha, n_obs_scored)
-  # ESS_all replayed over the draws in simulation order (<= 40 log-spaced
-  # points): the growth slope of a fixed-budget run, and the ess_path /
-  # loglik_path of calibration_diagnostics.json for every run.
-  ess_replay <- .mosaic_ess_replay(results$likelihood, results$sim, eta_run)
-  hist_last <- utils::tail(state$convergence_history %||% list(), 1L)
-  final_slope <- if (!run_fixed && length(hist_last) && is.finite(hist_last[[1]]$slope %||% NA)) {
-    as.numeric(hist_last[[1]]$slope)
-  } else {
-    .mosaic_gate_slope(ess_replay$n, ess_replay$ess_all)
-  }
-  budget_exhausted <- !run_fixed && !isTRUE(state$converged) &&
-    state$total_sims_run >= control$calibration$max_simulations_total
-
-  weight_health <- NULL
-  if (sum(results$is_valid) >= 2L) {
-    weight_health <- tryCatch(
-      .mosaic_gate_health(results, param_names_sampled, n_obs_scored, control,
-                          slope = final_slope, budget_exhausted = budget_exhausted,
-                          fixed_mode = run_fixed, n_attempted = as.numeric(state$total_sims_run),
-                          n_locations = length(config$location_name)),
-      error = function(e) {
-        log_warn("Convergence status could not be computed: %s", conditionMessage(e))
-        NULL
-      })
-  }
-  # A run too degenerate for the status (fewer than two valid draws, or a
-  # failed computation) still gets one: RED, with the reason, so summary.json,
-  # both diagnostics JSONs and the report describe it (red team round 1, C2).
-  if (is.null(weight_health)) {
-    weight_health <- .mosaic_degenerate_health(
-      n_valid = sum(results$is_valid), n_total = nrow(results), n_obs = n_obs_scored,
-      control = control, fixed_mode = run_fixed, budget_exhausted = budget_exhausted,
-      n_attempted = as.numeric(state$total_sims_run))
-    log_warn("Convergence status: RED (%s)", weight_health$convergence$reasons[1])
-  }
-
-  coarsened_post <- NULL
-  member_idx <- integer(0)
-  ESS_B_final <- A_final <- CVw_final <- NA_real_
-  gibbs_temperature_final <- NA_real_
-  percentile_used <- 0
-  convergence_tier <- weighting_scheme
-  is_diag_best <- .mosaic_empty_is_diag()
-  is_diag_all  <- .mosaic_empty_is_diag()
-  results$weight_all <- 0
-  if (legacy_scheme) results$weight_retained <- 0
-  results$weight_best <- 0
-  if (is.finite(eta_run)) results$weight_all <- .mosaic_tempered_weights(results$likelihood, eta_run)
-
-  if (!any(results$is_valid)) {
-    log_warn("No simulation has a finite likelihood: the posterior is undefined and no ensemble is built")
-
-  } else if (identical(weighting_scheme, "bestfit")) {
-    sel <- if (!isTRUE(weight_health$degenerate)) weight_health$bestfit else
-      .mosaic_bestfit_select(results$likelihood, eta_run, control$targets$best_subset_ratio,
-                             control$targets$min_ensemble_members,
-                             control$targets$max_ensemble_members, sim = results$sim)
-    member_idx <- sel$idx
-    results$weight_best[member_idx] <- sel$weights
-    is_diag_all <- calc_is_diagnostics(results$likelihood, method = control$targets$ESS_method)
-    log_msg("Posterior (alpha = %g, n_obs = %s, eta = %.3g): ESS_all %s over %s valid draws",
-            control$targets$coarsening_alpha, format(n_obs_scored, big.mark = ","), eta_run,
-            .mosaic_fmt_count(calc_model_ess(results$weight_all, method = "kish")),
-            format(sum(results$is_valid), big.mark = ","))
-    if (isTRUE(weight_health$degenerate)) {
-      log_msg("Ensemble: %d member%s (too few valid draws for a posterior; the convergence status is RED)",
-              length(member_idx), if (length(member_idx) == 1L) "" else "s")
-    } else {
-      log_msg(paste0("Best-fit ensemble: %d members, the best draws by log-likelihood until their ESS ",
-                     "reaches best_subset_ratio %g x ESS_all (ensemble ESS %.1f; %.1f%% of the posterior ",
-                     "weight; size set by %s)"),
-              length(member_idx), control$targets$best_subset_ratio,
-              calc_model_ess(sel$weights, method = "kish"), 100 * sum(results$weight_all[member_idx]),
-              if (identical(sel$binding, "ratio")) "the ratio" else sel$binding)
-    }
-
-  } else if (identical(weighting_scheme, "coarsened")) {
-    coarsened_post <- .mosaic_coarsened_posterior(
-      log_lik = results$likelihood,
-      n_obs   = n_obs_scored,
-      alpha   = control$targets$coarsening_alpha,
-      min_K   = control$targets$min_ensemble_members,
-      max_K   = control$targets$max_ensemble_members,
-      seed    = .mosaic_resample_seed(config)
-    )
-    member_idx <- which(coarsened_post$counts > 0L)
-    results$weight_all  <- coarsened_post$weights
-    results$weight_best <- coarsened_post$member_weights
-    percentile_used <- (length(member_idx) / nrow(results)) * 100
-
-    # ESS_B / A / CVw of the member weights: reported, never gated.
-    w_members <- coarsened_post$member_weights[member_idx]
-    ESS_B_final <- calc_model_ess(w_members, method = control$targets$ESS_method)
-    A_final     <- calc_model_agreement_index(w_members * length(w_members))$A
-    CVw_final   <- calc_model_cvw(w_members * length(w_members))
-    gibbs_temperature_final <- coarsened_post$eta
-    is_diag_best <- calc_is_diagnostics(results$likelihood[member_idx],
-                                        method = control$targets$ESS_method)
-    is_diag_all  <- calc_is_diagnostics(results$likelihood, method = control$targets$ESS_method)
-
-    log_msg("Coarsened posterior (alpha = %g, n_obs = %s, eta = %.3g): ESS_all %s over %s valid draws",
-            control$targets$coarsening_alpha, format(n_obs_scored, big.mark = ","),
-            coarsened_post$eta, .mosaic_fmt_count(coarsened_post$ess_kish),
-            format(sum(results$is_valid), big.mark = ","))
-    log_msg(paste0("  Ensemble members (posterior_weighting = \"coarsened\"): systematic resample of ",
-                   "K = %d draws (seed %d; K = clamp(round(ESS_all), %d, %d)) -> %d unique draws, ",
-                   "weighted by count / K"),
-            coarsened_post$K, coarsened_post$seed, as.integer(control$targets$min_ensemble_members),
-            as.integer(control$targets$max_ensemble_members), coarsened_post$n_unique)
-
-  } else {
-    tier_sel <- .mosaic_tier_best_subset(results, control, log = TRUE)
-    member_idx <- which(results$sim %in% tier_sel$top_subset$sim)
-    n_top_final <- tier_sel$n
-    percentile_used <- tier_sel$percentile
-    convergence_tier <- tier_sel$tier
-    rm(tier_sel)
-
-    if (length(member_idx) >= 2L) {
-      # The legacy subset weights, the same helper results$weight_best uses.
-      bsw_final <- .mosaic_best_subset_weights(results$likelihood[member_idx], weighting_scheme,
-                                               verbose = control$logging$verbose)
-      results$weight_best[member_idx] <- bsw_final$weights
-      gibbs_temperature_final <- bsw_final$temperature
-      ESS_B_final <- calc_model_ess(bsw_final$weights, method = control$targets$ESS_method)
-      A_final     <- calc_model_agreement_index(bsw_final$weights * length(bsw_final$weights))$A
-      CVw_final   <- calc_model_cvw(bsw_final$weights * length(bsw_final$weights))
-      if (is.finite(ESS_B_final) && ESS_B_final < 0.05 * length(member_idx)) {
-        log_warn(paste0("Best-subset weighting '%s' produced a near-degenerate posterior: ESS_B = %.2f ",
-                        "over %d members (%.1f%% of mass on the single heaviest draw). Credible ",
-                        "intervals from this subset are not trustworthy."),
-                 weighting_scheme, ESS_B_final, length(member_idx), 100 * max(bsw_final$weights))
+    if (is.null(postcal)) {
+      # Every simulation failed before writing a row (a parameter draw or shard
+      # write that failed every time): say why rather than that there was
+      # nothing to combine.
+      if (!length(parquet_files)) {
+        stop(sprintf("No simulation produced a result in %s, so there is nothing to calibrate on. %s",
+                     dirs$cal_samples,
+                     if (is.null(state$first_worker_error)) "No worker recorded an error."
+                     else sprintf("First worker error: %s", state$first_worker_error)),
+             call. = FALSE)
       }
+      log_msg("Combining simulation files")
+
+      # Load and combine all simulation files
+      # Default: streaming (memory-safe for large runs)
+      # Override via control$io$load_method if needed
+      load_method <- if (!is.null(control$io$load_method)) {
+        control$io$load_method
+      } else {
+        "streaming"  # Safe default
+      }
+
+      load_chunk_size <- control$io$load_chunk_size %||% 5000L
+
+      results <- .mosaic_load_and_combine_results(
+        dir_params = dirs$cal_samples,
+        method = load_method,
+        chunk_size = load_chunk_size,
+        verbose = TRUE
+      )
+      shard_cols <- names(results)
+    } else {
+      log_msg("[RESUME] Reading the sampled draws from %s", file.path("2_calibration", "samples.parquet"))
+      results <- .mosaic_load_sampled_results(simulations_file, postcal)
+      # The global RNG state an uninterrupted run had at this point.
+      .mosaic_restore_rng(postcal$random_seed)
+    }
+
+    results <- .mosaic_flag_results(results, control)
+    weighting_scheme <- control$targets$posterior_weighting
+    legacy_scheme <- !identical(weighting_scheme, "bestfit")
+
+    if (is.null(postcal)) {
+      # Write combined simulations, then the marker that sampling is complete.
+      .mosaic_write_parquet(results, simulations_file, control$io)
+      .mosaic_write_sampling_marker(dirs, results, state, shard_cols)
+    }
+
+    # Delete the shards: they are in samples.parquet (on a post-calibration
+    # resume, any left are shards a killed session had combined but not yet
+    # deleted).
+    if (length(parquet_files) > 0) {
+      unlink(parquet_files)
+      log_msg("  Cleaned up %d individual simulation files", length(parquet_files))
+    }
+
+    # The resume checkpoint is now stale (shards consolidated into samples.parquet).
+    # Remove it so the directory carries no dangling resume state.
+    unlink(checkpoint_file, force = TRUE)
+
+    if (is.null(postcal)) log_msg("  Combined simulations saved: %s", basename(simulations_file))
+
+    # ===========================================================================
+    # POSTERIOR WEIGHTS, ENSEMBLE MEMBERS AND THE CONVERGENCE STATUS
+    # ===========================================================================
+    # weight_all is the coarsened (generalised-Bayes) posterior over every valid
+    # draw, w propto exp(eta * (ll - max ll)), eta = coarsening_alpha / n_obs,
+    # under every scheme. The ensemble members (is_best_subset / weight_best)
+    # depend on the scheme:
+    #   "bestfit" (default): the best-fit selection, .mosaic_bestfit_select(),
+    #     carrying their coarsened weights renormalised;
+    #   "coarsened" (1.3.0): a systematic resample of K draws, count / K weights;
+    #   "saturated" / "tempered" (pre-1.3.0): the tier-searched best subset.
+    # The parameter posterior, the ensemble, the medoid and the trajectories are
+    # all built from these members (or the optimised subset, opt-in), and the
+    # convergence status describes them (calc_convergence_status(), through
+    # calc_weight_health()).
+    run_fixed <- identical(state$mode, "fixed")
+    eta_run <- .mosaic_coarsened_eta(control$targets$coarsening_alpha, n_obs_scored)
+    # ESS_all replayed over the draws in simulation order (<= 40 log-spaced
+    # points): the growth slope of a fixed-budget run, and the ess_path /
+    # loglik_path of calibration_diagnostics.json for every run.
+    ess_replay <- .mosaic_ess_replay(results$likelihood, results$sim, eta_run)
+    hist_last <- utils::tail(state$convergence_history %||% list(), 1L)
+    final_slope <- if (!run_fixed && length(hist_last) && is.finite(hist_last[[1]]$slope %||% NA)) {
+      as.numeric(hist_last[[1]]$slope)
+    } else {
+      .mosaic_gate_slope(ess_replay$n, ess_replay$ess_all)
+    }
+    budget_exhausted <- !run_fixed && !isTRUE(state$converged) &&
+      state$total_sims_run >= control$calibration$max_simulations_total
+
+    weight_health <- NULL
+    if (sum(results$is_valid) >= 2L) {
+      weight_health <- tryCatch(
+        .mosaic_gate_health(results, param_names_sampled, n_obs_scored, control,
+                            slope = final_slope, budget_exhausted = budget_exhausted,
+                            fixed_mode = run_fixed, n_attempted = as.numeric(state$total_sims_run),
+                            n_locations = length(config$location_name)),
+        error = function(e) {
+          log_warn("Convergence status could not be computed: %s", conditionMessage(e))
+          NULL
+        })
+    }
+    # A run too degenerate for the status (fewer than two valid draws, or a
+    # failed computation) still gets one: RED, with the reason, so summary.json,
+    # both diagnostics JSONs and the report describe it (red team round 1, C2).
+    if (is.null(weight_health)) {
+      weight_health <- .mosaic_degenerate_health(
+        n_valid = sum(results$is_valid), n_total = nrow(results), n_obs = n_obs_scored,
+        control = control, fixed_mode = run_fixed, budget_exhausted = budget_exhausted,
+        n_attempted = as.numeric(state$total_sims_run))
+      log_warn("Convergence status: RED (%s)", weight_health$convergence$reasons[1])
+    }
+
+    coarsened_post <- NULL
+    member_idx <- integer(0)
+    ESS_B_final <- A_final <- CVw_final <- NA_real_
+    gibbs_temperature_final <- NA_real_
+    percentile_used <- 0
+    convergence_tier <- weighting_scheme
+    is_diag_best <- .mosaic_empty_is_diag()
+    is_diag_all  <- .mosaic_empty_is_diag()
+    results$weight_all <- 0
+    if (legacy_scheme) results$weight_retained <- 0
+    results$weight_best <- 0
+    if (is.finite(eta_run)) results$weight_all <- .mosaic_tempered_weights(results$likelihood, eta_run)
+
+    if (!any(results$is_valid)) {
+      log_warn("No simulation has a finite likelihood: the posterior is undefined and no ensemble is built. %s",
+               .mosaic_first_failure_text(state$first_worker_error))
+
+    } else if (identical(weighting_scheme, "bestfit")) {
+      sel <- if (!isTRUE(weight_health$degenerate)) weight_health$bestfit else
+        .mosaic_bestfit_select(results$likelihood, eta_run, control$targets$best_subset_ratio,
+                               control$targets$min_ensemble_members,
+                               control$targets$max_ensemble_members, sim = results$sim)
+      member_idx <- sel$idx
+      results$weight_best[member_idx] <- sel$weights
+      is_diag_all <- calc_is_diagnostics(results$likelihood, method = control$targets$ESS_method)
+      log_msg("Posterior (alpha = %g, n_obs = %s, eta = %.3g): ESS_all %s over %s valid draws",
+              control$targets$coarsening_alpha, format(n_obs_scored, big.mark = ","), eta_run,
+              .mosaic_fmt_count(calc_model_ess(results$weight_all, method = "kish")),
+              format(sum(results$is_valid), big.mark = ","))
+      if (isTRUE(weight_health$degenerate)) {
+        log_msg("Ensemble: %d member%s (too few valid draws for a posterior; the convergence status is RED)",
+                length(member_idx), if (length(member_idx) == 1L) "" else "s")
+      } else {
+        log_msg(paste0("Best-fit ensemble: %d members, the best draws by log-likelihood until their ESS ",
+                       "reaches best_subset_ratio %g x ESS_all (ensemble ESS %.1f; %.1f%% of the posterior ",
+                       "weight; size set by %s)"),
+                length(member_idx), control$targets$best_subset_ratio,
+                calc_model_ess(sel$weights, method = "kish"), 100 * sum(results$weight_all[member_idx]),
+                if (identical(sel$binding, "ratio")) "the ratio" else sel$binding)
+      }
+
+    } else if (identical(weighting_scheme, "coarsened")) {
+      coarsened_post <- .mosaic_coarsened_posterior(
+        log_lik = results$likelihood,
+        n_obs   = n_obs_scored,
+        alpha   = control$targets$coarsening_alpha,
+        min_K   = control$targets$min_ensemble_members,
+        max_K   = control$targets$max_ensemble_members,
+        seed    = .mosaic_resample_seed(config)
+      )
+      member_idx <- which(coarsened_post$counts > 0L)
+      results$weight_all  <- coarsened_post$weights
+      results$weight_best <- coarsened_post$member_weights
+      percentile_used <- (length(member_idx) / nrow(results)) * 100
+
+      # ESS_B / A / CVw of the member weights: reported, never gated.
+      w_members <- coarsened_post$member_weights[member_idx]
+      ESS_B_final <- calc_model_ess(w_members, method = control$targets$ESS_method)
+      A_final     <- calc_model_agreement_index(w_members * length(w_members))$A
+      CVw_final   <- calc_model_cvw(w_members * length(w_members))
+      gibbs_temperature_final <- coarsened_post$eta
       is_diag_best <- calc_is_diagnostics(results$likelihood[member_idx],
                                           method = control$targets$ESS_method)
       is_diag_all  <- calc_is_diagnostics(results$likelihood, method = control$targets$ESS_method)
-      log_msg("Legacy best subset (%s, tier %s): %.1f%% (n=%d) | ESS_B=%s, A=%s, CVw=%s, T=%.4f",
-              weighting_scheme, convergence_tier, percentile_used, n_top_final,
-              if (is.finite(ESS_B_final)) sprintf("%.1f", ESS_B_final) else "NA",
-              if (is.finite(A_final)) sprintf("%.3f", A_final) else "NA",
-              if (is.finite(CVw_final)) sprintf("%.3f", CVw_final) else "NA", gibbs_temperature_final)
+
+      log_msg("Coarsened posterior (alpha = %g, n_obs = %s, eta = %.3g): ESS_all %s over %s valid draws",
+              control$targets$coarsening_alpha, format(n_obs_scored, big.mark = ","),
+              coarsened_post$eta, .mosaic_fmt_count(coarsened_post$ess_kish),
+              format(sum(results$is_valid), big.mark = ","))
+      log_msg(paste0("  Ensemble members (posterior_weighting = \"coarsened\"): systematic resample of ",
+                     "K = %d draws (seed %d; K = clamp(round(ESS_all), %d, %d)) -> %d unique draws, ",
+                     "weighted by count / K"),
+              coarsened_post$K, coarsened_post$seed, as.integer(control$targets$min_ensemble_members),
+              as.integer(control$targets$max_ensemble_members), coarsened_post$n_unique)
+
     } else {
-      log_warn("Insufficient valid simulations (%d) in the legacy best subset", length(member_idx))
+      tier_sel <- .mosaic_tier_best_subset(results, control, log = TRUE)
+      member_idx <- which(results$sim %in% tier_sel$top_subset$sim)
+      n_top_final <- tier_sel$n
+      percentile_used <- tier_sel$percentile
+      convergence_tier <- tier_sel$tier
+      rm(tier_sel)
+
+      if (length(member_idx) >= 2L) {
+        # The legacy subset weights, the same helper results$weight_best uses.
+        bsw_final <- .mosaic_best_subset_weights(results$likelihood[member_idx], weighting_scheme,
+                                                 verbose = control$logging$verbose)
+        results$weight_best[member_idx] <- bsw_final$weights
+        gibbs_temperature_final <- bsw_final$temperature
+        ESS_B_final <- calc_model_ess(bsw_final$weights, method = control$targets$ESS_method)
+        A_final     <- calc_model_agreement_index(bsw_final$weights * length(bsw_final$weights))$A
+        CVw_final   <- calc_model_cvw(bsw_final$weights * length(bsw_final$weights))
+        if (is.finite(ESS_B_final) && ESS_B_final < 0.05 * length(member_idx)) {
+          log_warn(paste0("Best-subset weighting '%s' produced a near-degenerate posterior: ESS_B = %.2f ",
+                          "over %d members (%.1f%% of mass on the single heaviest draw). Credible ",
+                          "intervals from this subset are not trustworthy."),
+                   weighting_scheme, ESS_B_final, length(member_idx), 100 * max(bsw_final$weights))
+        }
+        is_diag_best <- calc_is_diagnostics(results$likelihood[member_idx],
+                                            method = control$targets$ESS_method)
+        is_diag_all  <- calc_is_diagnostics(results$likelihood, method = control$targets$ESS_method)
+        log_msg("Legacy best subset (%s, tier %s): %.1f%% (n=%d) | ESS_B=%s, A=%s, CVw=%s, T=%.4f",
+                weighting_scheme, convergence_tier, percentile_used, n_top_final,
+                if (is.finite(ESS_B_final)) sprintf("%.1f", ESS_B_final) else "NA",
+                if (is.finite(A_final)) sprintf("%.3f", A_final) else "NA",
+                if (is.finite(CVw_final)) sprintf("%.3f", CVw_final) else "NA", gibbs_temperature_final)
+      } else {
+        log_warn("Insufficient valid simulations (%d) in the legacy best subset", length(member_idx))
+      }
     }
-  }
-  results$is_best_subset[member_idx] <- TRUE
+    results$is_best_subset[member_idx] <- TRUE
 
-  # Akaike weights of the retained draws: legacy schemes only.
-  if (legacy_scheme && sum(results$is_retained) > 0) {
-    aic_retained <- -2 * results$likelihood[results$is_retained]
-    delta_aic_retained <- aic_retained - min(aic_retained[is.finite(aic_retained)])
-    results$weight_retained[results$is_retained] <- calc_model_weights_gibbs(
-      x = pmin(delta_aic_retained, 25.0), eta = 0.5, verbose = control$logging$verbose)
-  }
-
-  # The convergence status of the members actually built. Under "bestfit" the
-  # members ARE weight_health's best-fit selection; under the opt-in schemes
-  # (and after the optional subset optimiser, below) the ensemble ESS, Monte
-  # Carlo error and member counts are recomputed on the members used, through
-  # calc_convergence_status() as always.
-  # A degenerate run still reports the members it has (C2 note / RN5), so the
-  # log, summary.json and the report agree on the count.
-  if (isTRUE(weight_health$degenerate) && length(member_idx)) {
-    weight_health$bestfit$n_members <- length(member_idx)
-    weight_health$bestfit$n_unique <- length(member_idx)
-  }
-  conv_health <- weight_health
-  if (!isTRUE(weight_health$degenerate) && length(member_idx) && !identical(weighting_scheme, "bestfit")) {
-    conv_health <- tryCatch(
-      .mosaic_members_health(
-        weight_health, results, param_names_sampled, member_idx, results$weight_best[member_idx],
-        n_members = if (!is.null(coarsened_post)) coarsened_post$K else length(member_idx),
-        binding = if (!is.null(coarsened_post)) {
-          .mosaic_resample_binding(coarsened_post$ess_kish, control$targets$min_ensemble_members,
-                                   control$targets$max_ensemble_members)
-        } else if (identical(convergence_tier, "fallback")) "max_members" else "ratio"),
-      error = function(e) {
-        log_warn("Convergence status of the members could not be computed: %s", conditionMessage(e))
-        weight_health
-      })
-  }
-  if (!is.null(conv_health)) .mosaic_log_status(conv_health, run_fixed)
-
-  # subset_selection_summary.csv: the legacy schemes' tier / resample record.
-  if (legacy_scheme) {
-    subset_summary <- data.frame(
-      min_search_size = control$targets$min_best_subset,
-      max_search_size = control$targets$max_best_subset,
-      optimal_size = length(member_idx),
-      optimal_percentile = percentile_used,
-      optimization_tier = convergence_tier,
-      optimization_method = if (identical(weighting_scheme, "coarsened")) "systematic_resample" else "grid_search",
-      n_selected = length(member_idx),
-      ESS_B = ESS_B_final,
-      A = A_final,
-      CVw = CVw_final,
-      gibbs_temperature = gibbs_temperature_final,
-      meets_all_criteria = if (identical(weighting_scheme, "coarsened"))
-                             identical(conv_health$status, "green")
-                           else !identical(convergence_tier, "fallback"),
-      timestamp = Sys.time()
-    )
-    summary_file <- file.path(dirs$cal_diag, "subset_selection_summary.csv")
-    write.csv(subset_summary, summary_file, row.names = FALSE)
-    log_msg("Saved %s", summary_file)
-  }
-
-  .mosaic_write_parquet(results, simulations_file, control$io)
-  log_msg("Saved %s", simulations_file)
-  gc(verbose = FALSE)
-
-  # ===========================================================================
-  # BUILD POSTERIOR ENSEMBLE (must run BEFORE posterior quantile construction
-  # so that subset optimization, when enabled, can drive the canonical posterior)
-  # ===========================================================================
-
-  # Post-calibration stochastic ensemble sims run in-process on the local
-  # cluster.
-  #
-  # Trajectory-capture flags are defined here, ahead of every consumer. They
-  # used to live ~80 lines further down, which left `capture_trajectories =
-  # .traj_enabled` reading an undefined object.
-  .traj_enabled     <- isTRUE(control$predictions$capture_trajectories)
-  .optimize_enabled <- isTRUE(control$predictions$optimize_subset)
-  .traj_channels    <- control$predictions$trajectory_channels %||%
-                         .MOSAIC_TRAJECTORY_CHANNELS_DEFAULT
-  .traj_n_lines     <- as.integer(control$predictions$trajectory_n_lines %||% 150L)
-
-  # Format a number-or-NA as a log-line-safe string. Replaces the prior
-  # `ifelse(is.na(x), 0, x)` pattern which silently substituted 0 for NA in
-  # the prose log lines (best / medoid / ensemble R^2 + bias), making
-  # "computation failed" indistinguishable from "model fit is awful but
-  # ran". The [RUN_SUMMARY] sentinel already emits literal NA; the prose
-  # lines now do too.
-  .fmt_num <- function(x, digits = 4L) {
-    if (!is.finite(x)) "NA" else sprintf(paste0("%.", as.integer(digits), "f"), x)
-  }
-
-  # Ensemble central tendency. Resolved once here (per-channel) and applied
-  # consistently to the medoid target, tier/best/medoid/ensemble metrics, the
-  # subset optimizer, and the prediction plots. Defined before every consumer
-  # (incl. the tier block) so a single choice governs the whole post-calibration
-  # path. `.central()` is a closure over the resolved method; it takes the
-  # ensemble as an argument so it is valid before any ensemble is built.
-  central_method <- .mosaic_resolve_central_method(control$predictions$central_method)
-  .central <- function(ens, chan) .mosaic_central_series(ens, chan, central_method)
-  log_msg("Ensemble central tendency: cases=%s, deaths=%s",
-          central_method[["cases"]], central_method[["deaths"]])
-
-  # Observation model for the posterior predictive (v0.101.0): the per-location
-  # weekly cases dispersion this run's likelihood scored with
-  # (control$likelihood$.nb_k_cases_resolved) on the same weekly blocks. The
-  # ensemble's intervals and its persisted cases_array/deaths_array are then
-  # draws of the OBSERVED counts (deaths take the integrated deaths likelihood's
-  # quasi-Poisson dispersion from the deaths integration); the central lines and
-  # every consumer of member trajectories (medoid, trajectories, implied CFR,
-  # subset selection) stay engine-level.
-  obs_model_run <- .mosaic_resolve_observation_model(config, control)
-  if (!is.null(obs_model_run))
-    log_msg("Observation-level predictive: cases weekly NB k = %s (week offset %s)",
-            paste(signif(obs_model_run$k_cases, 3), collapse = ", "),
-            paste(obs_model_run$week_offset, collapse = ", "))
-
-  # Whether to retain the dense 4-D arrays (observation-level cases_array/
-  # deaths_array and engine-level cases_engine_array/deaths_engine_array) in the
-  # *persisted* ensemble RDS files. Default FALSE => arrays are stripped at save time (via
-  # .mosaic_ensemble_drop_arrays()) so the on-disk artifacts are small (~tens of
-  # KB) and travel in git; every light field (central tendencies, envelopes,
-  # weights, seeds, obs, metadata) is preserved and all current consumers work.
-  # The in-memory object is NEVER stripped -- only the copy handed to saveRDS --
-  # so medoid selection, subset optimization, trajectory reduction and
-  # implied-CFR (which read the live object) are unaffected. Set TRUE for a
-  # re-analysable raw archive (e.g. re-running subset optimization or the R_eff
-  # posterior-resimulation CI path from the saved file).
-  .persist_arrays <- isTRUE(control$io$persist_ensemble_arrays)
-
-  # Every post-calibration artifact below is rebuilt from this run's samples.
-  # Remove any left by an earlier run into the same dir_output first, so a
-  # block that is skipped or fails this time cannot leave the previous run's
-  # posterior on disk for render_MOSAIC_figures(), run_rolling_cv() or
-  # MOSAIC-OCV to pick up.
-  .mosaic_clear_posterior_artifacts(dirs, log_msg)
-
-  # Initialize metric variables (populated after ensemble is built/resolved)
-  r2_cases_ensemble          <- NA_real_
-  r2_deaths_ensemble         <- NA_real_
-  bias_ratio_cases_ensemble  <- NA_real_
-  bias_ratio_deaths_ensemble <- NA_real_
-  # Posterior reported CFR by location and year from the candidate ensemble. Held
-  # separately because the subset optimizer replaces `ensemble` with an object
-  # that carries no CFR draws; the trajectory panel and the medoid config use it.
-  cfr_posterior_run <- NULL
-  # Dual metrics: BOTH the mean- and median-derived ensemble R^2/bias are
-  # emitted in summary.json during the transition so historical (median) runs
-  # remain cross-walkable regardless of the canonical central_method.
-  r2_cases_ensemble_mean     <- NA_real_
-  r2_deaths_ensemble_mean    <- NA_real_
-  r2_cases_ensemble_median   <- NA_real_
-  r2_deaths_ensemble_median  <- NA_real_
-  bias_ratio_cases_ensemble_mean    <- NA_real_
-  bias_ratio_deaths_ensemble_mean   <- NA_real_
-  bias_ratio_cases_ensemble_median  <- NA_real_
-  bias_ratio_deaths_ensemble_median <- NA_real_
-  n_ensemble_params          <- 0L
-  n_ensemble_stochastic_per  <- as.integer(control$predictions$n_iter_ensemble %||% 10L)
-  n_best_stochastic_per      <- as.integer(control$predictions$n_iter_best %||% 100L)
-
-  # Tier-subset ensemble metrics -- populated only when optimize_subset = TRUE
-  # (preserved for comparison against the canonical optimized-ensemble metrics).
-  r2_cases_ensemble_tier          <- NA_real_
-  r2_deaths_ensemble_tier         <- NA_real_
-  bias_ratio_cases_ensemble_tier  <- NA_real_
-  bias_ratio_deaths_ensemble_tier <- NA_real_
-  n_ensemble_params_tier          <- NA_integer_
-
-  ensemble       <- NULL
-  ensemble_table <- NULL  # the ensemble prediction table (fit tables of calibration_diagnostics.json)
-  fit_windows    <- control$predictions$fit_windows %||% c(365L, 120L, 90L, 60L, 30L)
-
-  param_seeds <- NULL   # initialised here; assigned inside block below if best subset exists
-
-  traj_scratch_handle <- NULL   # scratch descriptor from the candidate capture run
-  cand_member_seeds   <- NULL   # candidate per-member seeds (scratch-key -> seed map)
-
-  if (sum(results$is_best_subset) > 0) {
-    best_subset_results <- results[results$is_best_subset == TRUE, ]
-    nonzero <- best_subset_results$weight_best > 0
-    param_seeds   <- best_subset_results$seed_sim[nonzero]
-    param_weights <- best_subset_results$weight_best[nonzero]
-
-    if (length(param_weights) > 0) {
-      param_weights <- param_weights / sum(param_weights)
-    } else {
-      param_weights <- NULL
+    # Akaike weights of the retained draws: legacy schemes only.
+    if (legacy_scheme && sum(results$is_retained) > 0) {
+      aic_retained <- -2 * results$likelihood[results$is_retained]
+      delta_aic_retained <- aic_retained - min(aic_retained[is.finite(aic_retained)])
+      results$weight_retained[results$is_retained] <- calc_model_weights_gibbs(
+        x = pmin(delta_aic_retained, 25.0), eta = 0.5, verbose = control$logging$verbose)
     }
 
-    # Forecast-year CFR shift. Years after a location's latest observed year are
-    # centred on the members' shared CFR deviation for that year: the weighted
-    # mean over members of each path's posterior-mode deviation, from one run per
-    # member (the first stochastic run of each, as in the ensemble below). A
-    # path's own deviation also absorbs its case error that year, so carrying it
-    # would carry the error; the mean keeps the shift the members share. It is
-    # stored in the deaths integration, so every ensemble, the medoid and a
-    # post-hoc re-run from deaths_integration.rds use the same value.
-    if (.mosaic_has_forecast_years(control$likelihood$.deaths_integration) &&
-        length(param_seeds) > 0) {
-      log_msg("Forecast-year CFR: members' latest-year shift from %d param sets x 1 run...",
-              length(param_seeds))
-      pilot <- tryCatch(
-        calc_model_ensemble(
+    # The convergence status of the members actually built. Under "bestfit" the
+    # members ARE weight_health's best-fit selection; under the opt-in schemes
+    # (and after the optional subset optimiser, below) the ensemble ESS, Monte
+    # Carlo error and member counts are recomputed on the members used, through
+    # calc_convergence_status() as always.
+    # A degenerate run still reports the members it has (C2 note / RN5), so the
+    # log, summary.json and the report agree on the count.
+    if (isTRUE(weight_health$degenerate) && length(member_idx)) {
+      weight_health$bestfit$n_members <- length(member_idx)
+      weight_health$bestfit$n_unique <- length(member_idx)
+    }
+    conv_health <- weight_health
+    if (!isTRUE(weight_health$degenerate) && length(member_idx) && !identical(weighting_scheme, "bestfit")) {
+      conv_health <- tryCatch(
+        .mosaic_members_health(
+          weight_health, results, param_names_sampled, member_idx, results$weight_best[member_idx],
+          n_members = if (!is.null(coarsened_post)) coarsened_post$K else length(member_idx),
+          binding = if (!is.null(coarsened_post)) {
+            .mosaic_resample_binding(coarsened_post$ess_kish, control$targets$min_ensemble_members,
+                                     control$targets$max_ensemble_members)
+          } else if (identical(convergence_tier, "fallback")) "max_members" else "ratio"),
+        error = function(e) {
+          log_warn("Convergence status of the members could not be computed: %s", conditionMessage(e))
+          weight_health
+        })
+    }
+    if (!is.null(conv_health)) .mosaic_log_status(conv_health, run_fixed)
+
+    # subset_selection_summary.csv: the legacy schemes' tier / resample record.
+    if (legacy_scheme) {
+      subset_summary <- data.frame(
+        min_search_size = control$targets$min_best_subset,
+        max_search_size = control$targets$max_best_subset,
+        optimal_size = length(member_idx),
+        optimal_percentile = percentile_used,
+        optimization_tier = convergence_tier,
+        optimization_method = if (identical(weighting_scheme, "coarsened")) "systematic_resample" else "grid_search",
+        n_selected = length(member_idx),
+        ESS_B = ESS_B_final,
+        A = A_final,
+        CVw = CVw_final,
+        gibbs_temperature = gibbs_temperature_final,
+        meets_all_criteria = if (identical(weighting_scheme, "coarsened"))
+                               identical(conv_health$status, "green")
+                             else !identical(convergence_tier, "fallback"),
+        timestamp = Sys.time()
+      )
+      summary_file <- file.path(dirs$cal_diag, "subset_selection_summary.csv")
+      write.csv(subset_summary, summary_file, row.names = FALSE)
+      log_msg("Saved %s", summary_file)
+    }
+
+    .mosaic_write_parquet(results, simulations_file, control$io)
+    log_msg("Saved %s", simulations_file)
+    gc(verbose = FALSE)
+
+    # ===========================================================================
+    # BUILD POSTERIOR ENSEMBLE (must run BEFORE posterior quantile construction
+    # so that subset optimization, when enabled, can drive the canonical posterior)
+    # ===========================================================================
+
+    # Post-calibration stochastic ensemble sims run in-process on the local
+    # cluster.
+    #
+    # Trajectory-capture flags are defined here, ahead of every consumer. They
+    # used to live ~80 lines further down, which left `capture_trajectories =
+    # .traj_enabled` reading an undefined object.
+    .traj_enabled     <- isTRUE(control$predictions$capture_trajectories)
+    .optimize_enabled <- isTRUE(control$predictions$optimize_subset)
+    .traj_channels    <- control$predictions$trajectory_channels %||%
+                           .MOSAIC_TRAJECTORY_CHANNELS_DEFAULT
+    .traj_n_lines     <- as.integer(control$predictions$trajectory_n_lines %||% 150L)
+
+    # Format a number-or-NA as a log-line-safe string. Replaces the prior
+    # `ifelse(is.na(x), 0, x)` pattern which silently substituted 0 for NA in
+    # the prose log lines (best / medoid / ensemble R^2 + bias), making
+    # "computation failed" indistinguishable from "model fit is awful but
+    # ran". The [RUN_SUMMARY] sentinel already emits literal NA; the prose
+    # lines now do too.
+    .fmt_num <- function(x, digits = 4L) {
+      if (!is.finite(x)) "NA" else sprintf(paste0("%.", as.integer(digits), "f"), x)
+    }
+
+    # Ensemble central tendency. Resolved once here (per-channel) and applied
+    # consistently to the medoid target, tier/best/medoid/ensemble metrics, the
+    # subset optimizer, and the prediction plots. Defined before every consumer
+    # (incl. the tier block) so a single choice governs the whole post-calibration
+    # path. `.central()` is a closure over the resolved method; it takes the
+    # ensemble as an argument so it is valid before any ensemble is built.
+    central_method <- .mosaic_resolve_central_method(control$predictions$central_method)
+    .central <- function(ens, chan) .mosaic_central_series(ens, chan, central_method)
+    log_msg("Ensemble central tendency: cases=%s, deaths=%s",
+            central_method[["cases"]], central_method[["deaths"]])
+
+    # Observation model for the posterior predictive (v0.101.0): the per-location
+    # weekly cases dispersion this run's likelihood scored with
+    # (control$likelihood$.nb_k_cases_resolved) on the same weekly blocks. The
+    # ensemble's intervals and its persisted cases_array/deaths_array are then
+    # draws of the OBSERVED counts (deaths take the integrated deaths likelihood's
+    # quasi-Poisson dispersion from the deaths integration); the central lines and
+    # every consumer of member trajectories (medoid, trajectories, implied CFR,
+    # subset selection) stay engine-level.
+    obs_model_run <- .mosaic_resolve_observation_model(config, control)
+    if (!is.null(obs_model_run))
+      log_msg("Observation-level predictive: cases weekly NB k = %s (week offset %s)",
+              paste(signif(obs_model_run$k_cases, 3), collapse = ", "),
+              paste(obs_model_run$week_offset, collapse = ", "))
+
+    # Whether to retain the dense 4-D arrays (observation-level cases_array/
+    # deaths_array and engine-level cases_engine_array/deaths_engine_array) in the
+    # *persisted* ensemble RDS files. Default FALSE => arrays are stripped at save time (via
+    # .mosaic_ensemble_drop_arrays()) so the on-disk artifacts are small (~tens of
+    # KB) and travel in git; every light field (central tendencies, envelopes,
+    # weights, seeds, obs, metadata) is preserved and all current consumers work.
+    # The in-memory object is NEVER stripped -- only the copy handed to saveRDS --
+    # so medoid selection, subset optimization, trajectory reduction and
+    # implied-CFR (which read the live object) are unaffected. Set TRUE for a
+    # re-analysable raw archive (e.g. re-running subset optimization or the R_eff
+    # posterior-resimulation CI path from the saved file).
+    .persist_arrays <- isTRUE(control$io$persist_ensemble_arrays)
+
+    # Every post-calibration artifact below is rebuilt from this run's samples.
+    # Remove any left by an earlier run into the same dir_output first, so a
+    # block that is skipped or fails this time cannot leave the previous run's
+    # posterior on disk for render_MOSAIC_figures(), run_rolling_cv() or
+    # MOSAIC-OCV to pick up.
+    .mosaic_clear_posterior_artifacts(dirs, log_msg)
+
+    # Initialize metric variables (populated after ensemble is built/resolved)
+    r2_cases_ensemble          <- NA_real_
+    r2_deaths_ensemble         <- NA_real_
+    bias_ratio_cases_ensemble  <- NA_real_
+    bias_ratio_deaths_ensemble <- NA_real_
+    # Posterior reported CFR by location and year from the candidate ensemble. Held
+    # separately because the subset optimizer replaces `ensemble` with an object
+    # that carries no CFR draws; the trajectory panel and the medoid config use it.
+    cfr_posterior_run <- NULL
+    # Dual metrics: BOTH the mean- and median-derived ensemble R^2/bias are
+    # emitted in summary.json during the transition so historical (median) runs
+    # remain cross-walkable regardless of the canonical central_method.
+    r2_cases_ensemble_mean     <- NA_real_
+    r2_deaths_ensemble_mean    <- NA_real_
+    r2_cases_ensemble_median   <- NA_real_
+    r2_deaths_ensemble_median  <- NA_real_
+    bias_ratio_cases_ensemble_mean    <- NA_real_
+    bias_ratio_deaths_ensemble_mean   <- NA_real_
+    bias_ratio_cases_ensemble_median  <- NA_real_
+    bias_ratio_deaths_ensemble_median <- NA_real_
+    n_ensemble_params          <- 0L
+    n_ensemble_stochastic_per  <- as.integer(control$predictions$n_iter_ensemble %||% 10L)
+    n_best_stochastic_per      <- as.integer(control$predictions$n_iter_best %||% 100L)
+
+    # Tier-subset ensemble metrics -- populated only when optimize_subset = TRUE
+    # (preserved for comparison against the canonical optimized-ensemble metrics).
+    r2_cases_ensemble_tier          <- NA_real_
+    r2_deaths_ensemble_tier         <- NA_real_
+    bias_ratio_cases_ensemble_tier  <- NA_real_
+    bias_ratio_deaths_ensemble_tier <- NA_real_
+    n_ensemble_params_tier          <- NA_integer_
+
+    ensemble       <- NULL
+    ensemble_table <- NULL  # the ensemble prediction table (fit tables of calibration_diagnostics.json)
+    fit_windows    <- control$predictions$fit_windows %||% c(365L, 120L, 90L, 60L, 30L)
+
+    param_seeds <- NULL   # initialised here; assigned inside block below if best subset exists
+
+    traj_scratch_handle <- NULL   # scratch descriptor from the candidate capture run
+    cand_member_seeds   <- NULL   # candidate per-member seeds (scratch-key -> seed map)
+
+    if (sum(results$is_best_subset) > 0) {
+      best_subset_results <- results[results$is_best_subset == TRUE, ]
+      nonzero <- best_subset_results$weight_best > 0
+      param_seeds   <- best_subset_results$seed_sim[nonzero]
+      param_weights <- best_subset_results$weight_best[nonzero]
+
+      if (length(param_weights) > 0) {
+        param_weights <- param_weights / sum(param_weights)
+      } else {
+        param_weights <- NULL
+      }
+
+      # Forecast-year CFR shift. Years after a location's latest observed year are
+      # centred on the members' shared CFR deviation for that year: the weighted
+      # mean over members of each path's posterior-mode deviation, from one run per
+      # member (the first stochastic run of each, as in the ensemble below). A
+      # path's own deviation also absorbs its case error that year, so carrying it
+      # would carry the error; the mean keeps the shift the members share. It is
+      # stored in the deaths integration, so every ensemble, the medoid and a
+      # post-hoc re-run from deaths_integration.rds use the same value.
+      if (.mosaic_has_forecast_years(control$likelihood$.deaths_integration) &&
+          length(param_seeds) > 0) {
+        log_msg("Forecast-year CFR: members' latest-year shift from %d param sets x 1 run...",
+                length(param_seeds))
+        pilot <- tryCatch(
+          calc_model_ensemble(
+            config                   = config,
+            parameter_seeds          = param_seeds,
+            parameter_weights        = param_weights,
+            n_simulations_per_config = 1L,
+            envelope_quantiles       = c(0.025, 0.975),
+            PATHS                    = PATHS,
+            priors                   = priors,
+            sampling_args            = sampling_args,
+            score_idx_cases          = control$likelihood$.score_window_resolved$idx_cases,
+            score_idx_deaths         = control$likelihood$.score_window_resolved$idx_deaths,
+            parallel                 = ens_parallel,
+            n_cores                  = ens_n_cores,
+            root_dir                 = root_dir,
+            capture_trajectories     = FALSE,
+            deaths_integration       = control$likelihood$.deaths_integration,
+            verbose                  = FALSE
+          ),
+          error = function(e) {
+            log_warn("forecast-year CFR shift not estimated (%s); forecast years revert to the prior level",
+                     conditionMessage(e))
+            NULL
+          }
+        )
+        if (!is.null(pilot) && !is.null(pilot$forecast_shift)) {
+          control$likelihood$.deaths_integration <- .mosaic_set_forecast_shift(
+            control$likelihood$.deaths_integration, pilot$forecast_shift)
+          ok <- is.finite(pilot$forecast_shift)
+          log_msg("Forecast-year CFR shift (logit, latest observed year; %d location(s)): %s",
+                  sum(ok), paste(sprintf("%s %+.2f", pilot$location_names[ok], pilot$forecast_shift[ok]),
+                                 collapse = ", "))
+          tryCatch({
+            saveRDS(control$likelihood$.deaths_integration,
+                    file.path(dirs$calibration, "deaths_integration.rds"))
+            log_msg("Saved 2_calibration/deaths_integration.rds (with the forecast-year shift)")
+          }, error = function(e)
+            log_warn("deaths_integration.rds write skipped: %s", conditionMessage(e)))
+        }
+        rm(pilot)
+      }
+
+      log_msg("Computing weighted posterior ensemble (%d param sets x %d stochastic)...",
+              length(param_seeds), n_ensemble_stochastic_per)
+
+      # Trajectory capture is STREAM-TO-DISK at sim time (capture-don't-replay,
+      # PLAN 14.G): the candidate ensemble run ALWAYS captures (whether or not
+      # optimization is on), spilling per-sim channels to a scratch dir. The
+      # reduction is DEFERRED (reduce_trajectories = FALSE) so it can run over the
+      # FINAL displayed subset (optimized weights) AFTER optimize_ensemble_subset(),
+      # with NO re-simulation (deviation-#1 fix, PLAN 14.B). run_MOSAIC owns the
+      # scratch lifecycle (reduced + unlinked in the unified block below).
+      traj_scratch_dir <- file.path(dirs$cal_state, "traj_scratch")
+      # Guarantee the (potentially multi-GB) scratch is removed even if an uncaught
+      # error or interrupt fires anywhere in the candidate -> optimize -> reduce
+      # window (RUN_FATAL on.exit only LOGS, it does not unlink). The explicit
+      # unlink in the unified reduce block below then becomes idempotent.
+      if (.traj_enabled) {
+        # A session killed in post-calibration leaves its scratch behind; a
+        # resumed post-calibration starts from an empty one.
+        unlink(traj_scratch_dir, recursive = TRUE, force = TRUE)
+        on.exit(unlink(traj_scratch_dir, recursive = TRUE, force = TRUE), add = TRUE)
+      }
+
+      ensemble <- tryCatch(
+        .mosaic_calc_model_ensemble(
           config                   = config,
           parameter_seeds          = param_seeds,
           parameter_weights        = param_weights,
-          n_simulations_per_config = 1L,
-          envelope_quantiles       = c(0.025, 0.975),
+          n_simulations_per_config = n_ensemble_stochastic_per,
+          envelope_quantiles       = c(0.025, 0.25, 0.75, 0.975),
           PATHS                    = PATHS,
           priors                   = priors,
           sampling_args            = sampling_args,
@@ -2303,1146 +2465,1104 @@ run_MOSAIC <- function(config,
           parallel                 = ens_parallel,
           n_cores                  = ens_n_cores,
           root_dir                 = root_dir,
-          capture_trajectories     = FALSE,
-          deaths_integration       = control$likelihood$.deaths_integration,
-          verbose                  = FALSE
-        ),
-        error = function(e) {
-          log_warn("forecast-year CFR shift not estimated (%s); forecast years revert to the prior level",
-                   conditionMessage(e))
-          NULL
-        }
-      )
-      if (!is.null(pilot) && !is.null(pilot$forecast_shift)) {
-        control$likelihood$.deaths_integration <- .mosaic_set_forecast_shift(
-          control$likelihood$.deaths_integration, pilot$forecast_shift)
-        ok <- is.finite(pilot$forecast_shift)
-        log_msg("Forecast-year CFR shift (logit, latest observed year; %d location(s)): %s",
-                sum(ok), paste(sprintf("%s %+.2f", pilot$location_names[ok], pilot$forecast_shift[ok]),
-                               collapse = ", "))
-        tryCatch({
-          saveRDS(control$likelihood$.deaths_integration,
-                  file.path(dirs$calibration, "deaths_integration.rds"))
-          log_msg("Saved 2_calibration/deaths_integration.rds (with the forecast-year shift)")
-        }, error = function(e)
-          log_warn("deaths_integration.rds write skipped: %s", conditionMessage(e)))
-      }
-      rm(pilot)
-    }
-
-    log_msg("Computing weighted posterior ensemble (%d param sets x %d stochastic)...",
-            length(param_seeds), n_ensemble_stochastic_per)
-
-    # Trajectory capture is STREAM-TO-DISK at sim time (capture-don't-replay,
-    # PLAN 14.G): the candidate ensemble run ALWAYS captures (whether or not
-    # optimization is on), spilling per-sim channels to a scratch dir. The
-    # reduction is DEFERRED (reduce_trajectories = FALSE) so it can run over the
-    # FINAL displayed subset (optimized weights) AFTER optimize_ensemble_subset(),
-    # with NO re-simulation (deviation-#1 fix, PLAN 14.B). run_MOSAIC owns the
-    # scratch lifecycle (reduced + unlinked in the unified block below).
-    traj_scratch_dir <- file.path(dirs$cal_state, "traj_scratch")
-    # Guarantee the (potentially multi-GB) scratch is removed even if an uncaught
-    # error or interrupt fires anywhere in the candidate -> optimize -> reduce
-    # window (RUN_FATAL on.exit only LOGS, it does not unlink). The explicit
-    # unlink in the unified reduce block below then becomes idempotent.
-    if (.traj_enabled) {
-      # A session killed in post-calibration leaves its scratch behind; a
-      # resumed post-calibration starts from an empty one.
-      unlink(traj_scratch_dir, recursive = TRUE, force = TRUE)
-      on.exit(unlink(traj_scratch_dir, recursive = TRUE, force = TRUE), add = TRUE)
-    }
-
-    ensemble <- tryCatch(
-      .mosaic_calc_model_ensemble(
-        config                   = config,
-        parameter_seeds          = param_seeds,
-        parameter_weights        = param_weights,
-        n_simulations_per_config = n_ensemble_stochastic_per,
-        envelope_quantiles       = c(0.025, 0.25, 0.75, 0.975),
-        PATHS                    = PATHS,
-        priors                   = priors,
-        sampling_args            = sampling_args,
-        score_idx_cases          = control$likelihood$.score_window_resolved$idx_cases,
-        score_idx_deaths         = control$likelihood$.score_window_resolved$idx_deaths,
-        parallel                 = ens_parallel,
-        n_cores                  = ens_n_cores,
-        root_dir                 = root_dir,
-        capture_trajectories     = .traj_enabled,
-        trajectory_channels      = .traj_channels,
-        trajectory_n_lines       = .traj_n_lines,
-        trajectory_scratch_dir   = if (.traj_enabled) traj_scratch_dir else NULL,
-        reduce_trajectories      = FALSE,
-        deaths_integration       = control$likelihood$.deaths_integration,
-        observation_model        = obs_model_run,
-        # The posterior R_eff CI (add_reproductive_numbers(recompute_ci = TRUE))
-        # reads the members from ensemble_candidate.rds; with the arrays
-        # persisted it also finds their R_eff inputs there and re-simulates
-        # nothing.
-        capture_reff             = .persist_arrays,
-        verbose                  = control$logging$verbose
-      ),
-      error = function(e) {
-        log_warn("calc_model_ensemble failed: %s", e$message)
-        NULL
-      }
-    )
-
-    if (!is.null(ensemble)) {
-      ensemble_rds <- file.path(dirs$calibration, "ensemble_candidate.rds")
-      saveRDS(.mosaic_stamp_artifact(
-                if (.persist_arrays) ensemble else .mosaic_ensemble_drop_arrays(ensemble)),
-              ensemble_rds)
-      log_msg("Saved 2_calibration/ensemble_candidate.rds")
-      # The captured R_eff inputs live only in ensemble_candidate.rds (the R_eff
-      # CI reads the candidate); drop them from the live object so neither the
-      # ensemble_optimized.rds copy nor the rest of post-calibration carries them.
-      ensemble$reff_capture <- NULL
-      # Posterior reported CFR by location and year (from the members' post-hoc
-      # CFR draws; covers forecast years past the last observation too).
-      if (!is.null(ensemble$cfr_posterior)) {
-        tryCatch({
-          if (!dir.exists(dirs$res_posterior)) dir.create(dirs$res_posterior, recursive = TRUE, showWarnings = FALSE)
-          utils::write.csv(ensemble$cfr_posterior,
-                           file.path(dirs$res_posterior, "cfr_posterior.csv"), row.names = FALSE)
-          log_msg("Saved 3_results/posterior/cfr_posterior.csv")
-        }, error = function(e)
-          log_warn("cfr_posterior.csv write skipped: %s", conditionMessage(e)))
-        cfr_posterior_run <- ensemble$cfr_posterior
-      }
-
-      # Persist the engine spatial-structure arrays for the "spatial" figure
-      # group (figs 5-6). These are the element-wise median across the FULL
-      # posterior-ensemble members (DM#5) -- the canonical member set -- carried
-      # on the candidate ensemble before any prediction-quality subset
-      # refinement. Unconditional (gated by io, not plots); schema-stamped;
-      # config order with location_name attached. Absent arrays (engine without
-      # DerivedValues) are silently skipped.
-      .mosaic_persist_spatial_artifacts(ensemble, dirs, log_msg, log_warn)
-
-      # Trajectory channels were spilled to scratch during this candidate run
-      # (reduce deferred). Capture the scratch handle + the candidate per-member
-      # seeds NOW, before `ensemble` may be replaced by the optimized rebuild
-      # (which drops attached fields, PLAN 14.B). The unified reduce+persist block
-      # after the optimize section reduces from scratch over the FINAL displayed
-      # subset (optimized when available) and unlinks the scratch.
-      traj_scratch_handle <- ensemble$trajectory_scratch
-      cand_member_seeds   <- ensemble$seeds
-    }
-  } else {
-    log_warn("no best subset \u2014 skipping posterior ensemble")
-  }
-
-  # ===========================================================================
-  # OPTIMIZE SUBSET -- refine best subset using ensemble prediction quality
-  # ===========================================================================
-  # When control$predictions$optimize_subset = TRUE, rescore the ensemble against
-  # observed cases/deaths and write the optimizer-selected subset to new _opt
-  # columns on the results frame. Downstream posterior construction is then
-  # driven by the optimized subset via .mosaic_active_subset_cols().
-
-  subset_opt <- NULL   # initialised here; assigned inside block below if optimize_subset=TRUE
-  opt_metrics <- NULL  # legacy ESS_B / A / CVw of the optimised subset (summary.json *_optimized)
-  is_diag_opt <- NULL  # eta = 1 likelihood concentration of the optimised subset
-  ensemble_opt_saved <- FALSE   # TRUE once the optimizer writes ensemble_optimized.rds
-  ensemble_is_optimized <- FALSE  # TRUE once `ensemble` is the optimized rebuild
-
-  if (!is.null(ensemble) && isTRUE(control$predictions$optimize_subset)) {
-
-    log_msg("Running post-ensemble subset optimization...")
-
-    # Recompute locally to make the opt block's dependencies explicit and
-    # robust to future refactors (don't rely on variables from the sibling
-    # ensemble-build block's loose R scoping).
-    .opt_bs   <- results[results$is_best_subset == TRUE, ]
-    .opt_nz   <- .opt_bs$weight_best > 0
-    cand_seeds       <- .opt_bs$seed_sim[.opt_nz]
-    cand_likelihoods <- .opt_bs$likelihood[.opt_nz]
-    # Under "bestfit" and "coarsened" the per-N weights are the members' own
-    # weights (coarsened weights / resample count weights) renormalised over
-    # the top N (the optimiser's weighting = "coarsened").
-    opt_weighting <- if (weighting_scheme %in% c("bestfit", "coarsened")) "coarsened" else weighting_scheme
-    cand_base_w <- if (identical(opt_weighting, "coarsened")) .opt_bs$weight_best[.opt_nz] else NULL
-
-    # Runs serially: the dominant speedup is the stride search (control$
-    # predictions$optimize_stride). The step is export-bound, so spinning up a
-    # cluster for it scales poorly and is counterproductive once stride shrinks
-    # the work; the function still accepts a `cl =` for power users who want to
-    # parallelize a one-off direct call.
-    subset_opt <- tryCatch(
-      optimize_ensemble_subset(
-        ensemble    = ensemble,
-        likelihoods = cand_likelihoods,
-        seeds       = cand_seeds,
-        min_n       = as.integer(control$predictions$optimize_min_n %||% 30L),
-        objective   = control$predictions$optimize_objective %||% "mae",
-        central_method = central_method,
-        stride      = as.integer(control$predictions$optimize_stride %||% 3L),
-        ess_method  = control$targets$ESS_method,
-        weighting   = opt_weighting,
-        base_weights = cand_base_w,
-        verbose     = control$logging$verbose
-      ),
-      error = function(e) {
-        log_warn("optimize_ensemble_subset failed: %s", e$message)
-        NULL
-      }
-    )
-
-    if (!is.null(subset_opt) && !is.null(subset_opt$optimal_seeds) &&
-        length(subset_opt$optimal_seeds) > 0) {
-
-      # Sanity-check assumptions that the weight-mapping below depends on.
-      # seed_sim is expected to be unique per sim; if duplicates appear, the
-      # setNames() mapping would silently drop all but the last, producing
-      # incorrect weight_best_opt values.
-      if (anyDuplicated(subset_opt$optimal_seeds) > 0L) {
-        stop("optimize_ensemble_subset returned duplicate optimal_seeds; ",
-             "refusing to write ambiguous weight_best_opt.", call. = FALSE)
-      }
-      if (anyDuplicated(results$seed_sim[results$is_best_subset]) > 0L) {
-        stop("results$seed_sim is not unique within is_best_subset; ",
-             "cannot map optimal_seeds -> weight_best_opt unambiguously.",
-             call. = FALSE)
-      }
-
-      results$is_best_subset_opt <- results$seed_sim %in% subset_opt$optimal_seeds
-      results$weight_best_opt    <- 0
-
-      seed_to_weight <- setNames(subset_opt$optimal_weights,
-                                 as.character(subset_opt$optimal_seeds))
-      opt_idx <- which(results$is_best_subset_opt)
-      if (length(opt_idx) > 0) {
-        results$weight_best_opt[opt_idx] <-
-          seed_to_weight[as.character(results$seed_sim[opt_idx])]
-        if (any(is.na(results$weight_best_opt[opt_idx]))) {
-          stop("NA weight_best_opt values after seed->weight mapping; ",
-               "seed_to_weight lookup failed for at least one row.",
-               call. = FALSE)
-        }
-      }
-
-      .mosaic_write_parquet(results, simulations_file, control$io)
-      log_msg("Subset optimization (%s): %d members -> optimized %d (score %.4f -> %.4f)%s",
-              subset_opt$objective,
-              subset_opt$diagnostics_n, subset_opt$optimal_n,
-              subset_opt$diagnostics_score, subset_opt$optimal_score,
-              if (subset_opt$stability_flag) " [flat profile]" else "")
-      log_msg("  _opt columns written to samples.parquet (%d sims selected)",
-              sum(results$is_best_subset_opt))
-
-      # The optimized subset drives the posterior densities under every scheme
-      # (.mosaic_active_subset_cols()).
-      if (subset_opt$optimal_n < 30L) {
-        log_warn("optimal_n = %d < 30; KDE-based posterior densities may be degenerate",
-                subset_opt$optimal_n)
-      }
-
-      # Save the optimized ensemble. The tier ensemble is already on disk as
-      # ensemble_candidate.rds from the earlier ensemble-build block. Arrays are
-      # stripped from the on-disk copy unless persist_ensemble_arrays=TRUE; the
-      # in-memory subset_opt (used below) keeps its arrays.
-      saveRDS(.mosaic_stamp_artifact(
-                if (.persist_arrays) subset_opt$ensemble_optimized
-                else .mosaic_ensemble_drop_arrays(subset_opt$ensemble_optimized)),
-              file.path(dirs$calibration, "ensemble_optimized.rds"))
-      log_msg("Saved 2_calibration/ensemble_optimized.rds")
-      ensemble_opt_saved <- TRUE
-
-      # Persist the full subset-optimization result (Phase 1b / G4) so the
-      # renderer can reconstruct plot_model_subset_optimization() from disk.
-      # subset_opt$ensemble_optimized re-embeds the heavy arrays, so strip them
-      # from a shallow COPY of subset_opt before this save (never mutate the
-      # in-memory subset_opt used later) unless persist_ensemble_arrays=TRUE.
-      tryCatch({
-        subset_opt_to_save <- subset_opt
-        if (!.persist_arrays) {
-          subset_opt_to_save$ensemble_optimized <-
-            .mosaic_ensemble_drop_arrays(subset_opt_to_save$ensemble_optimized)
-        }
-        saveRDS(.mosaic_stamp_artifact(subset_opt_to_save),
-                file.path(dirs$calibration, "subset_opt.rds"))
-        log_msg("Saved 2_calibration/subset_opt.rds")
-      }, error = function(e) log_warn("subset_opt.rds save failed: %s", e$message))
-
-      # Record TIER ensemble metrics for comparison in summary.json, then
-      # replace `ensemble` with the optimized one so all downstream work uses it.
-      # The canonical r2_cases_ensemble field will be recomputed later from the
-      # (now optimized) `ensemble`; these *_tier fields hold the pre-opt metrics.
-      # Tier metrics use the same central_method as the canonical ensemble so
-      # the pre-/post-optimization comparison is on the same central tendency.
-      cen_c_tier_flat <- as.numeric(.mosaic_mask_central_for_scoring(
-        .central(ensemble, "cases"), "cases", ensemble$artifact_mask))
-      cen_d_tier_flat <- as.numeric(.mosaic_mask_central_for_scoring(
-        .central(ensemble, "deaths"), "deaths", ensemble$artifact_mask))
-      obs_c_flat_tier <- as.numeric(ensemble$obs_cases)
-      obs_d_flat_tier <- as.numeric(ensemble$obs_deaths)
-
-      n_ensemble_params_tier <- ensemble$n_param_sets
-      r2_cases_ensemble_tier  <- calc_model_R2(obs_c_flat_tier, cen_c_tier_flat)
-      r2_deaths_ensemble_tier <- calc_model_R2(obs_d_flat_tier, cen_d_tier_flat)
-      bias_ratio_cases_ensemble_tier  <- tryCatch(
-        calc_bias_ratio(obs_c_flat_tier, cen_c_tier_flat), error = function(e) NA_real_)
-      bias_ratio_deaths_ensemble_tier <- tryCatch(
-        calc_bias_ratio(obs_d_flat_tier, cen_d_tier_flat), error = function(e) NA_real_)
-
-      ensemble <- subset_opt$ensemble_optimized
-      ensemble_is_optimized <- TRUE
-      # Trajectory reduction over the OPTIMIZED subset is handled by the unified
-      # stream-to-disk reduce+persist block AFTER this optimize section -- it reads
-      # the candidate run's scratch (no re-simulation) over the optimized member
-      # seeds + weights (deviation-#1 fix, PLAN 14.B).
-
-      # Persist evaluation table for post-hoc inspection
-      diag_path <- file.path(dirs$res_fig_diag, "optimization_diagnostics.csv")
-      utils::write.csv(subset_opt$evaluation_table, diag_path, row.names = FALSE)
-      log_msg("Saved 3_results/figures/diagnostics/optimization_diagnostics.csv")
-
-      # (The optimization-diagnostic figure is rendered later by
-      # render_MOSAIC_figures() from subset_opt.rds; the evaluation_table CSV is
-      # already written above, independent of plots.)
-
-      # The posterior is now the optimised subset, so the convergence status
-      # describes it: ensemble ESS, Monte Carlo error and member counts on the
-      # members used (calc_convergence_status(), as always). Its legacy ESS_B /
-      # A / CVw and eta = 1 concentration are reported alongside.
-      opt_idx_all <- which(results$is_best_subset_opt)
-      w_opt <- results$weight_best_opt[opt_idx_all]
-      if (length(opt_idx_all) >= 2L && sum(w_opt) > 0) {
-        w_opt_norm <- w_opt / sum(w_opt)
-        opt_metrics <- list(
-          n   = length(opt_idx_all),
-          ess = calc_model_ess(w_opt_norm, method = control$targets$ESS_method),
-          A   = calc_model_agreement_index(w_opt_norm * length(w_opt_norm))$A,
-          cvw = calc_model_cvw(w_opt_norm * length(w_opt_norm)))
-        is_diag_opt <- calc_is_diagnostics(results$likelihood[opt_idx_all],
-                                           method = control$targets$ESS_method)
-        if (!isTRUE(weight_health$degenerate)) {
-          conv_health <- tryCatch(
-            .mosaic_members_health(weight_health, results, param_names_sampled, opt_idx_all,
-                                   w_opt_norm, n_members = length(opt_idx_all),
-                                   binding = conv_health$bestfit$binding %||% "ratio"),
-            error = function(e) {
-              log_warn("Convergence status of the optimised subset could not be computed: %s",
-                       conditionMessage(e))
-              conv_health
-            })
-          # The stopping rule (adaptive) was met on the posterior_weighting
-          # members; the status now describes the optimised members, so say
-          # why the two may differ (red team round 1, D11).
-          if (!identical(sort(opt_idx_all), sort(as.integer(member_idx))))
-            conv_health <- .mosaic_note_optimised_status(conv_health, weighting_scheme,
-                                                         adaptive = !run_fixed,
-                                                         stopping_rule_met = isTRUE(state$converged))
-          log_msg("Convergence status on the optimised subset the posterior uses:")
-          .mosaic_log_status(conv_health, run_fixed)
-        }
-      }
-    }
-  }
-
-  # ---------------------------------------------------------------------------
-  # ensemble_optimized.rds fallback: MOSAIC-OCV (run_scenarios.R) hardcodes the
-  # filename 2_calibration/ensemble_optimized.rds. When subset optimization is
-  # disabled (control$predictions$optimize_subset != TRUE) or produced an empty
-  # subset, the block above never wrote that file. Fall back to the candidate
-  # ensemble so ensemble_optimized.rds always exists whenever an ensemble was
-  # built. Keyed on whether THIS run's optimizer wrote the file, never on
-  # file.exists(): a file from an earlier run into the same directory must be
-  # overwritten, not kept. Slimmed under the same persist_ensemble_arrays flag;
-  # non-fatal.
-  if (!is.null(ensemble)) {
-    ensemble_opt_path <- file.path(dirs$calibration, "ensemble_optimized.rds")
-    if (!ensemble_opt_saved) {
-      tryCatch({
-        saveRDS(.mosaic_stamp_artifact(
-                  if (.persist_arrays) ensemble
-                  else .mosaic_ensemble_drop_arrays(ensemble)),
-                ensemble_opt_path)
-        log_msg("Saved 2_calibration/ensemble_optimized.rds (fallback: candidate ensemble; subset optimization skipped or empty)")
-      }, error = function(e)
-        log_warn("ensemble_optimized.rds fallback save failed: %s", e$message))
-    }
-  }
-
-  # ===========================================================================
-  # PARAMETER ESS AND CONVERGENCE DIAGNOSTICS (the members the posterior uses)
-  # ===========================================================================
-  # Computed here, after the optional subset optimiser, so every number
-  # describes the members the posterior and the predictions are built from.
-  active_cols <- .mosaic_active_subset_cols(results, control)
-  log_msg("Active subset source: %s (%s / %s)",
-          active_cols$source, active_cols$subset_col, active_cols$weight_col)
-
-  # Variance-ratio (delta-method) ESS of each parameter's posterior mean under
-  # the members' weights: a diagnostic, never a gate. parameter_ess.csv keeps
-  # ess_marginal as a deprecated duplicate of ess for one release.
-  log_msg("Calculating parameter ESS (members' weights; diagnostic)")
-  post_w <- results[[active_cols$weight_col]]
-  post_w[!is.finite(post_w)] <- 0
-  ess_results <- if (sum(post_w) > 0) tryCatch(
-    calc_model_ess_parameter(results = results, param_names = param_names_sampled,
-                             likelihood_col = "likelihood", weights = post_w,
-                             verbose = control$logging$verbose),
-    error = function(e) {
-      log_warn("parameter ESS not computed: %s", conditionMessage(e))
-      NULL
-    }) else NULL
-  rm(post_w)
-  ess_file <- file.path(dirs$cal_diag, "parameter_ess.csv")
-  if (!is.null(ess_results)) {
-    ess_results <- data.frame(parameter = ess_results$parameter, type = ess_results$type,
-                              iso_code = ess_results$iso_code, ess = ess_results$ess_marginal,
-                              ess_marginal = ess_results$ess_marginal, stringsAsFactors = FALSE)
-    utils::write.csv(ess_results, ess_file, row.names = FALSE)
-    log_msg("Saved %s", ess_file)
-  } else if (file.exists(ess_file)) {
-    unlink(ess_file)
-  }
-
-  log_msg("Calculating convergence diagnostics")
-  diagnostics <- tryCatch(calc_convergence_diagnostics(
-    n_total = nrow(results),
-    n_successful = sum(results$is_valid),
-    n_retained = sum(results$is_retained),
-    n_best_subset = sum(results$is_best_subset),
-    ess_best = ESS_B_final,
-    A_best = A_final,
-    cvw_best = CVw_final,
-    percentile_used = percentile_used,
-    convergence_tier = convergence_tier,
-    param_ess_results = ess_results,
-    target_ess_best = control$targets$ESS_best,
-    target_A_best = control$targets$A_best %||% 0.70,
-    target_cvw_best = control$targets$CVw_best %||% 1.0,
-    target_max_best_subset = control$targets$max_best_subset,
-    is_diagnostics = list(best = is_diag_best, all = is_diag_all, optimized = is_diag_opt),
-    weight_health = conv_health,
-    weighting = weighting_scheme,
-    ess_method = control$targets$ESS_method,
-    temperature = if (is.finite(gibbs_temperature_final)) gibbs_temperature_final else 1,
-    verbose = FALSE
-  ), error = function(e) {
-    log_warn("convergence diagnostics not computed: %s", conditionMessage(e))
-    NULL
-  })
-
-  # convergence_results.parquet: the per-draw likelihood and weight table the
-  # dashboard reads. is_member flags the ensemble members (it was "retained"
-  # before 1.4.0, which also named the Tukey fence); the fence columns are
-  # written under the legacy schemes only.
-  best_aic_val <- .mosaic_safe_min(-2 * results$likelihood[is.finite(results$likelihood)])
-  convergence_results_df <- data.frame(
-    sim = results$sim,
-    seed = results$seed_sim,
-    likelihood = results$likelihood,
-    aic = -2 * results$likelihood,
-    delta_aic = if (is.finite(best_aic_val)) -2 * results$likelihood - best_aic_val
-                else rep(NA_real_, nrow(results)),
-    # w_tilde: the members' normalised weights (sum to 1 over the members)
-    w_tilde = results$weight_best,
-    # w: w_tilde * N_total (the Kish ESS is invariant to this constant)
-    w = results$weight_best * nrow(results),
-    is_member = results$is_best_subset,
-    is_best_subset = results$is_best_subset
-  )
-  if (legacy_scheme) {
-    convergence_results_df$w_retained <- results$weight_retained
-    convergence_results_df$is_retained <- results$is_retained
-  }
-  convergence_file <- file.path(dirs$cal_diag, "convergence_results.parquet")
-  .mosaic_write_parquet(convergence_results_df, convergence_file, control$io)
-  log_msg("Saved %s", convergence_file)
-  rm(convergence_results_df)
-
-  diagnostics_file <- file.path(dirs$cal_diag, "convergence_diagnostics.json")
-  if (!is.null(diagnostics)) {
-    .mosaic_atomic_write(diagnostics, diagnostics_file, function(data, file)
-      jsonlite::write_json(data, file, pretty = TRUE, auto_unbox = TRUE, digits = NA, na = "null"))
-    log_msg("Saved %s", diagnostics_file)
-  }
-
-  # ===========================================================================
-  # UNIFIED TRAJECTORY REDUCE + PERSIST (stream-to-disk, no re-simulation).
-  # Reduce the channels spilled to scratch during the candidate run over the
-  # FINAL displayed subset & weights, so the trajectory medians are consistent
-  # with the prediction plots (deviation-#1 fix, PLAN 14.B):
-  #   * optimize ON  -> the OPTIMIZED subset: map ensemble_optimized's per-member
-  #     seeds back to the candidate scratch keys (param_idx) via the candidate
-  #     member seeds; weights = optimal_weights. reported_* are taken from the
-  #     optimized engine cases/deaths arrays -> their central line is
-  #     BIT-IDENTICAL to the prediction plots'.
-  #   * optimize OFF -> the candidate subset (all members, weight_best).
-  # Then inject the per-location endemic/epidemic CFR reference levels and persist;
-  # finally unlink the scratch dir. NULL handle (capture off / no best subset) is
-  # a no-op.
-  # ===========================================================================
-  if (.traj_enabled && !is.null(traj_scratch_handle) && !is.null(ensemble)) {
-    # Scratch keys (candidate param_idx) of the FINAL members, in `ensemble`
-    # order. NULL when an optimized ensemble's seeds cannot be mapped back:
-    # then the artifact is skipped rather than reduced over the wrong members.
-    traj_map <- .mosaic_trajectory_member_map(
-      is_optimized      = ensemble_is_optimized,
-      final_seeds       = ensemble$seeds,
-      cand_member_seeds = cand_member_seeds,
-      n_param           = ensemble$n_param_sets)
-    if (is.null(traj_map)) {
-      log_warn(paste0("trajectory artifact skipped: the optimized ensemble's member seeds ",
-                      "could not be mapped to the candidate scratch (missing, duplicated or ",
-                      "unmatched seeds)"))
-    }
-    final_pidx    <- traj_map
-    final_weights <- ensemble$parameter_weights
-
-    traj <- if (is.null(final_pidx)) NULL else tryCatch(
-      .mosaic_build_trajectories(
-        scratch_dir         = traj_scratch_handle$dir,
-        subset_orig_pidx    = final_pidx,
-        subset_weights      = final_weights,
-        # Member trajectories, not their observation-level draws.
-        cases_array         = .mosaic_engine_array(ensemble, "cases"),
-        deaths_array        = .mosaic_engine_array(ensemble, "deaths"),
-        n_stoch             = ensemble$n_simulations_per_config,
-        n_locations         = ensemble$n_locations,
-        n_time_points       = ensemble$n_time_points,
-        location_names      = ensemble$location_names,
-        date_start          = ensemble$date_start,
-        date_stop           = ensemble$date_stop,
-        n_successful        = ensemble$n_successful,
-        obs_cases           = ensemble$obs_cases,
-        obs_deaths          = ensemble$obs_deaths,
-        trajectory_channels = traj_scratch_handle$trajectory_channels,
-        # reported_* central line follows the canonical central_method so it is
-        # bit-identical to the prediction plots' predicted_central (median or mean).
-        central_method      = central_method,
-        n_lines             = traj_scratch_handle$n_lines %||% 150L,
-        verbose             = control$logging$verbose
-      ),
-      error = function(e) {
-        log_warn("trajectory reduction failed: %s", e$message); NULL
-      })
-
-    if (!is.null(traj)) {
-      traj$cfr_refs <- .mosaic_compute_cfr_refs(cfr_posterior_run, traj$location_names)
-      ensemble$trajectories <- traj
-      .mosaic_persist_trajectory_artifact(ensemble, dirs, log_msg, log_warn)
-
-      # Text companion to the .rds above. The .rds is classified heavy by the
-      # MOSAIC-results promoter and lands store:"pending", so without this the
-      # only channels that reach the archive are reported_cases/reported_deaths
-      # via the prediction CSVs. Wrapped: a failed export must not lose a run.
-      tryCatch({
-        written <- write_trajectory_csv(traj, dirs$res_predictions,
-                                        verbose = FALSE)
-        log_msg("Saved %d 3_results/predictions/trajectories_*.csv", length(written))
-      }, error = function(e) {
-        log_warn("trajectory CSV export failed: %s", e$message)
-      })
-    }
-    # Stream-to-disk scratch is transient -- always clean it up.
-    unlink(traj_scratch_handle$dir, recursive = TRUE, force = TRUE)
-  }
-
-  # ===========================================================================
-  # MEDOID SEED -- computed once on the final ensemble after all subset logic
-  # ===========================================================================
-  # The medoid is the ensemble member whose predicted case trajectory is closest
-  # (log-scale MAE) to the ensemble CENTRAL trajectory (mean or median per
-  # central_method). Computing here ensures it always reflects the FINAL ensemble
-  # (optimized when optimize_subset=TRUE, candidate otherwise), using the correct
-  # central series and the matching seed vector. The distance pools every
-  # location and every scored time step (.mosaic_medoid_distances()), so a
-  # multi-location run is not represented by its first location alone. It is
-  # cases-only by design (a joint cases+deaths distance is a future refinement).
-
-  medoid_seed_sim <- NULL
-
-  if (!is.null(ensemble)) {
-    tryCatch({
-      # Deliberate mix: per-member stochastic spread is summarized by its MEDIAN
-      # (robust to a member's stochastic outliers), while the ensemble TARGET is
-      # the canonical central series (the cases median by default) so the chosen
-      # representative member tracks the reported curve.
-      # Engine-level member trajectories: an observation-level draw is noise
-      # around a member, not the member.
-      medoid_distances <- .mosaic_medoid_distances(
-        .mosaic_engine_array(ensemble, "cases"), .central(ensemble, "cases"),
-        ensemble$artifact_mask)
-
-      medoid_idx <- which.min(medoid_distances)
-
-      # Seed of the member the metric actually selected. `ensemble$seeds` is carried
-      # ALONGSIDE the arrays (member i <-> seeds[i]) through both calc_model_ensemble
-      # and optimize_ensemble_subset, so the index that minimises the distance maps
-      # to that exact member's seed and cannot drift the way a separately re-derived
-      # vector (optimal_seeds / param_seeds) can. Prefer it; fall back only if absent.
-      final_seeds <- if (!is.null(ensemble$seeds) &&
-                         length(ensemble$seeds) == ensemble$n_param_sets) {
-        ensemble$seeds
-      } else if (!is.null(subset_opt) && !is.null(subset_opt$optimal_seeds) &&
-                 length(subset_opt$optimal_seeds) == ensemble$n_param_sets) {
-        subset_opt$optimal_seeds
-      } else {
-        param_seeds
-      }
-
-      if (medoid_idx >= 1L && medoid_idx <= length(final_seeds) &&
-          !is.na(final_seeds[[medoid_idx]])) {
-        medoid_seed_sim <- final_seeds[[medoid_idx]]
-        log_msg("Medoid: param set %d of %d (seed=%d, MAE=%.4f)",
-                medoid_idx, ensemble$n_param_sets,
-                medoid_seed_sim, medoid_distances[medoid_idx])
-      }
-    }, error = function(e) {
-      log_warn("medoid computation failed: %s", e$message)
-    })
-  }
-
-  # ===========================================================================
-  # POSTERIOR QUANTILES AND DISTRIBUTIONS
-  # ===========================================================================
-
-  log_msg("Calculating posterior quantiles")
-  posterior_quantiles <- calc_model_posterior_quantiles(
-    results = results,
-    probs = c(0.025, 0.25, 0.5, 0.75, 0.975),
-    output_dir = dirs$cal_posterior,
-    priors = priors,
-    subset_col = active_cols$subset_col,
-    weight_col = active_cols$weight_col,
-    verbose = control$logging$verbose
-  )
-  log_msg("Saved %s", file.path(dirs$cal_posterior, "posterior_quantiles.csv"))
-
-  # Calculate posterior distributions
-  log_msg("Calculating posterior distributions")
-  calc_model_posterior_distributions(
-    quantiles_file = file.path(dirs$cal_posterior, "posterior_quantiles.csv"),
-    priors_file = file.path(dirs$inputs, "priors.json"),
-    output_dir = dirs$cal_posterior,
-    control = control,
-    verbose = control$logging$verbose
-  )
-  log_msg("Saved %s", file.path(dirs$cal_posterior, "posteriors.json"))
-
-  # ===========================================================================
-  # PARAMETER SENSITIVITY (data layer)
-  # ===========================================================================
-  # Compute HSIC sensitivity + write parameter_sensitivity.csv unconditionally
-  # (the dashboard reads it; CLAUDE.md lesson #10). Since 1.5.0 it works a chunk
-  # of parameters at a time, so a 900-parameter run holds ~4 GB instead of
-  # ~52 GB. The figure (and the correlation figure) are rendered later by
-  # render_MOSAIC_figures().
-  tryCatch(
-    calc_model_parameter_sensitivity(
-      results_file = file.path(dirs$calibration, "samples.parquet"),
-      priors_file  = file.path(dirs$inputs, "priors.json"),
-      output_dir   = dirs$res_fig_diag,
-      subset_col   = active_cols$sample_col,
-      verbose      = control$logging$verbose
-    ),
-    error = function(e) log_warn("parameter sensitivity computation failed: %s", e$message)
-  )
-
-  # ===========================================================================
-  # POSTERIOR PREDICTIVE CHECKS (medoid representative model)
-  # ===========================================================================
-
-  # ---------------------------------------------------------------------------
-  # The pipeline produces TWO post-calibration models: the posterior ENSEMBLE
-  # (built above) and the MEDOID representative member. The single
-  # best-likelihood model is intentionally NOT produced (no config_best.json, no
-  # best plot/metrics); `is_best_model` in samples.parquet still flags the
-  # top-likelihood draw for diagnostics.
-  #
-  # Order of operations:
-  #   1. Sample config_medoid (non-fatal; NULL skips the medoid build).
-  #   2. Build the medoid mosaic_ensemble object on the local PSOCK /
-  #      sequential path, compute R^2/bias, render the plot.
-  # ---------------------------------------------------------------------------
-
-  log_msg("Running posterior predictive checks")
-
-  # Pre-sample the medoid config (when a medoid seed was identified). NULL
-  # skips the medoid build block below.
-  config_medoid <- NULL
-  if (!is.null(medoid_seed_sim)) {
-    config_medoid <- tryCatch(
-      .mosaic_clamp_transmission_params(sample_parameters(
-        PATHS       = PATHS,
-        priors      = priors,
-        config      = config,
-        seed        = medoid_seed_sim,
-        sample_args = sampling_args,
-        verbose     = FALSE
-      )),
-      error = function(e) {
-        log_warn("sample_parameters failed for medoid seed %d: %s",
-                medoid_seed_sim, e$message)
-        NULL
-      }
-    )
-  }
-  # The medoid's own posterior reported CFR, from its stochastic ensemble below.
-  # config_medoid.json is written after that ensemble, so it can carry it.
-  medoid_cfr_posterior <- NULL
-
-  # ---------------------------------------------------------------------------
-  # Medoid stochastic ensemble
-  # ---------------------------------------------------------------------------
-  # The medoid used to be dispatched remotely here, via a single-element
-  # param_configs list kept in the param_idx=1 seed namespace (seeds
-  # 1001..1000+N) so a remote run stayed bit-reproducible against a local
-  # re-run. calc_model_ensemble() now always runs it locally on that same
-  # namespace, so `medoid_precomputed` is retired along with its
-  # dispatch-failed / zero-sims-succeeded fallbacks.
-
-  # ===========================================================================
-  # MEDOID MODEL -- ensemble member closest to the ensemble central trajectory
-  # Runs after the posterior ensemble using the same pattern: config -> engine ->
-  # R^2 -> plot.
-  # ===========================================================================
-
-  tryCatch({
-    if (!is.null(config_medoid)) {
-
-      # Run N stochastic reruns of the medoid config: R^2/bias and the
-      # prediction plot both derive from the ensemble central series
-      # (central_method: cases median, deaths mean by default), consistent with
-      # the posterior ensemble.
-      log_msg("Building medoid model stochastic ensemble (%d reruns, source=%s)...",
-              n_best_stochastic_per,
-              if (ens_parallel) "local-parallel" else "local-sequential")
-      medoid_ensemble <- tryCatch(
-        calc_model_ensemble(
-          config                   = config_medoid,
-          configs                  = list(config_medoid),
-          n_simulations_per_config = n_best_stochastic_per,
-          envelope_quantiles       = c(0.025, 0.975),
-          score_idx_cases          = control$likelihood$.score_window_resolved$idx_cases,
-          score_idx_deaths         = control$likelihood$.score_window_resolved$idx_deaths,
-          parallel                 = ens_parallel,
-          n_cores                  = ens_n_cores,
-          root_dir                 = root_dir,
-          capture_trajectories     = FALSE,  # PLAN 14.H B-MEDOID: a median over
-          # ~100 identically-weighted reruns is meaningless and nothing consumes a
-          # medoid trajectory artifact -- never capture for the medoid.
+          capture_trajectories     = .traj_enabled,
+          trajectory_channels      = .traj_channels,
+          trajectory_n_lines       = .traj_n_lines,
+          trajectory_scratch_dir   = if (.traj_enabled) traj_scratch_dir else NULL,
+          reduce_trajectories      = FALSE,
           deaths_integration       = control$likelihood$.deaths_integration,
           observation_model        = obs_model_run,
+          # The posterior R_eff CI (add_reproductive_numbers(recompute_ci = TRUE))
+          # reads the members from ensemble_candidate.rds; with the arrays
+          # persisted it also finds their R_eff inputs there and re-simulates
+          # nothing.
+          capture_reff             = .persist_arrays,
           verbose                  = control$logging$verbose
         ),
         error = function(e) {
-          log_warn("medoid model stochastic ensemble failed: %s", e$message)
+          log_warn("calc_model_ensemble failed: %s", e$message)
           NULL
         }
       )
 
-      if (!is.null(medoid_ensemble)) {
-        medoid_cfr_posterior <- medoid_ensemble$cfr_posterior
-        # Persist the medoid ensemble object (Phase 1a / G3) unconditionally so
-        # render_MOSAIC_figures() can reconstruct the medoid prediction plot
-        # from disk without re-simulating (invariant P5). The posterior ensemble
-        # is already serialized (ensemble_candidate.rds / ensemble_optimized.rds);
-        # the medoid was the one ensemble plot exposed to accidental local
-        # re-simulation.
-        medoid_ensemble <- .mosaic_stamp_artifact(medoid_ensemble)
-        # Strip arrays from the on-disk copy only (unless persist_ensemble_arrays
-        # =TRUE); the in-memory medoid_ensemble keeps its arrays for the metrics
-        # computed just below (though .central() reads only light fields).
+      if (!is.null(ensemble)) {
+        ensemble_rds <- file.path(dirs$calibration, "ensemble_candidate.rds")
+        saveRDS(.mosaic_stamp_artifact(
+                  if (.persist_arrays) ensemble else .mosaic_ensemble_drop_arrays(ensemble)),
+                ensemble_rds)
+        log_msg("Saved 2_calibration/ensemble_candidate.rds")
+        # The captured R_eff inputs live only in ensemble_candidate.rds (the R_eff
+        # CI reads the candidate); drop them from the live object so neither the
+        # ensemble_optimized.rds copy nor the rest of post-calibration carries them.
+        ensemble$reff_capture <- NULL
+        # Posterior reported CFR by location and year (from the members' post-hoc
+        # CFR draws; covers forecast years past the last observation too).
+        if (!is.null(ensemble$cfr_posterior)) {
+          tryCatch({
+            if (!dir.exists(dirs$res_posterior)) dir.create(dirs$res_posterior, recursive = TRUE, showWarnings = FALSE)
+            utils::write.csv(ensemble$cfr_posterior,
+                             file.path(dirs$res_posterior, "cfr_posterior.csv"), row.names = FALSE)
+            log_msg("Saved 3_results/posterior/cfr_posterior.csv")
+          }, error = function(e)
+            log_warn("cfr_posterior.csv write skipped: %s", conditionMessage(e)))
+          cfr_posterior_run <- ensemble$cfr_posterior
+        }
+
+        # Persist the engine spatial-structure arrays for the "spatial" figure
+        # group (figs 5-6). These are the element-wise median across the FULL
+        # posterior-ensemble members (DM#5) -- the canonical member set -- carried
+        # on the candidate ensemble before any prediction-quality subset
+        # refinement. Unconditional (gated by io, not plots); schema-stamped;
+        # config order with location_name attached. Absent arrays (engine without
+        # DerivedValues) are silently skipped.
+        .mosaic_persist_spatial_artifacts(ensemble, dirs, log_msg, log_warn)
+
+        # Trajectory channels were spilled to scratch during this candidate run
+        # (reduce deferred). Capture the scratch handle + the candidate per-member
+        # seeds NOW, before `ensemble` may be replaced by the optimized rebuild
+        # (which drops attached fields, PLAN 14.B). The unified reduce+persist block
+        # after the optimize section reduces from scratch over the FINAL displayed
+        # subset (optimized when available) and unlinks the scratch.
+        traj_scratch_handle <- ensemble$trajectory_scratch
+        cand_member_seeds   <- ensemble$seeds
+      }
+    } else {
+      log_warn("no best subset \u2014 skipping posterior ensemble")
+    }
+
+    # ===========================================================================
+    # OPTIMIZE SUBSET -- refine best subset using ensemble prediction quality
+    # ===========================================================================
+    # When control$predictions$optimize_subset = TRUE, rescore the ensemble against
+    # observed cases/deaths and write the optimizer-selected subset to new _opt
+    # columns on the results frame. Downstream posterior construction is then
+    # driven by the optimized subset via .mosaic_active_subset_cols().
+
+    subset_opt <- NULL   # initialised here; assigned inside block below if optimize_subset=TRUE
+    opt_metrics <- NULL  # legacy ESS_B / A / CVw of the optimised subset (summary.json *_optimized)
+    is_diag_opt <- NULL  # eta = 1 likelihood concentration of the optimised subset
+    ensemble_opt_saved <- FALSE   # TRUE once the optimizer writes ensemble_optimized.rds
+    ensemble_is_optimized <- FALSE  # TRUE once `ensemble` is the optimized rebuild
+
+    if (!is.null(ensemble) && isTRUE(control$predictions$optimize_subset)) {
+
+      log_msg("Running post-ensemble subset optimization...")
+
+      # Recompute locally to make the opt block's dependencies explicit and
+      # robust to future refactors (don't rely on variables from the sibling
+      # ensemble-build block's loose R scoping).
+      .opt_bs   <- results[results$is_best_subset == TRUE, ]
+      .opt_nz   <- .opt_bs$weight_best > 0
+      cand_seeds       <- .opt_bs$seed_sim[.opt_nz]
+      cand_likelihoods <- .opt_bs$likelihood[.opt_nz]
+      # Under "bestfit" and "coarsened" the per-N weights are the members' own
+      # weights (coarsened weights / resample count weights) renormalised over
+      # the top N (the optimiser's weighting = "coarsened").
+      opt_weighting <- if (weighting_scheme %in% c("bestfit", "coarsened")) "coarsened" else weighting_scheme
+      cand_base_w <- if (identical(opt_weighting, "coarsened")) .opt_bs$weight_best[.opt_nz] else NULL
+
+      # Runs serially: the dominant speedup is the stride search (control$
+      # predictions$optimize_stride). The step is export-bound, so spinning up a
+      # cluster for it scales poorly and is counterproductive once stride shrinks
+      # the work; the function still accepts a `cl =` for power users who want to
+      # parallelize a one-off direct call.
+      subset_opt <- tryCatch(
+        optimize_ensemble_subset(
+          ensemble    = ensemble,
+          likelihoods = cand_likelihoods,
+          seeds       = cand_seeds,
+          min_n       = as.integer(control$predictions$optimize_min_n %||% 30L),
+          objective   = control$predictions$optimize_objective %||% "mae",
+          central_method = central_method,
+          stride      = as.integer(control$predictions$optimize_stride %||% 3L),
+          ess_method  = control$targets$ESS_method,
+          weighting   = opt_weighting,
+          base_weights = cand_base_w,
+          verbose     = control$logging$verbose
+        ),
+        error = function(e) {
+          log_warn("optimize_ensemble_subset failed: %s", e$message)
+          NULL
+        }
+      )
+
+      if (!is.null(subset_opt) && !is.null(subset_opt$optimal_seeds) &&
+          length(subset_opt$optimal_seeds) > 0) {
+
+        # Sanity-check assumptions that the weight-mapping below depends on.
+        # seed_sim is expected to be unique per sim; if duplicates appear, the
+        # setNames() mapping would silently drop all but the last, producing
+        # incorrect weight_best_opt values.
+        if (anyDuplicated(subset_opt$optimal_seeds) > 0L) {
+          stop("optimize_ensemble_subset returned duplicate optimal_seeds; ",
+               "refusing to write ambiguous weight_best_opt.", call. = FALSE)
+        }
+        if (anyDuplicated(results$seed_sim[results$is_best_subset]) > 0L) {
+          stop("results$seed_sim is not unique within is_best_subset; ",
+               "cannot map optimal_seeds -> weight_best_opt unambiguously.",
+               call. = FALSE)
+        }
+
+        results$is_best_subset_opt <- results$seed_sim %in% subset_opt$optimal_seeds
+        results$weight_best_opt    <- 0
+
+        seed_to_weight <- setNames(subset_opt$optimal_weights,
+                                   as.character(subset_opt$optimal_seeds))
+        opt_idx <- which(results$is_best_subset_opt)
+        if (length(opt_idx) > 0) {
+          results$weight_best_opt[opt_idx] <-
+            seed_to_weight[as.character(results$seed_sim[opt_idx])]
+          if (any(is.na(results$weight_best_opt[opt_idx]))) {
+            stop("NA weight_best_opt values after seed->weight mapping; ",
+                 "seed_to_weight lookup failed for at least one row.",
+                 call. = FALSE)
+          }
+        }
+
+        .mosaic_write_parquet(results, simulations_file, control$io)
+        log_msg("Subset optimization (%s): %d members -> optimized %d (score %.4f -> %.4f)%s",
+                subset_opt$objective,
+                subset_opt$diagnostics_n, subset_opt$optimal_n,
+                subset_opt$diagnostics_score, subset_opt$optimal_score,
+                if (subset_opt$stability_flag) " [flat profile]" else "")
+        log_msg("  _opt columns written to samples.parquet (%d sims selected)",
+                sum(results$is_best_subset_opt))
+
+        # The optimized subset drives the posterior densities under every scheme
+        # (.mosaic_active_subset_cols()).
+        if (subset_opt$optimal_n < 30L) {
+          log_warn("optimal_n = %d < 30; KDE-based posterior densities may be degenerate",
+                  subset_opt$optimal_n)
+        }
+
+        # Save the optimized ensemble. The tier ensemble is already on disk as
+        # ensemble_candidate.rds from the earlier ensemble-build block. Arrays are
+        # stripped from the on-disk copy unless persist_ensemble_arrays=TRUE; the
+        # in-memory subset_opt (used below) keeps its arrays.
+        saveRDS(.mosaic_stamp_artifact(
+                  if (.persist_arrays) subset_opt$ensemble_optimized
+                  else .mosaic_ensemble_drop_arrays(subset_opt$ensemble_optimized)),
+                file.path(dirs$calibration, "ensemble_optimized.rds"))
+        log_msg("Saved 2_calibration/ensemble_optimized.rds")
+        ensemble_opt_saved <- TRUE
+
+        # Persist the full subset-optimization result (Phase 1b / G4) so the
+        # renderer can reconstruct plot_model_subset_optimization() from disk.
+        # subset_opt$ensemble_optimized re-embeds the heavy arrays, so strip them
+        # from a shallow COPY of subset_opt before this save (never mutate the
+        # in-memory subset_opt used later) unless persist_ensemble_arrays=TRUE.
         tryCatch({
-          saveRDS(if (.persist_arrays) medoid_ensemble
-                  else .mosaic_ensemble_drop_arrays(medoid_ensemble),
-                  file.path(dirs$calibration, "medoid_ensemble.rds"))
-          log_msg("Saved 2_calibration/medoid_ensemble.rds")
-        }, error = function(e) log_warn("medoid_ensemble.rds save failed: %s", e$message))
+          subset_opt_to_save <- subset_opt
+          if (!.persist_arrays) {
+            subset_opt_to_save$ensemble_optimized <-
+              .mosaic_ensemble_drop_arrays(subset_opt_to_save$ensemble_optimized)
+          }
+          saveRDS(.mosaic_stamp_artifact(subset_opt_to_save),
+                  file.path(dirs$calibration, "subset_opt.rds"))
+          log_msg("Saved 2_calibration/subset_opt.rds")
+        }, error = function(e) log_warn("subset_opt.rds save failed: %s", e$message))
 
-        med_c_flat <- as.numeric(.mosaic_mask_central_for_scoring(
-          .central(medoid_ensemble, "cases"), "cases", medoid_ensemble$artifact_mask))
-        med_d_flat <- as.numeric(.mosaic_mask_central_for_scoring(
-          .central(medoid_ensemble, "deaths"), "deaths", medoid_ensemble$artifact_mask))
-        obs_c_flat <- as.numeric(medoid_ensemble$obs_cases)
-        obs_d_flat <- as.numeric(medoid_ensemble$obs_deaths)
+        # Record TIER ensemble metrics for comparison in summary.json, then
+        # replace `ensemble` with the optimized one so all downstream work uses it.
+        # The canonical r2_cases_ensemble field will be recomputed later from the
+        # (now optimized) `ensemble`; these *_tier fields hold the pre-opt metrics.
+        # Tier metrics use the same central_method as the canonical ensemble so
+        # the pre-/post-optimization comparison is on the same central tendency.
+        cen_c_tier_flat <- as.numeric(.mosaic_mask_central_for_scoring(
+          .central(ensemble, "cases"), "cases", ensemble$artifact_mask))
+        cen_d_tier_flat <- as.numeric(.mosaic_mask_central_for_scoring(
+          .central(ensemble, "deaths"), "deaths", ensemble$artifact_mask))
+        obs_c_flat_tier <- as.numeric(ensemble$obs_cases)
+        obs_d_flat_tier <- as.numeric(ensemble$obs_deaths)
 
-        r2_cases_med   <- tryCatch(calc_model_R2(obs_c_flat, med_c_flat),  error = function(e) NA_real_)
-        r2_deaths_med  <- tryCatch(calc_model_R2(obs_d_flat, med_d_flat),  error = function(e) NA_real_)
-        bias_cases_med <- tryCatch(calc_bias_ratio(obs_c_flat, med_c_flat), error = function(e) NA_real_)
-        bias_deaths_med <- tryCatch(calc_bias_ratio(obs_d_flat, med_d_flat), error = function(e) NA_real_)
+        n_ensemble_params_tier <- ensemble$n_param_sets
+        r2_cases_ensemble_tier  <- calc_model_R2(obs_c_flat_tier, cen_c_tier_flat)
+        r2_deaths_ensemble_tier <- calc_model_R2(obs_d_flat_tier, cen_d_tier_flat)
+        bias_ratio_cases_ensemble_tier  <- tryCatch(
+          calc_bias_ratio(obs_c_flat_tier, cen_c_tier_flat), error = function(e) NA_real_)
+        bias_ratio_deaths_ensemble_tier <- tryCatch(
+          calc_bias_ratio(obs_d_flat_tier, cen_d_tier_flat), error = function(e) NA_real_)
 
-        log_msg("Medoid model R\u00b2 (1 params x %d stoch): cases = %s (bias=%s), deaths = %s (bias=%s)",
-                n_best_stochastic_per,
-                .fmt_num(r2_cases_med,    4L), .fmt_num(bias_cases_med,  2L),
-                .fmt_num(r2_deaths_med,   4L), .fmt_num(bias_deaths_med, 2L))
+        ensemble <- subset_opt$ensemble_optimized
+        ensemble_is_optimized <- TRUE
+        # Trajectory reduction over the OPTIMIZED subset is handled by the unified
+        # stream-to-disk reduce+persist block AFTER this optimize section -- it reads
+        # the candidate run's scratch (no re-simulation) over the optimized member
+        # seeds + weights (deviation-#1 fix, PLAN 14.B).
 
-        # Medoid prediction CSVs (data layer): assemble + write unconditionally
-        # so the medoid predictions exist regardless of plots. The figure is
-        # rendered later by render_MOSAIC_figures() from medoid_ensemble.rds.
-        tryCatch({
-          medoid_table <- .mosaic_assemble_prediction_table(
-            ensemble       = medoid_ensemble,
-            central_method = central_method
-          )
-          .mosaic_write_prediction_csvs(
-            prediction_table = medoid_table,
-            data_dir         = dirs$res_predictions,
-            file_prefix      = "medoid",
-            verbose          = control$logging$verbose
-          )
-        }, error = function(e) log_warn("medoid prediction CSV write failed: %s", e$message))
+        # Persist evaluation table for post-hoc inspection
+        diag_path <- file.path(dirs$res_fig_diag, "optimization_diagnostics.csv")
+        utils::write.csv(subset_opt$evaluation_table, diag_path, row.names = FALSE)
+        log_msg("Saved 3_results/figures/diagnostics/optimization_diagnostics.csv")
+
+        # (The optimization-diagnostic figure is rendered later by
+        # render_MOSAIC_figures() from subset_opt.rds; the evaluation_table CSV is
+        # already written above, independent of plots.)
+
+        # The posterior is now the optimised subset, so the convergence status
+        # describes it: ensemble ESS, Monte Carlo error and member counts on the
+        # members used (calc_convergence_status(), as always). Its legacy ESS_B /
+        # A / CVw and eta = 1 concentration are reported alongside.
+        opt_idx_all <- which(results$is_best_subset_opt)
+        w_opt <- results$weight_best_opt[opt_idx_all]
+        if (length(opt_idx_all) >= 2L && sum(w_opt) > 0) {
+          w_opt_norm <- w_opt / sum(w_opt)
+          opt_metrics <- list(
+            n   = length(opt_idx_all),
+            ess = calc_model_ess(w_opt_norm, method = control$targets$ESS_method),
+            A   = calc_model_agreement_index(w_opt_norm * length(w_opt_norm))$A,
+            cvw = calc_model_cvw(w_opt_norm * length(w_opt_norm)))
+          is_diag_opt <- calc_is_diagnostics(results$likelihood[opt_idx_all],
+                                             method = control$targets$ESS_method)
+          if (!isTRUE(weight_health$degenerate)) {
+            conv_health <- tryCatch(
+              .mosaic_members_health(weight_health, results, param_names_sampled, opt_idx_all,
+                                     w_opt_norm, n_members = length(opt_idx_all),
+                                     binding = conv_health$bestfit$binding %||% "ratio"),
+              error = function(e) {
+                log_warn("Convergence status of the optimised subset could not be computed: %s",
+                         conditionMessage(e))
+                conv_health
+              })
+            # The stopping rule (adaptive) was met on the posterior_weighting
+            # members; the status now describes the optimised members, so say
+            # why the two may differ (red team round 1, D11).
+            if (!identical(sort(opt_idx_all), sort(as.integer(member_idx))))
+              conv_health <- .mosaic_note_optimised_status(conv_health, weighting_scheme,
+                                                           adaptive = !run_fixed,
+                                                           stopping_rule_met = isTRUE(state$converged))
+            log_msg("Convergence status on the optimised subset the posterior uses:")
+            .mosaic_log_status(conv_health, run_fixed)
+          }
+        }
       }
     }
-  }, error = function(e) {
-    log_warn("medoid model block failed: %s", e$message)
-  })
 
-  # config_medoid.json, carrying the medoid's own posterior reported CFR
-  # (.mosaic_write_config_medoid()).
-  if (!is.null(config_medoid)) {
-    config_medoid <- .mosaic_write_config_medoid(
-      config_medoid, medoid_cfr_posterior, cfr_posterior_run,
-      file.path(dirs$cal_best_model, "config_medoid.json"), log_msg, log_warn)
-  }
-
-  # ===========================================================================
-  # ENSEMBLE METRICS, WINDOWED FIT, AND PREDICTIVE PLOTS
-  # ===========================================================================
-  # The `ensemble` variable is the canonical object -- the optimized ensemble
-  # when optimize_subset = TRUE and the optimizer succeeded, otherwise the
-  # tier ensemble.
-
-  if (!is.null(ensemble)) {
-
-    n_ensemble_params <- ensemble$n_param_sets
-
-    obs_c_flat    <- as.numeric(ensemble$obs_cases)
-    obs_d_flat    <- as.numeric(ensemble$obs_deaths)
-
-    # Canonical ensemble metrics follow central_method (per channel).
-    cen_c_mat <- .mosaic_mask_central_for_scoring(
-      .central(ensemble, "cases"), "cases", ensemble$artifact_mask)
-    cen_d_mat <- .mosaic_mask_central_for_scoring(
-      .central(ensemble, "deaths"), "deaths", ensemble$artifact_mask)
-    cen_c_flat <- as.numeric(cen_c_mat)
-    cen_d_flat <- as.numeric(cen_d_mat)
-    r2_cases_ensemble  <- calc_model_R2(obs_c_flat, cen_c_flat)
-    r2_deaths_ensemble <- calc_model_R2(obs_d_flat, cen_d_flat)
-    bias_ratio_cases_ensemble  <- tryCatch(
-      calc_bias_ratio(obs_c_flat, cen_c_flat), error = function(e) NA_real_)
-    bias_ratio_deaths_ensemble <- tryCatch(
-      calc_bias_ratio(obs_d_flat, cen_d_flat), error = function(e) NA_real_)
-
-    # Dual metrics (both central tendencies) for summary.json cross-walk. These
-    # are independent of central_method so median runs stay comparable.
-    mean_c_flat   <- as.numeric(.mosaic_mask_central_for_scoring(
-      ensemble$cases_mean,    "cases",  ensemble$artifact_mask))
-    mean_d_flat   <- as.numeric(.mosaic_mask_central_for_scoring(
-      ensemble$deaths_mean,   "deaths", ensemble$artifact_mask))
-    median_c_flat <- as.numeric(.mosaic_mask_central_for_scoring(
-      ensemble$cases_median,  "cases",  ensemble$artifact_mask))
-    median_d_flat <- as.numeric(.mosaic_mask_central_for_scoring(
-      ensemble$deaths_median, "deaths", ensemble$artifact_mask))
-    r2_cases_ensemble_mean    <- tryCatch(calc_model_R2(obs_c_flat, mean_c_flat),   error = function(e) NA_real_)
-    r2_deaths_ensemble_mean   <- tryCatch(calc_model_R2(obs_d_flat, mean_d_flat),   error = function(e) NA_real_)
-    r2_cases_ensemble_median  <- tryCatch(calc_model_R2(obs_c_flat, median_c_flat), error = function(e) NA_real_)
-    r2_deaths_ensemble_median <- tryCatch(calc_model_R2(obs_d_flat, median_d_flat), error = function(e) NA_real_)
-    bias_ratio_cases_ensemble_mean    <- tryCatch(calc_bias_ratio(obs_c_flat, mean_c_flat),   error = function(e) NA_real_)
-    bias_ratio_deaths_ensemble_mean   <- tryCatch(calc_bias_ratio(obs_d_flat, mean_d_flat),   error = function(e) NA_real_)
-    bias_ratio_cases_ensemble_median  <- tryCatch(calc_bias_ratio(obs_c_flat, median_c_flat), error = function(e) NA_real_)
-    bias_ratio_deaths_ensemble_median <- tryCatch(calc_bias_ratio(obs_d_flat, median_d_flat), error = function(e) NA_real_)
-
-    log_msg("Ensemble R\u00b2 (%d params x %d stoch, source=%s): cases = %s (bias=%s), deaths = %s (bias=%s)",
-            n_ensemble_params, n_ensemble_stochastic_per,
-            if (isTRUE(ensemble_is_optimized)) "optimized" else active_cols$source,
-            .fmt_num(r2_cases_ensemble,          4L), .fmt_num(bias_ratio_cases_ensemble,  2L),
-            .fmt_num(r2_deaths_ensemble,         4L), .fmt_num(bias_ratio_deaths_ensemble, 2L))
-
-    # Period-weighted implied CFR per location (posterior distribution from
-    # ensemble members: sum simulated reported_deaths / sum simulated
-    # reported_cases over the calibration window, per (param_set, stoch)).
-    # Surfaces in summary.json:cfr_implied, alongside the posterior reported CFR
-    # by location and year in 3_results/posterior/cfr_posterior.csv (the
-    # calibrated mu_jt, which these realized period CFRs approach at epidemic PPV).
-    cfr_implied <- tryCatch(
-         .mosaic_calc_cfr_period_implied(
-              # The members' own period CFR: engine-level trajectories.
-              cases_array     = .mosaic_engine_array(ensemble, "cases"),
-              deaths_array    = .mosaic_engine_array(ensemble, "deaths"),
-              obs_cases       = ensemble$obs_cases,
-              obs_deaths      = ensemble$obs_deaths,
-              location_names  = ensemble$location_names %||% iso_code,
-              envelope_quantiles = c(0.025, 0.5, 0.975),
-              member_weights  = ensemble$parameter_weights,
-              score_idx       = max(ensemble$artifact_mask$score_idx_cases %||% 1L,
-                                    ensemble$artifact_mask$score_idx_deaths %||% 1L)
-         ),
-         error = function(e) {
-              log_warn("implied-CFR computation failed: %s", e$message)
-              NULL
-         }
-    )
-
-    if (!is.null(cfr_implied)) {
-         for (iso in names(cfr_implied)) {
-              ci <- cfr_implied[[iso]]
-              if (is.finite(ci$predicted_median)) {
-                   # CI fields are NA when n_members < MIN_MEMBERS_FOR_CI (=20).
-                   # Render NA cleanly as "NA" instead of " NA%" via sprintf.
-                   fmt_pct <- function(x) if (is.finite(x)) sprintf("%.3f%%", 100 * x) else "NA"
-                   log_msg("Implied CFR (%s): predicted = %s [%s, %s]; observed = %s  (members=%d)",
-                           iso,
-                           fmt_pct(ci$predicted_median),
-                           fmt_pct(ci$predicted_ci_lo),
-                           fmt_pct(ci$predicted_ci_hi),
-                           fmt_pct(ci$observed),
-                           ci$n_members)
-              }
-         }
+    # ---------------------------------------------------------------------------
+    # ensemble_optimized.rds fallback: MOSAIC-OCV (run_scenarios.R) hardcodes the
+    # filename 2_calibration/ensemble_optimized.rds. When subset optimization is
+    # disabled (control$predictions$optimize_subset != TRUE) or produced an empty
+    # subset, the block above never wrote that file. Fall back to the candidate
+    # ensemble so ensemble_optimized.rds always exists whenever an ensemble was
+    # built. Keyed on whether THIS run's optimizer wrote the file, never on
+    # file.exists(): a file from an earlier run into the same directory must be
+    # overwritten, not kept. Slimmed under the same persist_ensemble_arrays flag;
+    # non-fatal.
+    if (!is.null(ensemble)) {
+      ensemble_opt_path <- file.path(dirs$calibration, "ensemble_optimized.rds")
+      if (!ensemble_opt_saved) {
+        tryCatch({
+          saveRDS(.mosaic_stamp_artifact(
+                    if (.persist_arrays) ensemble
+                    else .mosaic_ensemble_drop_arrays(ensemble)),
+                  ensemble_opt_path)
+          log_msg("Saved 2_calibration/ensemble_optimized.rds (fallback: candidate ensemble; subset optimization skipped or empty)")
+        }, error = function(e)
+          log_warn("ensemble_optimized.rds fallback save failed: %s", e$message))
+      }
     }
 
-    # Windowed model fit metrics on the canonical ensemble. Uses the chosen
-    # central series (scoring-masked, as for the headline r2_*_ensemble) so the
-    # windowed diagnostic agrees with the headline metrics + plots. Passed as
-    # [n_loc x n_time] matrices: windows are taken over TIME and pool the
-    # locations within them.
-    n_ts      <- ensemble$n_time_points
-    dates_vec <- seq.Date(as.Date(config$date_start), by = "day", length.out = n_ts)
+    # ===========================================================================
+    # PARAMETER ESS AND CONVERGENCE DIAGNOSTICS (the members the posterior uses)
+    # ===========================================================================
+    # Computed here, after the optional subset optimiser, so every number
+    # describes the members the posterior and the predictions are built from.
+    active_cols <- .mosaic_active_subset_cols(results, control)
+    log_msg("Active subset source: %s (%s / %s)",
+            active_cols$source, active_cols$subset_col, active_cols$weight_col)
 
-    windowed_metrics <- .mosaic_compute_windowed_metrics(
-      obs_cases  = ensemble$obs_cases,
-      est_cases  = cen_c_mat,
-      obs_deaths = ensemble$obs_deaths,
-      est_deaths = cen_d_mat,
-      dates      = dates_vec,
-      windows    = fit_windows
-    )
-
-    wm_path <- file.path(dirs$res_fig_diag, "model_fit_windows.csv")
-    utils::write.csv(windowed_metrics, wm_path, row.names = FALSE)
-    log_msg("Saved 3_results/figures/diagnostics/model_fit_windows.csv")
-
-    full_row      <- windowed_metrics[windowed_metrics$window == "full", ]
-    short_windows <- windowed_metrics[windowed_metrics$window != "full", ]
-    if (nrow(short_windows) > 0L) {
-      last_row <- short_windows[nrow(short_windows), ]
-      log_msg("Windowed fit: R2_cases [full=%.3f, %s=%.3f] | Bias [full=%.2f, %s=%.2f]",
-              full_row$r2_cases, last_row$window, last_row$r2_cases,
-              full_row$bias_cases, last_row$window, last_row$bias_cases)
-    }
-
-    # (The windowed-metrics figure is rendered later by render_MOSAIC_figures()
-    # from model_fit_windows.csv, which is written above independent of plots.)
-
-    # Posterior-ensemble prediction CSVs (data layer): assemble + write
-    # unconditionally (independent of plots). The figure is rendered later by
-    # render_MOSAIC_figures() from the persisted ensemble .rds.
-    tryCatch({
-      ensemble_table <- .mosaic_assemble_prediction_table(
-        ensemble       = ensemble,
-        central_method = central_method
-      )
-      .mosaic_write_prediction_csvs(
-        prediction_table = ensemble_table,
-        data_dir         = dirs$res_predictions,
-        file_prefix      = "ensemble",
-        verbose          = control$logging$verbose
-      )
-    }, error = function(e) log_warn("ensemble prediction CSV write failed: %s", e$message))
-
-  } else {
-    log_warn("ensemble is NULL \u2014 skipping ensemble R\u00b2 and predictive plots")
-  }
-
-  # ===========================================================================
-  # COMBINE PREDICTION CSVs
-  # ===========================================================================
-
-  # Combine per-location prediction CSVs by type. Ensemble and medoid each
-  # have their own column schema and cannot be rbind'd together.
-  # Per-location files live in dirs$res_predictions alongside the combined
-  # file. Pattern: predictions_<type>_<LOC>.csv (per-location) ->
-  # predictions_<type>_all.csv (combined, multi-location only). For N=1 the
-  # per-location CSV is canonical on its own and no _all.csv is written.
-  for (pred_type in c("ensemble", "medoid")) {
-    pred_csvs <- list.files(
-      dirs$res_predictions,
-      pattern = sprintf("^predictions_%s_.*\\.csv$", pred_type),
-      full.names = TRUE
-    )
-    pred_csvs <- pred_csvs[!grepl(sprintf("predictions_%s_all\\.csv$", pred_type),
-                                  pred_csvs)]
-    if (length(pred_csvs) > 1) {
-      combined <- tryCatch({
-        pred_list <- lapply(pred_csvs, utils::read.csv, stringsAsFactors = FALSE)
-        do.call(rbind, pred_list)
-      }, error = function(e) {
-        log_warn("Could not combine %s prediction CSVs: %s", pred_type, e$message)
+    # Variance-ratio (delta-method) ESS of each parameter's posterior mean under
+    # the members' weights: a diagnostic, never a gate. parameter_ess.csv keeps
+    # ess_marginal as a deprecated duplicate of ess for one release.
+    log_msg("Calculating parameter ESS (members' weights; diagnostic)")
+    post_w <- results[[active_cols$weight_col]]
+    post_w[!is.finite(post_w)] <- 0
+    ess_results <- if (sum(post_w) > 0) tryCatch(
+      calc_model_ess_parameter(results = results, param_names = param_names_sampled,
+                               likelihood_col = "likelihood", weights = post_w,
+                               verbose = control$logging$verbose),
+      error = function(e) {
+        log_warn("parameter ESS not computed: %s", conditionMessage(e))
         NULL
+      }) else NULL
+    rm(post_w)
+    ess_file <- file.path(dirs$cal_diag, "parameter_ess.csv")
+    if (!is.null(ess_results)) {
+      ess_results <- data.frame(parameter = ess_results$parameter, type = ess_results$type,
+                                iso_code = ess_results$iso_code, ess = ess_results$ess_marginal,
+                                ess_marginal = ess_results$ess_marginal, stringsAsFactors = FALSE)
+      utils::write.csv(ess_results, ess_file, row.names = FALSE)
+      log_msg("Saved %s", ess_file)
+    } else if (file.exists(ess_file)) {
+      unlink(ess_file)
+    }
+
+    log_msg("Calculating convergence diagnostics")
+    diagnostics <- tryCatch(calc_convergence_diagnostics(
+      n_total = nrow(results),
+      n_successful = sum(results$is_valid),
+      n_retained = sum(results$is_retained),
+      n_best_subset = sum(results$is_best_subset),
+      ess_best = ESS_B_final,
+      A_best = A_final,
+      cvw_best = CVw_final,
+      percentile_used = percentile_used,
+      convergence_tier = convergence_tier,
+      param_ess_results = ess_results,
+      target_ess_best = control$targets$ESS_best,
+      target_A_best = control$targets$A_best %||% 0.70,
+      target_cvw_best = control$targets$CVw_best %||% 1.0,
+      target_max_best_subset = control$targets$max_best_subset,
+      is_diagnostics = list(best = is_diag_best, all = is_diag_all, optimized = is_diag_opt),
+      weight_health = conv_health,
+      weighting = weighting_scheme,
+      ess_method = control$targets$ESS_method,
+      temperature = if (is.finite(gibbs_temperature_final)) gibbs_temperature_final else 1,
+      verbose = FALSE
+    ), error = function(e) {
+      log_warn("convergence diagnostics not computed: %s", conditionMessage(e))
+      NULL
+    })
+
+    # convergence_results.parquet: the per-draw likelihood and weight table the
+    # dashboard reads. is_member flags the ensemble members (it was "retained"
+    # before 1.4.0, which also named the Tukey fence); the fence columns are
+    # written under the legacy schemes only.
+    best_aic_val <- .mosaic_safe_min(-2 * results$likelihood[is.finite(results$likelihood)])
+    convergence_results_df <- data.frame(
+      sim = results$sim,
+      seed = results$seed_sim,
+      likelihood = results$likelihood,
+      aic = -2 * results$likelihood,
+      delta_aic = if (is.finite(best_aic_val)) -2 * results$likelihood - best_aic_val
+                  else rep(NA_real_, nrow(results)),
+      # w_tilde: the members' normalised weights (sum to 1 over the members)
+      w_tilde = results$weight_best,
+      # w: w_tilde * N_total (the Kish ESS is invariant to this constant)
+      w = results$weight_best * nrow(results),
+      is_member = results$is_best_subset,
+      is_best_subset = results$is_best_subset
+    )
+    if (legacy_scheme) {
+      convergence_results_df$w_retained <- results$weight_retained
+      convergence_results_df$is_retained <- results$is_retained
+    }
+    convergence_file <- file.path(dirs$cal_diag, "convergence_results.parquet")
+    .mosaic_write_parquet(convergence_results_df, convergence_file, control$io)
+    log_msg("Saved %s", convergence_file)
+    rm(convergence_results_df)
+
+    diagnostics_file <- file.path(dirs$cal_diag, "convergence_diagnostics.json")
+    if (!is.null(diagnostics)) {
+      .mosaic_atomic_write(diagnostics, diagnostics_file, function(data, file)
+        jsonlite::write_json(data, file, pretty = TRUE, auto_unbox = TRUE, digits = NA, na = "null"))
+      log_msg("Saved %s", diagnostics_file)
+    }
+
+    # ===========================================================================
+    # UNIFIED TRAJECTORY REDUCE + PERSIST (stream-to-disk, no re-simulation).
+    # Reduce the channels spilled to scratch during the candidate run over the
+    # FINAL displayed subset & weights, so the trajectory medians are consistent
+    # with the prediction plots (deviation-#1 fix, PLAN 14.B):
+    #   * optimize ON  -> the OPTIMIZED subset: map ensemble_optimized's per-member
+    #     seeds back to the candidate scratch keys (param_idx) via the candidate
+    #     member seeds; weights = optimal_weights. reported_* are taken from the
+    #     optimized engine cases/deaths arrays -> their central line is
+    #     BIT-IDENTICAL to the prediction plots'.
+    #   * optimize OFF -> the candidate subset (all members, weight_best).
+    # Then inject the per-location endemic/epidemic CFR reference levels and persist;
+    # finally unlink the scratch dir. NULL handle (capture off / no best subset) is
+    # a no-op.
+    # ===========================================================================
+    if (.traj_enabled && !is.null(traj_scratch_handle) && !is.null(ensemble)) {
+      # Scratch keys (candidate param_idx) of the FINAL members, in `ensemble`
+      # order. NULL when an optimized ensemble's seeds cannot be mapped back:
+      # then the artifact is skipped rather than reduced over the wrong members.
+      traj_map <- .mosaic_trajectory_member_map(
+        is_optimized      = ensemble_is_optimized,
+        final_seeds       = ensemble$seeds,
+        cand_member_seeds = cand_member_seeds,
+        n_param           = ensemble$n_param_sets)
+      if (is.null(traj_map)) {
+        log_warn(paste0("trajectory artifact skipped: the optimized ensemble's member seeds ",
+                        "could not be mapped to the candidate scratch (missing, duplicated or ",
+                        "unmatched seeds)"))
+      }
+      final_pidx    <- traj_map
+      final_weights <- ensemble$parameter_weights
+
+      traj <- if (is.null(final_pidx)) NULL else tryCatch(
+        .mosaic_build_trajectories(
+          scratch_dir         = traj_scratch_handle$dir,
+          subset_orig_pidx    = final_pidx,
+          subset_weights      = final_weights,
+          # Member trajectories, not their observation-level draws.
+          cases_array         = .mosaic_engine_array(ensemble, "cases"),
+          deaths_array        = .mosaic_engine_array(ensemble, "deaths"),
+          n_stoch             = ensemble$n_simulations_per_config,
+          n_locations         = ensemble$n_locations,
+          n_time_points       = ensemble$n_time_points,
+          location_names      = ensemble$location_names,
+          date_start          = ensemble$date_start,
+          date_stop           = ensemble$date_stop,
+          n_successful        = ensemble$n_successful,
+          obs_cases           = ensemble$obs_cases,
+          obs_deaths          = ensemble$obs_deaths,
+          trajectory_channels = traj_scratch_handle$trajectory_channels,
+          # reported_* central line follows the canonical central_method so it is
+          # bit-identical to the prediction plots' predicted_central (median or mean).
+          central_method      = central_method,
+          n_lines             = traj_scratch_handle$n_lines %||% 150L,
+          verbose             = control$logging$verbose
+        ),
+        error = function(e) {
+          log_warn("trajectory reduction failed: %s", e$message); NULL
+        })
+
+      if (!is.null(traj)) {
+        traj$cfr_refs <- .mosaic_compute_cfr_refs(cfr_posterior_run, traj$location_names)
+        ensemble$trajectories <- traj
+        .mosaic_persist_trajectory_artifact(ensemble, dirs, log_msg, log_warn)
+
+        # Text companion to the .rds above. The .rds is classified heavy by the
+        # MOSAIC-results promoter and lands store:"pending", so without this the
+        # only channels that reach the archive are reported_cases/reported_deaths
+        # via the prediction CSVs. Wrapped: a failed export must not lose a run.
+        tryCatch({
+          written <- write_trajectory_csv(traj, dirs$res_predictions,
+                                          verbose = FALSE)
+          log_msg("Saved %d 3_results/predictions/trajectories_*.csv", length(written))
+        }, error = function(e) {
+          log_warn("trajectory CSV export failed: %s", e$message)
+        })
+      }
+      # Stream-to-disk scratch is transient -- always clean it up.
+      unlink(traj_scratch_handle$dir, recursive = TRUE, force = TRUE)
+    }
+
+    # ===========================================================================
+    # MEDOID SEED -- computed once on the final ensemble after all subset logic
+    # ===========================================================================
+    # The medoid is the ensemble member whose predicted case trajectory is closest
+    # (log-scale MAE) to the ensemble CENTRAL trajectory (mean or median per
+    # central_method). Computing here ensures it always reflects the FINAL ensemble
+    # (optimized when optimize_subset=TRUE, candidate otherwise), using the correct
+    # central series and the matching seed vector. The distance pools every
+    # location and every step of the scored window, forecast and unobserved days
+    # included (.mosaic_medoid_distances()), so a multi-location run is not
+    # represented by its first location alone. It is
+    # cases-only by design (a joint cases+deaths distance is a future refinement).
+
+    medoid_seed_sim <- NULL
+
+    if (!is.null(ensemble)) {
+      tryCatch({
+        # Deliberate mix: per-member stochastic spread is summarized by its MEDIAN
+        # (robust to a member's stochastic outliers), while the ensemble TARGET is
+        # the canonical central series (the cases median by default) so the chosen
+        # representative member tracks the reported curve.
+        # Engine-level member trajectories: an observation-level draw is noise
+        # around a member, not the member.
+        medoid_distances <- .mosaic_medoid_distances(
+          .mosaic_engine_array(ensemble, "cases"), .central(ensemble, "cases"),
+          ensemble$artifact_mask)
+
+        medoid_idx <- which.min(medoid_distances)
+
+        # Seed of the member the metric actually selected. `ensemble$seeds` is carried
+        # ALONGSIDE the arrays (member i <-> seeds[i]) through both calc_model_ensemble
+        # and optimize_ensemble_subset, so the index that minimises the distance maps
+        # to that exact member's seed and cannot drift the way a separately re-derived
+        # vector (optimal_seeds / param_seeds) can. Prefer it; fall back only if absent.
+        final_seeds <- if (!is.null(ensemble$seeds) &&
+                           length(ensemble$seeds) == ensemble$n_param_sets) {
+          ensemble$seeds
+        } else if (!is.null(subset_opt) && !is.null(subset_opt$optimal_seeds) &&
+                   length(subset_opt$optimal_seeds) == ensemble$n_param_sets) {
+          subset_opt$optimal_seeds
+        } else {
+          param_seeds
+        }
+
+        if (medoid_idx >= 1L && medoid_idx <= length(final_seeds) &&
+            !is.na(final_seeds[[medoid_idx]])) {
+          medoid_seed_sim <- final_seeds[[medoid_idx]]
+          log_msg("Medoid: param set %d of %d (seed=%d, MAE=%.4f)",
+                  medoid_idx, ensemble$n_param_sets,
+                  medoid_seed_sim, medoid_distances[medoid_idx])
+        }
+      }, error = function(e) {
+        log_warn("medoid computation failed: %s", e$message)
       })
-      if (!is.null(combined)) {
-        out_file <- file.path(dirs$res_predictions, sprintf("predictions_%s_all.csv", pred_type))
-        utils::write.csv(combined, out_file, row.names = FALSE)
-        log_msg("Combined %d %s prediction files into %s", length(pred_csvs), pred_type, basename(out_file))
+    }
+
+    # ===========================================================================
+    # POSTERIOR QUANTILES AND DISTRIBUTIONS
+    # ===========================================================================
+
+    log_msg("Calculating posterior quantiles")
+    posterior_quantiles <- calc_model_posterior_quantiles(
+      results = results,
+      probs = c(0.025, 0.25, 0.5, 0.75, 0.975),
+      output_dir = dirs$cal_posterior,
+      priors = priors,
+      subset_col = active_cols$subset_col,
+      weight_col = active_cols$weight_col,
+      verbose = control$logging$verbose
+    )
+    log_msg("Saved %s", file.path(dirs$cal_posterior, "posterior_quantiles.csv"))
+
+    # Calculate posterior distributions. With no ensemble member (no draw has a
+    # finite likelihood) there is no posterior to fit; the run goes on to write
+    # its RED summary.json and calibration_diagnostics.json.
+    if (isTRUE(any(as.logical(results[[active_cols$subset_col]]), na.rm = TRUE))) {
+      log_msg("Calculating posterior distributions")
+      calc_model_posterior_distributions(
+        quantiles_file = file.path(dirs$cal_posterior, "posterior_quantiles.csv"),
+        priors_file = file.path(dirs$inputs, "priors.json"),
+        output_dir = dirs$cal_posterior,
+        control = control,
+        verbose = control$logging$verbose
+      )
+      log_msg("Saved %s", file.path(dirs$cal_posterior, "posteriors.json"))
+    } else {
+      log_warn("no best subset \u2014 skipping posterior distributions")
+      # An earlier run's posteriors.json in this directory must not stand in for it.
+      unlink(file.path(dirs$cal_posterior, "posteriors.json"))
+    }
+
+    # ===========================================================================
+    # PARAMETER SENSITIVITY (data layer)
+    # ===========================================================================
+    # Compute HSIC sensitivity + write parameter_sensitivity.csv unconditionally
+    # (the dashboard reads it; CLAUDE.md lesson #10). Since 1.5.0 it works a chunk
+    # of parameters at a time, so a 900-parameter run holds ~4 GB instead of
+    # ~52 GB. The figure (and the correlation figure) are rendered later by
+    # render_MOSAIC_figures().
+    tryCatch(
+      calc_model_parameter_sensitivity(
+        results_file = file.path(dirs$calibration, "samples.parquet"),
+        priors_file  = file.path(dirs$inputs, "priors.json"),
+        output_dir   = dirs$res_fig_diag,
+        subset_col   = active_cols$sample_col,
+        verbose      = control$logging$verbose
+      ),
+      error = function(e) log_warn("parameter sensitivity computation failed: %s", e$message)
+    )
+
+    # ===========================================================================
+    # POSTERIOR PREDICTIVE CHECKS (medoid representative model)
+    # ===========================================================================
+
+    # ---------------------------------------------------------------------------
+    # The pipeline produces TWO post-calibration models: the posterior ENSEMBLE
+    # (built above) and the MEDOID representative member. The single
+    # best-likelihood model is intentionally NOT produced (no config_best.json, no
+    # best plot/metrics); `is_best_model` in samples.parquet still flags the
+    # top-likelihood draw for diagnostics.
+    #
+    # Order of operations:
+    #   1. Sample config_medoid (non-fatal; NULL skips the medoid build).
+    #   2. Build the medoid mosaic_ensemble object on the local PSOCK /
+    #      sequential path, compute R^2/bias, render the plot.
+    # ---------------------------------------------------------------------------
+
+    log_msg("Running posterior predictive checks")
+
+    # Pre-sample the medoid config (when a medoid seed was identified). NULL
+    # skips the medoid build block below.
+    config_medoid <- NULL
+    if (!is.null(medoid_seed_sim)) {
+      config_medoid <- tryCatch(
+        .mosaic_clamp_transmission_params(sample_parameters(
+          PATHS       = PATHS,
+          priors      = priors,
+          config      = config,
+          seed        = medoid_seed_sim,
+          sample_args = sampling_args,
+          verbose     = FALSE
+        )),
+        error = function(e) {
+          log_warn("sample_parameters failed for medoid seed %d: %s",
+                  medoid_seed_sim, e$message)
+          NULL
+        }
+      )
+    }
+    # The medoid's own posterior reported CFR, from its stochastic ensemble below.
+    # config_medoid.json is written after that ensemble, so it can carry it.
+    medoid_cfr_posterior <- NULL
+
+    # ===========================================================================
+    # MEDOID MODEL -- ensemble member closest to the ensemble central trajectory
+    # Runs after the posterior ensemble using the same pattern: config -> engine ->
+    # R^2 -> plot.
+    # ===========================================================================
+
+    tryCatch({
+      if (!is.null(config_medoid)) {
+
+        # Run N stochastic reruns of the medoid config: R^2/bias and the
+        # prediction plot both derive from the ensemble central series
+        # (central_method: cases median, deaths mean by default), consistent with
+        # the posterior ensemble. As the only config, the medoid takes ensemble
+        # member 1's seeds (1001..1000+N), so a re-run reproduces its reruns.
+        log_msg("Building medoid model stochastic ensemble (%d reruns, source=%s)...",
+                n_best_stochastic_per,
+                if (ens_parallel) "local-parallel" else "local-sequential")
+        medoid_ensemble <- tryCatch(
+          calc_model_ensemble(
+            config                   = config_medoid,
+            configs                  = list(config_medoid),
+            n_simulations_per_config = n_best_stochastic_per,
+            envelope_quantiles       = c(0.025, 0.975),
+            score_idx_cases          = control$likelihood$.score_window_resolved$idx_cases,
+            score_idx_deaths         = control$likelihood$.score_window_resolved$idx_deaths,
+            parallel                 = ens_parallel,
+            n_cores                  = ens_n_cores,
+            root_dir                 = root_dir,
+            capture_trajectories     = FALSE,  # PLAN 14.H B-MEDOID: a median over
+            # ~100 identically-weighted reruns is meaningless and nothing consumes a
+            # medoid trajectory artifact -- never capture for the medoid.
+            deaths_integration       = control$likelihood$.deaths_integration,
+            observation_model        = obs_model_run,
+            verbose                  = control$logging$verbose
+          ),
+          error = function(e) {
+            log_warn("medoid model stochastic ensemble failed: %s", e$message)
+            NULL
+          }
+        )
+
+        if (!is.null(medoid_ensemble)) {
+          medoid_cfr_posterior <- medoid_ensemble$cfr_posterior
+          # Persist the medoid ensemble object (Phase 1a / G3) unconditionally so
+          # render_MOSAIC_figures() can reconstruct the medoid prediction plot
+          # from disk without re-simulating (invariant P5). The posterior ensemble
+          # is already serialized (ensemble_candidate.rds / ensemble_optimized.rds);
+          # the medoid was the one ensemble plot exposed to accidental local
+          # re-simulation.
+          medoid_ensemble <- .mosaic_stamp_artifact(medoid_ensemble)
+          # Strip arrays from the on-disk copy only (unless persist_ensemble_arrays
+          # =TRUE); the in-memory medoid_ensemble keeps its arrays for the metrics
+          # computed just below (though .central() reads only light fields).
+          tryCatch({
+            saveRDS(if (.persist_arrays) medoid_ensemble
+                    else .mosaic_ensemble_drop_arrays(medoid_ensemble),
+                    file.path(dirs$calibration, "medoid_ensemble.rds"))
+            log_msg("Saved 2_calibration/medoid_ensemble.rds")
+          }, error = function(e) log_warn("medoid_ensemble.rds save failed: %s", e$message))
+
+          med_c_flat <- as.numeric(.mosaic_mask_central_for_scoring(
+            .central(medoid_ensemble, "cases"), "cases", medoid_ensemble$artifact_mask))
+          med_d_flat <- as.numeric(.mosaic_mask_central_for_scoring(
+            .central(medoid_ensemble, "deaths"), "deaths", medoid_ensemble$artifact_mask))
+          obs_c_flat <- as.numeric(medoid_ensemble$obs_cases)
+          obs_d_flat <- as.numeric(medoid_ensemble$obs_deaths)
+
+          r2_cases_med   <- tryCatch(calc_model_R2(obs_c_flat, med_c_flat),  error = function(e) NA_real_)
+          r2_deaths_med  <- tryCatch(calc_model_R2(obs_d_flat, med_d_flat),  error = function(e) NA_real_)
+          bias_cases_med <- tryCatch(calc_bias_ratio(obs_c_flat, med_c_flat), error = function(e) NA_real_)
+          bias_deaths_med <- tryCatch(calc_bias_ratio(obs_d_flat, med_d_flat), error = function(e) NA_real_)
+
+          log_msg("Medoid model R\u00b2 (1 params x %d stoch): cases = %s (bias=%s), deaths = %s (bias=%s)",
+                  n_best_stochastic_per,
+                  .fmt_num(r2_cases_med,    4L), .fmt_num(bias_cases_med,  2L),
+                  .fmt_num(r2_deaths_med,   4L), .fmt_num(bias_deaths_med, 2L))
+
+          # Medoid prediction CSVs (data layer): assemble + write unconditionally
+          # so the medoid predictions exist regardless of plots. The figure is
+          # rendered later by render_MOSAIC_figures() from medoid_ensemble.rds.
+          tryCatch({
+            medoid_table <- .mosaic_assemble_prediction_table(
+              ensemble       = medoid_ensemble,
+              central_method = central_method
+            )
+            .mosaic_write_prediction_csvs(
+              prediction_table = medoid_table,
+              data_dir         = dirs$res_predictions,
+              file_prefix      = "medoid",
+              verbose          = control$logging$verbose
+            )
+          }, error = function(e) log_warn("medoid prediction CSV write failed: %s", e$message))
+        }
+      }
+    }, error = function(e) {
+      log_warn("medoid model block failed: %s", e$message)
+    })
+
+    # config_medoid.json, carrying the medoid's own posterior reported CFR
+    # (.mosaic_write_config_medoid()).
+    if (!is.null(config_medoid)) {
+      config_medoid <- .mosaic_write_config_medoid(
+        config_medoid, medoid_cfr_posterior, cfr_posterior_run,
+        file.path(dirs$cal_best_model, "config_medoid.json"), log_msg, log_warn)
+    }
+
+    # ===========================================================================
+    # ENSEMBLE METRICS, WINDOWED FIT, AND PREDICTIVE PLOTS
+    # ===========================================================================
+    # The `ensemble` variable is the canonical object -- the optimized ensemble
+    # when optimize_subset = TRUE and the optimizer succeeded, otherwise the
+    # tier ensemble.
+
+    if (!is.null(ensemble)) {
+
+      n_ensemble_params <- ensemble$n_param_sets
+
+      obs_c_flat    <- as.numeric(ensemble$obs_cases)
+      obs_d_flat    <- as.numeric(ensemble$obs_deaths)
+
+      # Canonical ensemble metrics follow central_method (per channel).
+      cen_c_mat <- .mosaic_mask_central_for_scoring(
+        .central(ensemble, "cases"), "cases", ensemble$artifact_mask)
+      cen_d_mat <- .mosaic_mask_central_for_scoring(
+        .central(ensemble, "deaths"), "deaths", ensemble$artifact_mask)
+      cen_c_flat <- as.numeric(cen_c_mat)
+      cen_d_flat <- as.numeric(cen_d_mat)
+      r2_cases_ensemble  <- calc_model_R2(obs_c_flat, cen_c_flat)
+      r2_deaths_ensemble <- calc_model_R2(obs_d_flat, cen_d_flat)
+      bias_ratio_cases_ensemble  <- tryCatch(
+        calc_bias_ratio(obs_c_flat, cen_c_flat), error = function(e) NA_real_)
+      bias_ratio_deaths_ensemble <- tryCatch(
+        calc_bias_ratio(obs_d_flat, cen_d_flat), error = function(e) NA_real_)
+
+      # Dual metrics (both central tendencies) for summary.json cross-walk. These
+      # are independent of central_method so median runs stay comparable.
+      mean_c_flat   <- as.numeric(.mosaic_mask_central_for_scoring(
+        ensemble$cases_mean,    "cases",  ensemble$artifact_mask))
+      mean_d_flat   <- as.numeric(.mosaic_mask_central_for_scoring(
+        ensemble$deaths_mean,   "deaths", ensemble$artifact_mask))
+      median_c_flat <- as.numeric(.mosaic_mask_central_for_scoring(
+        ensemble$cases_median,  "cases",  ensemble$artifact_mask))
+      median_d_flat <- as.numeric(.mosaic_mask_central_for_scoring(
+        ensemble$deaths_median, "deaths", ensemble$artifact_mask))
+      r2_cases_ensemble_mean    <- tryCatch(calc_model_R2(obs_c_flat, mean_c_flat),   error = function(e) NA_real_)
+      r2_deaths_ensemble_mean   <- tryCatch(calc_model_R2(obs_d_flat, mean_d_flat),   error = function(e) NA_real_)
+      r2_cases_ensemble_median  <- tryCatch(calc_model_R2(obs_c_flat, median_c_flat), error = function(e) NA_real_)
+      r2_deaths_ensemble_median <- tryCatch(calc_model_R2(obs_d_flat, median_d_flat), error = function(e) NA_real_)
+      bias_ratio_cases_ensemble_mean    <- tryCatch(calc_bias_ratio(obs_c_flat, mean_c_flat),   error = function(e) NA_real_)
+      bias_ratio_deaths_ensemble_mean   <- tryCatch(calc_bias_ratio(obs_d_flat, mean_d_flat),   error = function(e) NA_real_)
+      bias_ratio_cases_ensemble_median  <- tryCatch(calc_bias_ratio(obs_c_flat, median_c_flat), error = function(e) NA_real_)
+      bias_ratio_deaths_ensemble_median <- tryCatch(calc_bias_ratio(obs_d_flat, median_d_flat), error = function(e) NA_real_)
+
+      log_msg("Ensemble R\u00b2 (%d params x %d stoch, source=%s): cases = %s (bias=%s), deaths = %s (bias=%s)",
+              n_ensemble_params, n_ensemble_stochastic_per,
+              if (isTRUE(ensemble_is_optimized)) "optimized" else active_cols$source,
+              .fmt_num(r2_cases_ensemble,          4L), .fmt_num(bias_ratio_cases_ensemble,  2L),
+              .fmt_num(r2_deaths_ensemble,         4L), .fmt_num(bias_ratio_deaths_ensemble, 2L))
+
+      # Period-weighted implied CFR per location (posterior distribution from
+      # ensemble members: sum simulated reported_deaths / sum simulated
+      # reported_cases over the calibration window, per (param_set, stoch)).
+      # Surfaces in summary.json:cfr_implied, alongside the posterior reported CFR
+      # by location and year in 3_results/posterior/cfr_posterior.csv (the
+      # calibrated mu_jt, which these realized period CFRs approach at epidemic PPV).
+      cfr_implied <- tryCatch(
+           .mosaic_calc_cfr_period_implied(
+                # The members' own period CFR: engine-level trajectories.
+                cases_array     = .mosaic_engine_array(ensemble, "cases"),
+                deaths_array    = .mosaic_engine_array(ensemble, "deaths"),
+                obs_cases       = ensemble$obs_cases,
+                obs_deaths      = ensemble$obs_deaths,
+                location_names  = ensemble$location_names %||% iso_code,
+                envelope_quantiles = c(0.025, 0.5, 0.975),
+                member_weights  = ensemble$parameter_weights,
+                score_idx       = max(ensemble$artifact_mask$score_idx_cases %||% 1L,
+                                      ensemble$artifact_mask$score_idx_deaths %||% 1L)
+           ),
+           error = function(e) {
+                log_warn("implied-CFR computation failed: %s", e$message)
+                NULL
+           }
+      )
+
+      if (!is.null(cfr_implied)) {
+           for (iso in names(cfr_implied)) {
+                ci <- cfr_implied[[iso]]
+                if (is.finite(ci$predicted_median)) {
+                     # CI fields are NA when n_members < MIN_MEMBERS_FOR_CI (=20).
+                     # Render NA cleanly as "NA" instead of " NA%" via sprintf.
+                     fmt_pct <- function(x) if (is.finite(x)) sprintf("%.3f%%", 100 * x) else "NA"
+                     log_msg("Implied CFR (%s): predicted = %s [%s, %s]; observed = %s  (members=%d)",
+                             iso,
+                             fmt_pct(ci$predicted_median),
+                             fmt_pct(ci$predicted_ci_lo),
+                             fmt_pct(ci$predicted_ci_hi),
+                             fmt_pct(ci$observed),
+                             ci$n_members)
+                }
+           }
+      }
+
+      # Windowed model fit metrics on the canonical ensemble. Uses the chosen
+      # central series (scoring-masked, as for the headline r2_*_ensemble) so the
+      # windowed diagnostic agrees with the headline metrics + plots. Passed as
+      # [n_loc x n_time] matrices: windows are taken over TIME and pool the
+      # locations within them.
+      n_ts      <- ensemble$n_time_points
+      dates_vec <- seq.Date(as.Date(config$date_start), by = "day", length.out = n_ts)
+
+      windowed_metrics <- .mosaic_compute_windowed_metrics(
+        obs_cases  = ensemble$obs_cases,
+        est_cases  = cen_c_mat,
+        obs_deaths = ensemble$obs_deaths,
+        est_deaths = cen_d_mat,
+        dates      = dates_vec,
+        windows    = fit_windows
+      )
+
+      wm_path <- file.path(dirs$res_fig_diag, "model_fit_windows.csv")
+      utils::write.csv(windowed_metrics, wm_path, row.names = FALSE)
+      log_msg("Saved 3_results/figures/diagnostics/model_fit_windows.csv")
+
+      full_row      <- windowed_metrics[windowed_metrics$window == "full", ]
+      short_windows <- windowed_metrics[windowed_metrics$window != "full", ]
+      if (nrow(short_windows) > 0L) {
+        last_row <- short_windows[nrow(short_windows), ]
+        log_msg("Windowed fit: R2_cases [full=%.3f, %s=%.3f] | Bias [full=%.2f, %s=%.2f]",
+                full_row$r2_cases, last_row$window, last_row$r2_cases,
+                full_row$bias_cases, last_row$window, last_row$bias_cases)
+      }
+
+      # (The windowed-metrics figure is rendered later by render_MOSAIC_figures()
+      # from model_fit_windows.csv, which is written above independent of plots.)
+
+      # Posterior-ensemble prediction CSVs (data layer): assemble + write
+      # unconditionally (independent of plots). The figure is rendered later by
+      # render_MOSAIC_figures() from the persisted ensemble .rds.
+      tryCatch({
+        ensemble_table <- .mosaic_assemble_prediction_table(
+          ensemble       = ensemble,
+          central_method = central_method
+        )
+        .mosaic_write_prediction_csvs(
+          prediction_table = ensemble_table,
+          data_dir         = dirs$res_predictions,
+          file_prefix      = "ensemble",
+          verbose          = control$logging$verbose
+        )
+      }, error = function(e) log_warn("ensemble prediction CSV write failed: %s", e$message))
+
+    } else {
+      log_warn("ensemble is NULL \u2014 skipping ensemble R\u00b2 and predictive plots")
+    }
+
+    # ===========================================================================
+    # COMBINE PREDICTION CSVs
+    # ===========================================================================
+
+    # Combine per-location prediction CSVs by type. Ensemble and medoid each
+    # have their own column schema and cannot be rbind'd together.
+    # Per-location files live in dirs$res_predictions alongside the combined
+    # file. Pattern: predictions_<type>_<LOC>.csv (per-location) ->
+    # predictions_<type>_all.csv (combined, multi-location only). For N=1 the
+    # per-location CSV is canonical on its own and no _all.csv is written.
+    for (pred_type in c("ensemble", "medoid")) {
+      pred_csvs <- list.files(
+        dirs$res_predictions,
+        pattern = sprintf("^predictions_%s_.*\\.csv$", pred_type),
+        full.names = TRUE
+      )
+      pred_csvs <- pred_csvs[!grepl(sprintf("predictions_%s_all\\.csv$", pred_type),
+                                    pred_csvs)]
+      if (length(pred_csvs) > 1) {
+        combined <- tryCatch({
+          pred_list <- lapply(pred_csvs, utils::read.csv, stringsAsFactors = FALSE)
+          do.call(rbind, pred_list)
+        }, error = function(e) {
+          log_warn("Could not combine %s prediction CSVs: %s", pred_type, e$message)
+          NULL
+        })
+        if (!is.null(combined)) {
+          out_file <- file.path(dirs$res_predictions, sprintf("predictions_%s_all.csv", pred_type))
+          utils::write.csv(combined, out_file, row.names = FALSE)
+          log_msg("Combined %d %s prediction files into %s", length(pred_csvs), pred_type, basename(out_file))
+        }
       }
     }
-  }
 
-  # (Posterior-predictive-check figures are rendered later by
-  # render_MOSAIC_figures() from the now-unconditional prediction CSVs.)
+    # (Posterior-predictive-check figures are rendered later by
+    # render_MOSAIC_figures() from the now-unconditional prediction CSVs.)
 
-  runtime <- difftime(Sys.time(), start_time, units = "mins")
-  log_msg("Calibration complete: %d batches, %d simulations, %.2f min",
-          state$batch_number, state$total_sims_run, as.numeric(runtime))
+    # ===========================================================================
+    # WRITE RESULTS SUMMARY
+    # ===========================================================================
 
-  # ===========================================================================
-  # WRITE RESULTS SUMMARY
-  # ===========================================================================
+    # Parameter estimates (tidy CSV for downstream use)
+    log_msg("Writing parameter estimates...")
+    .mosaic_write_parameter_estimates(dirs)
+    log_msg("  Saved 3_results/posterior/parameter_estimates.csv")
 
-  # Parameter estimates (tidy CSV for downstream use)
-  log_msg("Writing parameter estimates...")
-  .mosaic_write_parameter_estimates(dirs)
-  log_msg("  Saved 3_results/posterior/parameter_estimates.csv")
+    # (The psi_star diagnostic figure is rendered later by render_MOSAIC_figures()
+    # from parameter_estimates.csv + config.json + the suitability inputs.)
 
-  # (The psi_star diagnostic figure is rendered later by render_MOSAIC_figures()
-  # from parameter_estimates.csv + config.json + the suitability inputs.)
+    # Calibration diagnostics (3_results/calibration_diagnostics.json, schema 2):
+    # every number and display string of the calibration-diagnostics report,
+    # written whatever `plots` is (CLAUDE.md lesson #10), and before the render
+    # below, which draws the report
+    # (3_results/figures/diagnostics/calibration_report.pdf) from it. The weekly
+    # fit series sums the canonical ensemble's member trajectories to weeks
+    # (.mosaic_calibration_weekly()), so it needs the in-memory arrays here.
+    tryCatch({
+      cal_diag <- .mosaic_calibration_diagnostics(
+        conv_health = conv_health, state = state, config = config, control = control,
+        n_obs_scored = n_obs_scored, ess_replay = ess_replay,
+        quantiles_file = file.path(dirs$cal_posterior, "posterior_quantiles.csv"),
+        prediction_table = ensemble_table, is_diag_all = is_diag_all,
+        ensemble = ensemble, central_method = central_method)
+      .mosaic_write_calibration_diagnostics(cal_diag, file.path(dirs$results, "calibration_diagnostics.json"))
+      log_msg("  Saved 3_results/calibration_diagnostics.json")
+    }, error = function(e) log_warn("calibration_diagnostics.json not written: %s", conditionMessage(e)))
 
-  # Calibration diagnostics (3_results/calibration_diagnostics.json, schema 2):
-  # every number and display string of the calibration-diagnostics report,
-  # written whatever `plots` is (CLAUDE.md lesson #10), and before the render
-  # below, which draws the report
-  # (3_results/figures/diagnostics/calibration_report.pdf) from it. The weekly
-  # fit series sums the canonical ensemble's member trajectories to weeks
-  # (.mosaic_calibration_weekly()), so it needs the in-memory arrays here.
-  tryCatch({
-    cal_diag <- .mosaic_calibration_diagnostics(
-      conv_health = conv_health, state = state, config = config, control = control,
-      n_obs_scored = n_obs_scored, ess_replay = ess_replay,
-      quantiles_file = file.path(dirs$cal_posterior, "posterior_quantiles.csv"),
-      prediction_table = ensemble_table, is_diag_all = is_diag_all,
-      ensemble = ensemble, central_method = central_method)
-    .mosaic_write_calibration_diagnostics(cal_diag, file.path(dirs$results, "calibration_diagnostics.json"))
-    log_msg("  Saved 3_results/calibration_diagnostics.json")
-  }, error = function(e) log_warn("calibration_diagnostics.json not written: %s", conditionMessage(e)))
+    # ===========================================================================
+    # RENDER FIGURES (visualization layer)
+    # ===========================================================================
+    # All pipeline figures are now produced by a single pass over the finished
+    # run directory. Every numeric artifact the figures consume has been written
+    # unconditionally above (invariants P1/P2), so plots gate ONLY rendering. The
+    # renderer is a pure read-render (P5): it never re-simulates.
+    if (isTRUE(control$paths$plots)) {
+      log_msg("Rendering figures from run directory...")
+      # There is no cluster to borrow by this point: the calibration cluster was
+      # stopped right after the calibration loop, and calc_model_ensemble() builds
+      # and tears down its own. So render builds one, sized from the run's own
+      # n_cores and capped internally by how many workers the memory-heavy figure
+      # families can actually use. Nothing else holds sockets here, so R's
+      # 128-connection ceiling is not in play. The central method this run
+      # resolved is passed in, so the figures cannot take it from a file on disk
+      # (summary.json is written only after this render).
+      rendered <- tryCatch(
+        .mosaic_render_figures(
+          dir_output     = dir_output,
+          plots          = TRUE,
+          verbose        = control$logging$verbose,
+          n_cores        = if (isTRUE(control$parallel$enable))
+                             control$parallel$n_cores else 1L,
+          central_method = central_method
+        ),
+        error = function(e) {
+          log_warn("render_MOSAIC_figures failed: %s", e$message)
+          NULL
+        }
+      )
+      # Each figure that could not be drawn is a [WARN] line already (the
+      # warning handler of this phase); this one names the groups it hit.
+      render_failures <- attr(rendered, "failures")
+      if (NROW(render_failures))
+        log_warn("Figures: %d could not be drawn, in group%s %s",
+                 nrow(render_failures), if (length(unique(render_failures$group)) == 1L) "" else "s",
+                 paste(unique(render_failures$group), collapse = ", "))
+    }
 
-  # ===========================================================================
-  # RENDER FIGURES (visualization layer)
-  # ===========================================================================
-  # All pipeline figures are now produced by a single pass over the finished
-  # run directory. Every numeric artifact the figures consume has been written
-  # unconditionally above (invariants P1/P2), so plots gate ONLY rendering. The
-  # renderer is a pure read-render (P5): it never re-simulates.
-  if (isTRUE(control$paths$plots)) {
-    log_msg("Rendering figures from run directory...")
-    # There is no cluster to borrow by this point: the calibration cluster was
-    # stopped right after the calibration loop, and calc_model_ensemble() builds
-    # and tears down its own. So render builds one, sized from the run's own
-    # n_cores and capped internally by how many workers the memory-heavy figure
-    # families can actually use. Nothing else holds sockets here, so R's
-    # 128-connection ceiling is not in play. The central method this run
-    # resolved is passed in, so the figures cannot take it from a file on disk
-    # (summary.json is written only after this render).
-    tryCatch(
-      .mosaic_render_figures(
-        dir_output     = dir_output,
-        plots          = TRUE,
-        verbose        = control$logging$verbose,
-        n_cores        = if (isTRUE(control$parallel$enable))
-                           control$parallel$n_cores else 1L,
-        central_method = central_method
-      ),
-      error = function(e) log_warn("render_MOSAIC_figures failed: %s", e$message)
-    )
-  }
+    # The runtime ends here, after the post-calibration steps and the figures, so
+    # this line, the [RUN_SUMMARY] line, summary.json's wall_time_seconds and the
+    # returned runtime_min are the same number.
+    end_time <- Sys.time()
+    runtime <- difftime(end_time, start_time, units = "mins")
+    log_msg("Calibration complete: %d batches, %d simulations, %.2f min",
+            state$batch_number, state$total_sims_run, as.numeric(runtime))
 
-  # Summary JSON (machine-readable run summary, schema 2)
-  log_msg("Writing summary...")
-  summary_obj <- .mosaic_write_summary_json(dirs, state, start_time, config,
-    nb_dispersion = control$likelihood$.nb_dispersion_table,
-    r2_cases_ensemble = r2_cases_ensemble,
-    r2_deaths_ensemble = r2_deaths_ensemble,
-    bias_ratio_cases_ensemble = bias_ratio_cases_ensemble,
-    bias_ratio_deaths_ensemble = bias_ratio_deaths_ensemble,
-    central_method = central_method,
-    r2_cases_ensemble_mean = r2_cases_ensemble_mean,
-    r2_deaths_ensemble_mean = r2_deaths_ensemble_mean,
-    r2_cases_ensemble_median = r2_cases_ensemble_median,
-    r2_deaths_ensemble_median = r2_deaths_ensemble_median,
-    bias_ratio_cases_ensemble_mean = bias_ratio_cases_ensemble_mean,
-    bias_ratio_deaths_ensemble_mean = bias_ratio_deaths_ensemble_mean,
-    bias_ratio_cases_ensemble_median = bias_ratio_cases_ensemble_median,
-    bias_ratio_deaths_ensemble_median = bias_ratio_deaths_ensemble_median,
-    n_ensemble_params = n_ensemble_params,
-    n_ensemble_stochastic_per = n_ensemble_stochastic_per,
-    r2_cases_ensemble_tier = r2_cases_ensemble_tier,
-    r2_deaths_ensemble_tier = r2_deaths_ensemble_tier,
-    bias_ratio_cases_ensemble_tier = bias_ratio_cases_ensemble_tier,
-    bias_ratio_deaths_ensemble_tier = bias_ratio_deaths_ensemble_tier,
-    n_ensemble_params_tier = n_ensemble_params_tier,
-    cfr_implied = if (exists("cfr_implied", inherits = FALSE)) cfr_implied else NULL,
-    conv_health = conv_health,
-    weighting = weighting_scheme,
-    param_ess = ess_results,
-    n_simulations_total = nrow(results),
-    n_retained = if (legacy_scheme) sum(results$is_retained) else NA_integer_,
-    n_members_candidate = if (!is.null(subset_opt) && isTRUE(ensemble_is_optimized))
-                            length(member_idx) else NA_integer_,
-    opt_metrics = opt_metrics,
-    io = control$io)
-  log_msg("  Saved 3_results/summary.json")
+    # Summary JSON (machine-readable run summary, schema 2)
+    log_msg("Writing summary...")
+    summary_obj <- .mosaic_write_summary_json(dirs, state, start_time, config,
+      end_time = end_time,
+      nb_dispersion = control$likelihood$.nb_dispersion_table,
+      r2_cases_ensemble = r2_cases_ensemble,
+      r2_deaths_ensemble = r2_deaths_ensemble,
+      bias_ratio_cases_ensemble = bias_ratio_cases_ensemble,
+      bias_ratio_deaths_ensemble = bias_ratio_deaths_ensemble,
+      central_method = central_method,
+      r2_cases_ensemble_mean = r2_cases_ensemble_mean,
+      r2_deaths_ensemble_mean = r2_deaths_ensemble_mean,
+      r2_cases_ensemble_median = r2_cases_ensemble_median,
+      r2_deaths_ensemble_median = r2_deaths_ensemble_median,
+      bias_ratio_cases_ensemble_mean = bias_ratio_cases_ensemble_mean,
+      bias_ratio_deaths_ensemble_mean = bias_ratio_deaths_ensemble_mean,
+      bias_ratio_cases_ensemble_median = bias_ratio_cases_ensemble_median,
+      bias_ratio_deaths_ensemble_median = bias_ratio_deaths_ensemble_median,
+      n_ensemble_params = n_ensemble_params,
+      n_ensemble_stochastic_per = n_ensemble_stochastic_per,
+      r2_cases_ensemble_tier = r2_cases_ensemble_tier,
+      r2_deaths_ensemble_tier = r2_deaths_ensemble_tier,
+      bias_ratio_cases_ensemble_tier = bias_ratio_cases_ensemble_tier,
+      bias_ratio_deaths_ensemble_tier = bias_ratio_deaths_ensemble_tier,
+      n_ensemble_params_tier = n_ensemble_params_tier,
+      cfr_implied = if (exists("cfr_implied", inherits = FALSE)) cfr_implied else NULL,
+      conv_health = conv_health,
+      weighting = weighting_scheme,
+      param_ess = ess_results,
+      n_simulations_total = nrow(results),
+      n_retained = if (legacy_scheme) sum(results$is_retained) else NA_integer_,
+      n_members_candidate = if (!is.null(subset_opt) && isTRUE(ensemble_is_optimized))
+                              length(member_idx) else NA_integer_,
+      opt_metrics = opt_metrics,
+      io = control$io)
+    log_msg("  Saved 3_results/summary.json")
 
-  # Human-readable summary
-  fmt_r2b <- function(r2, bias) {
-    r2s <- if (is.na(r2)) "NA" else sprintf("%.4f", r2)
-    bs  <- if (is.na(bias)) "" else sprintf(" (bias=%.2f)", bias)
-    paste0(r2s, bs)
-  }
-  fmt_n <- function(x) if (length(x) == 1L && is.finite(x)) format(round(x), big.mark = ",") else "NA"
-  status_str_h <- if (is.na(summary_obj$convergence_status)) "not assessed" else toupper(summary_obj$convergence_status)
-  log_msg("=== Run Summary ===")
-  log_msg("  Location: %s (%s to %s)", summary_obj$location, summary_obj$date_start, summary_obj$date_stop)
-  log_msg("  Simulation convergence: %s%s%s", status_str_h,
-          if (is.na(summary_obj$convergence_label)) "" else paste0(" -- ", summary_obj$convergence_label),
-          if (identical(state$mode, "fixed")) " (fixed budget: assessed, not used to stop)"
-          else if (isTRUE(summary_obj$stopping_rule_met)) " (adaptive: stopping rule met)"
-          else " (adaptive: stopping rule not met)")
-  if (nzchar(summary_obj$convergence_reasons_text %||% ""))
-    log_msg("  Reasons: %s", summary_obj$convergence_reasons_text)
-  vs_n <- function(x, tgt) {
-    xs <- if (is.finite(x %||% NA)) .mosaic_fmt_thr(x, tgt %||% NA, 0) else "NA"
-    if (is.finite(x %||% NA) && is.finite(tgt %||% NA) && x >= tgt)
-      sprintf("%s >= target %s", xs, fmt_n(tgt)) else sprintf("%s (target %s)", xs, fmt_n(tgt))
-  }
-  log_msg("  Ensemble: %s member%s (%s unique), ensemble ESS %s, ESS_all %s (posterior_weighting = %s)",
-          fmt_n(summary_obj$ensemble_members), if (isTRUE(summary_obj$ensemble_members == 1)) "" else "s",
-          fmt_n(summary_obj$ensemble_members_unique),
-          vs_n(summary_obj$ess_best, summary_obj$ess_best_target),
-          vs_n(summary_obj$ess_all, summary_obj$ess_all_target), weighting_scheme)
-  if (!is.null(summary_obj$sims_projected_for_green) && is.finite(summary_obj$sims_projected_for_green))
-    log_msg("  Simulations projected for green: about %s%s",
-            fmt_n(signif(summary_obj$sims_projected_for_green, 2)),
-            if (isFALSE(summary_obj$projection_reliable)) " (indicative: ESS growth stalled or not yet known)" else "")
-  log_msg("  R2 ensemble:   cases = %s | deaths = %s",
-          fmt_r2b(summary_obj$r2_cases_ensemble, summary_obj$bias_ratio_cases_ensemble),
-          fmt_r2b(summary_obj$r2_deaths_ensemble, summary_obj$bias_ratio_deaths_ensemble))
-  if (is.finite(summary_obj$param_ess_min %||% NA))
-    log_msg("  Per-parameter ESS of the members (diagnostic): min %.1f, median %.1f over %d parameters",
-            summary_obj$param_ess_min, summary_obj$param_ess_median, as.integer(summary_obj$ess_n_params))
-  log_msg("  Sims: %s total, %s valid", fmt_n(summary_obj$n_simulations_total),
-          fmt_n(summary_obj$sims_used))
-  if (isTRUE(state$resumed)) {
-    log_msg("  Resumed: YES (%s sim(s) reused from a prior run)",
-            format(state$n_sims_reused %||% 0L, big.mark = ","))
-  }
-  log_msg("===================")
+    # Human-readable summary
+    fmt_r2b <- function(r2, bias) {
+      r2s <- if (is.na(r2)) "NA" else sprintf("%.4f", r2)
+      bs  <- if (is.na(bias)) "" else sprintf(" (bias=%.2f)", bias)
+      paste0(r2s, bs)
+    }
+    fmt_n <- function(x) if (length(x) == 1L && is.finite(x)) format(round(x), big.mark = ",") else "NA"
+    status_str_h <- if (is.na(summary_obj$convergence_status)) "not assessed"
+                    else toupper(summary_obj$convergence_status)
+    log_msg("=== Run Summary ===")
+    log_msg("  Location: %s (%s to %s)", summary_obj$location, summary_obj$date_start, summary_obj$date_stop)
+    log_msg("  Simulation convergence: %s%s%s", status_str_h,
+            if (is.na(summary_obj$convergence_label)) "" else paste0(" -- ", summary_obj$convergence_label),
+            if (identical(state$mode, "fixed")) " (fixed budget: assessed, not used to stop)"
+            else if (isTRUE(summary_obj$stopping_rule_met)) " (adaptive: stopping rule met)"
+            else " (adaptive: stopping rule not met)")
+    if (nzchar(summary_obj$convergence_reasons_text %||% ""))
+      log_msg("  Reasons: %s", summary_obj$convergence_reasons_text)
+    vs_n <- function(x, tgt) {
+      xs <- if (is.finite(x %||% NA)) .mosaic_fmt_thr(x, tgt %||% NA, 0) else "NA"
+      if (is.finite(x %||% NA) && is.finite(tgt %||% NA) && x >= tgt)
+        sprintf("%s >= target %s", xs, fmt_n(tgt)) else sprintf("%s (target %s)", xs, fmt_n(tgt))
+    }
+    # A run with no usable draw has no ensemble. summary.json leaves its member
+    # counts unset (the weight health was not assessed); the log says 0.
+    n_members_h <- if (any(results$is_valid %in% TRUE)) summary_obj$ensemble_members else 0
+    n_unique_h <- if (any(results$is_valid %in% TRUE)) summary_obj$ensemble_members_unique else 0
+    log_msg("  Ensemble: %s member%s (%s unique), ensemble ESS %s, ESS_all %s (posterior_weighting = %s)",
+            fmt_n(n_members_h), if (isTRUE(n_members_h == 1)) "" else "s",
+            fmt_n(n_unique_h),
+            vs_n(summary_obj$ess_best, summary_obj$ess_best_target),
+            vs_n(summary_obj$ess_all, summary_obj$ess_all_target), weighting_scheme)
+    if (!is.null(summary_obj$sims_projected_for_green) && is.finite(summary_obj$sims_projected_for_green))
+      log_msg("  Simulations projected for green: about %s%s",
+              fmt_n(signif(summary_obj$sims_projected_for_green, 2)),
+              if (isFALSE(summary_obj$projection_reliable))
+                " (indicative: ESS growth stalled or not yet known)" else "")
+    log_msg("  R2 ensemble:   cases = %s | deaths = %s",
+            fmt_r2b(summary_obj$r2_cases_ensemble, summary_obj$bias_ratio_cases_ensemble),
+            fmt_r2b(summary_obj$r2_deaths_ensemble, summary_obj$bias_ratio_deaths_ensemble))
+    if (is.finite(summary_obj$param_ess_min %||% NA))
+      log_msg("  Per-parameter ESS of the members (diagnostic): min %.1f, median %.1f over %d parameters",
+              summary_obj$param_ess_min, summary_obj$param_ess_median, as.integer(summary_obj$ess_n_params))
+    log_msg("  Sims: %s total, %s valid", fmt_n(summary_obj$n_simulations_total),
+            fmt_n(summary_obj$sims_used))
+    if (isTRUE(state$resumed)) {
+      log_msg("  Resumed: YES (%s sim(s) reused from a prior run)",
+              format(state$n_sims_reused %||% 0L, big.mark = ","))
+    }
+    log_msg("===================")
 
-  # Single grep-friendly run-end sentinel. A tailing operator (human or AI
-  # monitoring the log) can latch on '\[RUN_SUMMARY\]' to know the pipeline
-  # finished AND extract headline metrics in one pass. status / mode: see
-  # .mosaic_run_status() (fixed mode never applies the stopping rule).
-  .mosaic_log_run_summary(summary_obj, state, as.numeric(runtime), dir_output)
+    # Single grep-friendly run-end sentinel. A tailing operator (human or AI
+    # monitoring the log) can latch on '\[RUN_SUMMARY\]' to know the pipeline
+    # finished AND extract headline metrics in one pass. status / mode: see
+    # .mosaic_run_status() (fixed mode never applies the stopping rule).
+    .mosaic_log_run_summary(summary_obj, state, as.numeric(runtime), dir_output)
 
-  # Reached normal end-of-run -- suppress the on.exit [RUN_FATAL] sentinel.
-  run_completed <- TRUE
+    # Reached normal end-of-run -- suppress the on.exit [RUN_FATAL] sentinel.
+    run_completed <- TRUE
 
-  # Finalize run state (mark as completed)
-  .mosaic_finalize_state(state_file, summary_obj)
+    # Finalize run state (mark as completed)
+    .mosaic_finalize_state(state_file, summary_obj)
+  }, warning = .mosaic_warning_logger())
 
   # Return invisibly
   invisible(list(
@@ -3495,7 +3615,8 @@ run_mosaic <- run_MOSAIC
 #'     \item \code{batch_size_adaptive}: Simulations per batch until the minimum run length is
 #'       met, and the fallback size afterwards (default: 500L)
 #'     \item \code{max_batch_predictive}: Cap on each projected batch (default: 10000L)
-#'     \item \code{min_batches_adaptive}: Minimum batches before any stop or projection (default: 5L)
+#'     \item \code{min_batches_adaptive}: Minimum batches before any stop or projection (default: 5L).
+#'       A run with no draw with a finite likelihood after this many batches stops there
 #'     \item \code{min_draws}: Minimum draws before any stop or projection (default: 5000L)
 #'   }
 #'   Auto mode computes the convergence status (\code{\link{calc_convergence_status}})
@@ -3986,7 +4107,7 @@ mosaic_control_defaults <- function(calibration = NULL,
                                           # 2_calibration/trajectories_ensemble.rds for the
                                           # "trajectories" figure group. RAM/payload is
                                           # LINEAR in trajectory_channels; set FALSE to
-                                          # disable for cost-sensitive large remote runs.
+                                          # skip it on large runs.
     trajectory_channels = NULL,           # NULL => calc_model_ensemble's comprehensive
                                           # default set (the RAM lever; shorten to reduce
                                           # capture cost).

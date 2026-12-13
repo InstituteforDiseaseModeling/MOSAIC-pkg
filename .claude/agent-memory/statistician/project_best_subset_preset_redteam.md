@@ -17,7 +17,7 @@ Scratch: `claude/preset_validation/redteam_stat/`.
    ess_min curve. Lesson: when a gate references quantile q, anchor on q — `min` over k
    draws ≠ 5th pctile unless k≈20.
 2. **Budget exponent ≠ engine exponent.** v1 budget = power-law (T/0.23)^(1/0.72); engine
-   fits ESS~**sqrt(n)** (`calc_bookend_batch_size.R:41-96`, `run_MOSAIC_helpers.R:1545,1562`).
+   then fitted ESS~**sqrt(n)** (`calc_bookend_batch_size()`, retired in 1.4.0, removed in 2.0.0).
 3. **Omitted n_params_sampled** (−0.029/param on log ess_min, p≈0).
 
 **ROUND 2 (v2 rewrite, K=0.18, headroom=2.0) — verdict CONCERNS, conditional ship:**
