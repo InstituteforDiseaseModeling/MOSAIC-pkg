@@ -34,9 +34,6 @@
 #' @export
 download_all_country_shapefiles <- function(PATHS) {
 
-     # Ensure 'sf' package is available
-     requireNamespace('sf')
-
      # Define output path for shapefiles
      path_out <- file.path(PATHS$DATA_PROCESSED, "shapefiles")
 

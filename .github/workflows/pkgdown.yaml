@@ -56,8 +56,8 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
-          # clean: true prunes pages for topics that no longer exist
-          # (run_LASER, Running-LASER, ...) instead of leaving them live.
+          # clean: true prunes pages for topics and articles that no longer
+          # exist instead of leaving them live.
           clean: true
           branch: gh-pages
           folder: docs

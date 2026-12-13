@@ -101,11 +101,9 @@ check_dependencies <- function() {
 
      env_yml_path <- system.file("python", "environment.yml", package = pkgname)
 
-     # Track capabilities. There is no longer a "core" Python capability to lose:
-     # simulation is pure R, so every package in environment.yml serves the
-     # suitability model and there is only one capability left to report. The
-     # "core" category and its core_working flag went with the LASER stack --
-     # with core_packages empty the category could never be assigned again.
+     # Track capabilities. Simulation is pure R, so every package in
+     # environment.yml serves the suitability model and there is one capability
+     # to report.
      suitability_working <- TRUE
 
      suitability_packages <- c("numpy", "tensorflow", "keras")

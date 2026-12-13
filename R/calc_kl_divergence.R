@@ -227,11 +227,3 @@ calc_kl_divergence <- function(samples1,
                        ifelse(kl[ok] < edges[2], "partly informed", "data-informed"))
      out
 }
-
-#' @rdname calc_kl_divergence
-#' @export
-calculate_kl_divergence <- function(samples1, weights1 = NULL, samples2, weights2 = NULL,
-                                    n_points = 1000, eps = 1e-10) {
-     .Deprecated("calc_kl_divergence")
-     calc_kl_divergence(samples1, weights1, samples2, weights2)
-}

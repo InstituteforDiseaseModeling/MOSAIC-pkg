@@ -21,11 +21,6 @@
 
 plot_suitability_and_cases <- function(PATHS, plot_iso_code) {
 
-     # Load necessary libraries
-     requireNamespace('ggplot2')
-     requireNamespace('patchwork')
-     requireNamespace('glue')
-
      # Load prediction data
      pred_daily_file <- file.path(PATHS$MODEL_INPUT, "pred_psi_suitability_day.csv")
 

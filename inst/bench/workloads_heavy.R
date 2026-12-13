@@ -35,13 +35,10 @@ BENCH_WORKLOADS_HEAVY <- list(
       parallel::clusterExport(cl, c("pr", "cfg"), envir = environment())
       t0 <- proc.time()[["elapsed"]]
       # Per-simulation failures are tolerated and COUNTED, not fatal. The
-      # Python engine rejects draws the R engine accepts: NumPy's Poisson
-      # raises ValueError("lam value too large") above lambda ~ 9.2e18 because
-      # it returns int64, while R's rpois() returns a double and samples
-      # correctly. An extreme zeta_2 draw therefore kills a Python worker but
-      # not an R one. Letting that abort the whole arm would mean the Python
-      # baseline silently produces no row at all -- which is what happened on
-      # the first run of this suite.
+      # Python engine (0.67.x and earlier) rejects draws the R engine accepts:
+      # NumPy's Poisson raises ValueError("lam value too large") above lambda
+      # ~ 9.2e18 because it returns int64, while R's rpois() returns a double.
+      # Aborting on one extreme zeta_2 draw would leave that arm with no row.
       res <- parallel::parLapply(cl, seq_len(n), function(i) tryCatch({
         P  <- MOSAIC::get_paths()
         invisible(utils::capture.output(suppressMessages(

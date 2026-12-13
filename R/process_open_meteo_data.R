@@ -38,10 +38,6 @@
 #' @export
 process_open_meteo_data <- function(PATHS, climate_model = "MRI_AGCM3_2_S", force = FALSE) {
 
-     requireNamespace("arrow")
-     requireNamespace("dplyr")
-     requireNamespace("tidyr")
-
      hist_dir <- file.path(PATHS$OPEN_METEO_REPO, "data", "historical")
      clim_dir <- file.path(PATHS$OPEN_METEO_REPO, "data", "climate", climate_model)
 

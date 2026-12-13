@@ -1,7 +1,7 @@
 # Tests for the epidemic_peaks field shipped in config_default and the
-# matching validation block in make_simulation_config(). Supports the Python
-# likelihood port (laser-cholera#47) by guaranteeing the field is present
-# in the shipped config so worker-side scoring has the peaks it needs.
+# matching validation block in make_simulation_config(). They guarantee the
+# field is present in the shipped config, so calc_model_likelihood() has the
+# peaks its peak-shape terms need.
 
 # Minimal call shim that injects a custom epidemic_peaks into config_default
 # and routes through make_simulation_config so validation runs. Strips tracking
@@ -81,10 +81,9 @@ test_that("make_simulation_config validation: malformed epidemic_peaks errors", 
 test_that("make_simulation_config validation: unknown iso_code is a hard error (v0.32.0+)", {
   unknown <- data.frame(iso_code = "ZZZ", peak_date = "2024-01-01",
                         stringsAsFactors = FALSE)
-  # v0.32.0 promoted the prior warning to a hard error: laser-cholera v0.13+
-  # asserts every iso_code in epidemic_peaks appears in location_name, so
-  # MOSAIC fails fast at config construction instead of letting the worker
-  # crash. See R/make_simulation_config.R::~918 and NEWS v0.32.0.
+  # A hard error since v0.32.0: the peak-shape likelihood terms and the
+  # epidemic-peak plots index peaks by location, so a peak for a location
+  # that is not in the config has nowhere to go (R/make_simulation_config.R).
   expect_error(
     .make_minimal_then_call(epidemic_peaks = unknown),
     "epidemic_peaks contains iso_code\\(s\\) not in location_name: ZZZ"

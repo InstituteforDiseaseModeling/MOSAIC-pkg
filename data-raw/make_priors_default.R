@@ -131,10 +131,10 @@ if (grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", .changelog_date) &&
 # ~[0.20, 0.38]). The shared tight prior emulates hierarchical shrinkage (the
 # per-ISO sampler cannot express a true hierarchy) and starves the
 # alpha_1 <-> beta_j0_tot degeneracy, while still letting real per-location
-# signal move it. The engine is dual-mode (laser-cholera params.py:557-564): a
-# length-nL alpha_1 is asserted shape == (num_nodes,) and applied elementwise
-# per patch in the FOI; a scalar alpha_1 is broadcast (legacy/national configs
-# stay valid). Center owned by disease-modeler; concentration (100) is a
+# signal move it. The engine is dual-mode (sim_params(), R/sim_params.R): a
+# length-nL alpha_1 is applied elementwise per patch in the FOI; a scalar
+# alpha_1 is broadcast to every patch (legacy/national configs stay valid).
+# Center owned by disease-modeler; concentration (100) is a
 # statistician sign-off knob. alpha_2 (below) stays GLOBAL SCALAR by design.
 priors_default$parameters_location$alpha_1 <- list(
      description = "Population mixing within metapops (0-1, 1 = well-mixed); per-location shared marginal Beta(28.4, 71.6)",
@@ -637,7 +637,8 @@ priors_default$parameters_global$rho <- list(
 # (sec 3.3 documents this informative variant; sec 3.2 documents the wider
 # variant; sec 3.4 documents the production-vs-sensitivity tradeoff).
 # Figure: MOSAIC-pkg/claude/rho_deaths_prior_comparison_v6.png.
-# See also laser-cholera#49 for the engine-side reported_deaths implementation.
+# The engine thins true deaths by rho_deaths into reported_deaths in
+# sim_phase_infectious() (R/sim_components.R).
 priors_default$parameters_global$rho_deaths <- list(
      description = "Death detection rate: probability a true cholera death is captured by surveillance (random-effects meta-analysis of Routh 2017, Shikanga 2009, Bwire 2013; informative variant fit to the pooled-mean CI). PINNED at 0.42 as of v15.19: the engine's per-onset fatality probability is mu_jt * rho / (rho_deaths * chi_epidemic) and it thins true deaths by rho_deaths, so it cancels exactly from reported deaths (it sets only true deaths) and carries no likelihood information. Retained as the literature record and for sensitivity runs (sample_rho_deaths = TRUE).",
      distribution = "beta",
@@ -812,10 +813,11 @@ for (iso in j) {
      )
 }
 
-# --- Per-country recentred transmission defaults (laser-cholera v0.14.0) ----
-# v15.9 (2026-06-16): per-country beta_j0_tot medians recentred for laser-cholera
-# v0.14.0 (incidence-based reported_cases, issue #67) from the v0.14.0 beta*mu
-# magnitude sweep (single-simulation bias->1 against surveillance under config_default
+# --- Per-country recentred transmission defaults ------------------------------
+# v15.9 (2026-06-16): per-country beta_j0_tot medians recentred for incidence-based
+# reported_cases (laser-cholera v0.14.0, issue #67; the R engine keeps that
+# definition) from a beta*mu magnitude sweep under that engine
+# (single-simulation bias->1 against surveillance under config_default
 # defaults; see MOSAIC-pkg/claude/beta_percountry_sweep.R). These were the 14
 # cases-data countries with a solved beta* (NAM excluded: beta-insensitive, an
 # IC/suitability issue not a transmission one). The 26 no-data countries keep the
@@ -846,8 +848,8 @@ for (iso in j) {
 # (1724 cases over 1107 nonzero days, max 4/day, no epidemic structure, r2_corr ~0
 # at every beta scale, 1 death); its posterior carries no transmission signal, so
 # it stays at the 2e-5 global default (flagged as a data limitation). Source:
-# Stage-1 single-location fits at
-# /Users/johngiles/MOSAIC/output/full_metapop/stage1_individual/<ISO>/2_calibration/
+# Stage-1 single-location fits at (relative to the MOSAIC root)
+# output/full_metapop/stage1_individual/<ISO>/2_calibration/
 # posterior/posterior_quantiles.csv; statistician spec
 # MOSAIC-pkg/claude/prior_fix_spec/SPEC_prior_fixes.md sec 3.3.
 beta_j0_tot_v0140 <- c(

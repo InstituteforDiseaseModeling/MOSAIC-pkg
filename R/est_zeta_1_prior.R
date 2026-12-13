@@ -143,9 +143,6 @@ est_zeta_1_prior <- function(PATHS,
                                               moderate = 0.4,
                                               mild = 0.4)) {
 
-     requireNamespace("ggplot2")
-     requireNamespace("cowplot")
-
      # Validate severity_mix
      required_names <- c("severe", "moderate", "mild")
      if (is.null(names(severity_mix)) ||

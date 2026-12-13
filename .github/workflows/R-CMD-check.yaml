@@ -4,9 +4,8 @@ on:
   push:
     branches: [main, master]
   pull_request:
-  # Nightly slow/engine tier (MOSAIC_RUN_SLOW_TESTS=1) and manual dispatch.
-  schedule:
-    - cron: '0 6 * * *'
+  # Manual runs only: the slow tier (MOSAIC_RUN_SLOW_TESTS=1), the integration
+  # test and the Python environment build.
   workflow_dispatch:
 
 name: R-CMD-check.yaml
@@ -113,17 +112,17 @@ jobs:
       # to avoid nesting parallel-over-parallel, so CI must run serial to cover
       # them. ~4-5 min serial is acceptable; local `devtools::test()` stays parallel.
       - name: Run testthat (fast tier, serial -> full coverage)
-        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        if: github.event_name != 'workflow_dispatch'
         env:
           TESTTHAT_PARALLEL: 'FALSE'
         run: Rscript -e 'testthat::test_local(stop_on_failure = TRUE)'
 
-      # Nightly schedule / manual dispatch runs the SLOW tier in addition to the
-      # fast tier, plus the run_MOSAIC() end-to-end integration test (~2 min on a
-      # stubbed engine). Keras tests stay gated on MOSAIC_RUN_KERAS_TESTS: the
-      # Python env is only built after this step.
+      # A manual dispatch runs the SLOW tier in addition to the fast tier, plus
+      # the run_MOSAIC() end-to-end integration test (~2 min on a stubbed
+      # engine). Keras tests stay gated on MOSAIC_RUN_KERAS_TESTS: the Python env
+      # is only built after this step.
       - name: Run testthat (slow tier + integration, serial)
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch'
         env:
           MOSAIC_RUN_SLOW_TESTS: '1'
           MOSAIC_RUN_INTEGRATION: '1'
@@ -135,16 +134,16 @@ jobs:
       # simulation and calibration are pure R and import nothing. Building it
       # means a Miniforge install plus a ~2-3 GB TensorFlow solve, which is far
       # too much to pay on every push to learn that environment.yml still
-      # solves. It runs nightly instead, where that is exactly the question.
+      # solves. It runs on manual dispatch only, where that is the question.
       - name: Set up Miniforge (Conda)
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && runner.os != 'macOS'
-        uses: conda-incubator/setup-miniconda@v3
+        if: github.event_name == 'workflow_dispatch' && runner.os != 'macOS'
+        uses: conda-incubator/setup-miniconda@v4
         with:
-          auto-activate-base: false
+          auto-activate: false
           miniforge-version: "latest"
 
       - name: Install and check MOSAIC Python deps
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && runner.os != 'macOS'
+        if: github.event_name == 'workflow_dispatch' && runner.os != 'macOS'
         run: |
           Rscript -e 'MOSAIC::install_dependencies(force=TRUE)'
           Rscript -e 'MOSAIC::check_dependencies()'

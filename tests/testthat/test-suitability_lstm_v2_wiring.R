@@ -117,14 +117,28 @@ test_that("est_suitability(lstm_v2) emits the Option-A schema and bias_correct m
   td <- file.path(tempdir(), "psi_smoke"); dir.create(td, showWarnings = FALSE)
   P <- PATHS; P$MODEL_INPUT <- td
   fast <- list(n_seeds = 1L, rw_subsample = 12L, region_map = "csv")
+  # A one-seed, 12-step fit with a 2023-06 cutoff leaves many countries too few
+  # outbreak weeks, or too unstable a fit, for the bias correction, so
+  # calibrate_psi_predictions() uses identity or a guarded fit for them and
+  # says so in up to three warnings. Those are expected here and are muffled
+  # by message.
+  expected_calibration <- paste0(
+    "^calibrate_psi_predictions: .*(used identity correction for those",
+    "|had their affine correction guarded|fit not applied \\(identity\\) for those)")
   for (bc in c(TRUE, FALSE)) {
     # The default target_D panel is full-window, so a 2023-06 cutoff is
     # expected to trip the target-side leakage warning; absorbing exactly that
-    # warning lets any other (new) warning surface.
+    # warning (and the calibration ones above) lets any other (new) warning
+    # surface.
     expect_warning(
-      MOSAIC::est_suitability(P, fit_date_start = "2018-01-01",
-                              fit_date_stop = "2023-06-01", pred_date_stop = "2023-11-01",
-                              bias_correct = bc, arch_control = fast),
+      withCallingHandlers(
+        MOSAIC::est_suitability(P, fit_date_start = "2018-01-01",
+                                fit_date_stop = "2023-06-01", pred_date_stop = "2023-11-01",
+                                bias_correct = bc, arch_control = fast),
+        warning = function(w) {
+          if (grepl(expected_calibration, conditionMessage(w)))
+            invokeRestart("muffleWarning")
+        }),
       "target-side leakage")
     day <- utils::read.csv(file.path(td, "pred_psi_suitability_day.csv"))
     expect_true(all(c("iso_code","date","psi","pred_raw","pred_smooth",

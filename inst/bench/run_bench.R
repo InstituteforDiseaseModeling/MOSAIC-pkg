@@ -6,9 +6,10 @@
 #
 # Runs STANDALONE against a target library rather than from inside the package
 # it measures. That is deliberate: this suite has to produce comparable rows
-# from codebases whose entry points differ (run_LASER vs run_simulation), so
-# the newest copy of the script always drives and older libraries are the
-# subject. Never source this from the package being benchmarked.
+# from codebases whose entry points differ (run_LASER() before 0.70.0,
+# run_simulation() from 0.70.0), so the newest copy of the script always drives
+# and older libraries are the subject. Never source this from the package being
+# benchmarked.
 # =============================================================================
 
 a <- commandArgs(TRUE)

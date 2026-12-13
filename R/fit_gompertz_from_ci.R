@@ -231,43 +231,6 @@ dgompertz <- function(x, b, eta, log = FALSE) {
      }
 }
 
-#' Gompertz Distribution Cumulative Distribution Function
-#'
-#' Compute the cumulative distribution function of a Gompertz distribution.
-#'
-#' @param q Numeric vector. Quantiles at which to evaluate the CDF.
-#' @param b Numeric. Shape parameter (b > 0).
-#' @param eta Numeric. Rate parameter (eta > 0).
-#' @param lower.tail Logical. If TRUE, return P(X <= q), else P(X > q).
-#' @param log.p Logical. If TRUE, return log probability.
-#'
-#' @return Numeric vector of probabilities.
-
-#' @export
-pgompertz <- function(q, b, eta, lower.tail = TRUE, log.p = FALSE) {
-     # Input validation
-     if (!is.numeric(b) || length(b) != 1L || !is.finite(b) || b <= 0) {
-          stop("`b` must be a single finite positive numeric value.")
-     }
-     if (!is.numeric(eta) || length(eta) != 1L || !is.finite(eta) || eta <= 0) {
-          stop("`eta` must be a single finite positive numeric value.")
-     }
-
-     # Compute CDF
-     # F(x; b, eta) = 1 - exp(-eta * (exp(b*x) - 1))
-     p <- ifelse(q < 0, 0, 1 - exp(-eta * (exp(b * q) - 1)))
-
-     if (!lower.tail) {
-          p <- 1 - p
-     }
-
-     if (log.p) {
-          return(log(p))
-     } else {
-          return(p)
-     }
-}
-
 #' Gompertz Distribution Quantile Function
 #'
 #' Compute the quantile function (inverse CDF) of a Gompertz distribution.

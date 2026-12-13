@@ -32,10 +32,6 @@
 
 plot_ENSO_data <- function(PATHS, frequency) {
 
-     requireNamespace('ggplot2')
-     requireNamespace('arrow')
-     requireNamespace('glue')
-
      # Check that frequency is valid
      if (!frequency %in% c("daily", "weekly", "monthly")) {
           stop("Invalid frequency. Choose 'daily', 'weekly', or 'monthly'.")

@@ -75,7 +75,6 @@ Imports:
   raster,
   RColorBrewer,
   readxl,
-  remotes,
   reshape2,
   reticulate,
   RhpcBLASctl,

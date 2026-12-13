@@ -1,7 +1,8 @@
 # Regression tests for the DISPLAY-ONLY boundary-artifact mask in
-# plot_model_ensemble(). The mask blanks (a) the final Deaths timestep
-# (laser-cholera off-by-one: reported_deaths never written to the final slot)
-# and (b) the leading Suspected-Cases warm-up steps (IC transient). It must be
+# plot_model_ensemble(). The mask blanks (a) the final Deaths timestep when
+# mask_final_deaths_step = TRUE (off by default: only results from the old
+# Python engine left that slot unwritten) and (b) the leading Suspected-Cases
+# warm-up steps (IC transient). It must be
 # purely cosmetic: it acts on the exported CSV / rendered lines only and must
 # NOT change any R2/bias/likelihood the caller computes from the raw ensemble
 # object. See R/plot_model_ensemble.R and CLAUDE.md lessons #11/#12.

@@ -146,11 +146,9 @@ prefit_rolling_cv_psi <- function(PATHS,
      # spec_hash matches what we would compute now.
      prior <- .rcv_psi_read_manifest(manifest_path)
 
-     # The manifest used to also stamp a laser-cholera version here. That field
-     # was write-only provenance (nothing ever read it back -- cache hits key on
-     # spec_hash), and psi is upstream of the transmission engine entirely, so
-     # the engine version was never relevant to whether a frozen psi CSV is
-     # reusable. With the engine in R it would just duplicate mosaic_version.
+     # The manifest records the MOSAIC version only. Cache hits key on
+     # spec_hash, and psi is upstream of the transmission engine, so no engine
+     # version bears on whether a frozen psi CSV is reusable.
      mosaic_ver <- as.character(utils::packageVersion("MOSAIC"))
      n_seeds    <- .rcv_spec_n_seeds(spec)
      par_seeds  <- .rcv_spec_parallel_seeds(spec)

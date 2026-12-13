@@ -16,10 +16,14 @@
 # that need neither a root_directory nor a cluster, at one rep.
 # =============================================================================
 
+# inst/bench is in .Rbuildignore, so an installed MOSAIC has no bench directory.
+# Under load_all() system.file() resolves to the source tree; an installed-package
+# run from a source checkout takes the fallback; R CMD check finds neither and
+# the tests that need the files skip.
 bench_dir <- function() {
   p <- system.file("bench", package = "MOSAIC")
   if (nzchar(p) && dir.exists(p)) return(p)
-  p <- file.path(testthat::test_path("..", ".."), "inst", "bench")   # load_all
+  p <- file.path(testthat::test_path("..", ".."), "inst", "bench")
   if (dir.exists(p)) return(normalizePath(p)) else ""
 }
 
@@ -40,6 +44,20 @@ test_that("inst/bench sources cleanly and its registry is well-formed", {
     expect_true(is.character(w$needs))
   }
   expect_equal(anyDuplicated(vapply(wl, `[[`, "", "id")), 0L)
+})
+
+test_that("the bench labels the engine by MOSAIC version, not by entry point", {
+  # 0.68.0-0.69.x ran the R engine under the run_LASER() name; they used to be
+  # recorded as engine = "python" with a laser-cholera engine_version.
+  d <- bench_dir(); skip_if(!nzchar(d), "inst/bench not found")
+  env <- new.env(parent = globalenv())
+  sys.source(file.path(d, "compat.R"), envir = env)
+  kind <- get(".bench_engine_kind", env)
+  expect_identical(kind("0.67.2"), "python")
+  expect_identical(kind("0.68.0"), "R")
+  expect_identical(kind("0.69.1"), "R")
+  expect_identical(kind("1.10.0"), "R")
+  expect_identical(kind(), "R")
 })
 
 test_that("the internals inst/bench reaches into still exist", {

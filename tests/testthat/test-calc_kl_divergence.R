@@ -165,13 +165,6 @@ test_that("identical constants return 0 with a warning", {
   expect_equal(kl, 0)
 })
 
-test_that("deprecated calculate_kl_divergence still works", {
-  set.seed(987)
-  s1 <- rnorm(100); s2 <- rnorm(100, mean = 1)
-  expect_warning(old <- calculate_kl_divergence(s1, NULL, s2, NULL), "deprecated")
-  expect_identical(old, calc_kl_divergence(s1, NULL, s2, NULL))
-})
-
 test_that("the posterior-quantile KL is calc_kl_divergence on the members against all draws", {
   set.seed(11)
   prior <- rnorm(20000)
