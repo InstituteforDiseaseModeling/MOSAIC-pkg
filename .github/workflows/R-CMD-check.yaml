@@ -63,19 +63,19 @@ jobs:
             openssl@3 \
             udunits
 
-      # Known gap: the Suggests package `mobility` (used only by est_mobility())
-      # needs rjags 5, which needs JAGS 5, and neither runner has it. On Ubuntu
-      # rjags' configure finds no jags 5 pkg-config file; on macOS the rjags
-      # binary installs but cannot load (no /opt/jags/versions/jags/current-5),
-      # which this step logs as two ##[error] lines. Both are expected:
-      # install_deps() carries on without mobility, R CMD check reports it as
-      # "suggested but not available", and est_mobility()'s JAGS model runs in
-      # no CI step (no test exercises it either). pkgdown.yaml skips mobility
-      # outright (pak, mobility=?ignore).
+      # The Suggests package `mobility` (used only by est_mobility()) is not
+      # installed here. It needs rjags 5, which needs JAGS 5, and neither runner
+      # has it: on Ubuntu rjags' configure finds no jags 5 pkg-config file, and on
+      # macOS the rjags binary installs but cannot load, so the install failed on
+      # every run and logged two ##[error] lines that read like the cause of any
+      # red run. R CMD check reports mobility as "suggested but not available",
+      # and est_mobility()'s JAGS model runs in no CI step (no test exercises it
+      # either). The second call is remotes::install_deps(dependencies = TRUE)
+      # without that one package; pkgdown.yaml skips it too (pak, mobility=?ignore).
       - name: Install R package dependencies
         run: |
           Rscript -e 'if (!requireNamespace("remotes", quietly=TRUE)) install.packages("remotes")'
-          Rscript -e 'remotes::install_deps(dependencies = TRUE, upgrade = "never")'
+          Rscript -e 'd <- remotes::dev_package_deps(dependencies = TRUE); update(d[d$package != "mobility", ], dependencies = NA, upgrade = "never")'
 
       - name: Build source tarball
         run: R CMD build . --no-manual
@@ -110,7 +110,8 @@ jobs:
       # here so the inner-parallel tests (mclapply fork / PSOCK cluster) actually
       # run -- they self-skip under Config/testthat/parallel (local dev speedup)
       # to avoid nesting parallel-over-parallel, so CI must run serial to cover
-      # them. ~4-5 min serial is acceptable; local `devtools::test()` stays parallel.
+      # them. At 2.0.0 this step takes about 23 min on Ubuntu and 25 on macOS,
+      # most of it in stubbed run_MOSAIC() tests; local `devtools::test()` stays parallel.
       - name: Run testthat (fast tier, serial -> full coverage)
         if: github.event_name != 'workflow_dispatch'
         env:
