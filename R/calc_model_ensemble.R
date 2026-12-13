@@ -74,7 +74,6 @@
 .mosaic_ensemble_ram_projection_gb <- function(n_locations, n_time_points,
                                                n_param_sets, n_stoch,
                                                n_capture_channels = 0L,
-                                               capture_in_gather = FALSE,
                                                broadcast_gb = 0,
                                                n_obs_arrays = 0L,
                                                n_record_extra = 0L) {
@@ -94,15 +93,7 @@
   # [n_loc x n_time x n_param x n_stoch] array the channel-by-channel reduce
   # builds-and-frees one channel at a time -- FLAT in the channel count (the
   # scratch DISK footprint, not RAM, scales with n_capture_channels).
-  #
-  # `capture_in_gather` existed for the removed Dask backend, whose gathered
-  # result list transiently held all n_capture_channels per record on the client
-  # before streaming them to scratch. The local path never does this, so the
-  # term is always zero now; the argument is kept so the RAM model stays
-  # explicit about what it is and is not counting.
   capture_gb <- if (n_capture_channels > 0L) one_array_gb else 0
-  if (isTRUE(capture_in_gather))
-    list_gb <- list_gb + as.numeric(n_capture_channels) * one_array_gb
   # `broadcast_gb` is the clusterExport of param_configs to every worker. It
   # belongs in the SAME budget as the arrays above because the only backend left
   # is local PSOCK: the workers are processes on this host, so their copies come
@@ -145,14 +136,12 @@
 .mosaic_ensemble_check_ram <- function(n_locations, n_time_points, n_param_sets,
                                        n_stoch, total_ram_gb = NULL,
                                        n_capture_channels = 0L,
-                                       capture_in_gather = FALSE,
                                        broadcast_gb = 0,
                                        n_obs_arrays = 0L,
                                        n_record_extra = 0L) {
   proj_gb <- .mosaic_ensemble_ram_projection_gb(n_locations, n_time_points,
                                                 n_param_sets, n_stoch,
                                                 n_capture_channels,
-                                                capture_in_gather,
                                                 broadcast_gb,
                                                 n_obs_arrays,
                                                 n_record_extra)
@@ -874,10 +863,9 @@ calc_model_ensemble <- function(config,
 
     n_param_sets <- length(parameter_seeds)
 
-    # Generate configs from seeds for simulation. The Dask backend used to
-    # hand in pre-gathered results here and skip sampling entirely; with
-    # only the local path left, sampling always happens.
-    # Full sampling mode: generate configs from seeds for simulation
+    # Sample one config per seed here, so a seed whose draw fails is dropped
+    # with its weight before anything is simulated. Parallel workers rebuild
+    # the same configs from the seeds (.mosaic_ensemble_member_config()).
     if (is.null(priors)) stop("priors required when using parameter_seeds")
     if (is.null(PATHS)) stop("PATHS required when using parameter_seeds")
 
@@ -1035,9 +1023,6 @@ calc_model_ensemble <- function(config,
                              n_simulations_per_config,
                              n_capture_channels = if (isTRUE(capture_trajectories))
                                length(trajectory_channels) else 0L,
-                             # Local PSOCK spills at sim time (flat), so nothing
-                             # is ever held in a gather step.
-                             capture_in_gather = FALSE,
                              # Seeds mode exports the base config once per
                              # worker (one config's size); direct mode
                              # exports every config.

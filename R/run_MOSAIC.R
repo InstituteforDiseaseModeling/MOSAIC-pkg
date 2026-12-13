@@ -1030,11 +1030,6 @@ run_MOSAIC <- function(config,
   # Conditionally create simresults directory for validation output
   save_simresults <- isTRUE(control$io$save_simresults)
 
-  # `save_simresults` used to be rejected outright on the remote path, because
-  # remote workers returned per-iter scalar likelihoods rather than full
-  # time-series matrices and there was no raw (j, t) output to persist. With
-  # only the local path left, the restriction is gone and every run can capture
-  # diagnostics.
   if (save_simresults) {
     dirs$cal_simresults <- file.path(dir_output, "2_calibration/simulation_results")
     dir.create(dirs$cal_simresults, recursive = TRUE, showWarnings = FALSE)
@@ -3098,16 +3093,6 @@ run_MOSAIC <- function(config,
     # config_medoid.json is written after that ensemble, so it can carry it.
     medoid_cfr_posterior <- NULL
 
-    # ---------------------------------------------------------------------------
-    # Medoid stochastic ensemble
-    # ---------------------------------------------------------------------------
-    # The medoid used to be dispatched remotely here, via a single-element
-    # param_configs list kept in the param_idx=1 seed namespace (seeds
-    # 1001..1000+N) so a remote run stayed bit-reproducible against a local
-    # re-run. calc_model_ensemble() now always runs it locally on that same
-    # namespace, so `medoid_precomputed` is retired along with its
-    # dispatch-failed / zero-sims-succeeded fallbacks.
-
     # ===========================================================================
     # MEDOID MODEL -- ensemble member closest to the ensemble central trajectory
     # Runs after the posterior ensemble using the same pattern: config -> engine ->
@@ -3120,7 +3105,8 @@ run_MOSAIC <- function(config,
         # Run N stochastic reruns of the medoid config: R^2/bias and the
         # prediction plot both derive from the ensemble central series
         # (central_method: cases median, deaths mean by default), consistent with
-        # the posterior ensemble.
+        # the posterior ensemble. As the only config, the medoid takes ensemble
+        # member 1's seeds (1001..1000+N), so a re-run reproduces its reruns.
         log_msg("Building medoid model stochastic ensemble (%d reruns, source=%s)...",
                 n_best_stochastic_per,
                 if (ens_parallel) "local-parallel" else "local-sequential")
@@ -4121,7 +4107,7 @@ mosaic_control_defaults <- function(calibration = NULL,
                                           # 2_calibration/trajectories_ensemble.rds for the
                                           # "trajectories" figure group. RAM/payload is
                                           # LINEAR in trajectory_channels; set FALSE to
-                                          # disable for cost-sensitive large remote runs.
+                                          # skip it on large runs.
     trajectory_channels = NULL,           # NULL => calc_model_ensemble's comprehensive
                                           # default set (the RAM lever; shorten to reduce
                                           # capture cost).
