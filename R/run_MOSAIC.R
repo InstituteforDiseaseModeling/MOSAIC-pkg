@@ -2928,8 +2928,9 @@ run_MOSAIC <- function(config,
     # central_method). Computing here ensures it always reflects the FINAL ensemble
     # (optimized when optimize_subset=TRUE, candidate otherwise), using the correct
     # central series and the matching seed vector. The distance pools every
-    # location and every scored time step (.mosaic_medoid_distances()), so a
-    # multi-location run is not represented by its first location alone. It is
+    # location and every step of the scored window, forecast and unobserved days
+    # included (.mosaic_medoid_distances()), so a multi-location run is not
+    # represented by its first location alone. It is
     # cases-only by design (a joint cases+deaths distance is a future refinement).
 
     medoid_seed_sim <- NULL

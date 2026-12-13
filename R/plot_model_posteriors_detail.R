@@ -1182,7 +1182,7 @@ plot_model_posteriors_detail <- function(quantiles_file,
 # weights' Kish ESS is below 20 (the percentile-scale KL needs 20 bins).
 .mosaic_detail_kl_subtitle <- function(kl, ess) {
   if (length(kl) == 1L && is.finite(kl)) return(paste("Kullback-Leibler divergence =", round(kl, 3)))
-  if (length(ess) == 1L && is.finite(ess) && ess < 20)
+  if (length(ess) == 1L && is.finite(ess) && .mosaic_kl_ess_short(ess, 20))
     return(sprintf("Kullback-Leibler divergence unavailable: Kish ESS of the posterior weights %.1f < 20", ess))
   "Kullback-Leibler divergence unavailable"
 }

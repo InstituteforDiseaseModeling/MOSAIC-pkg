@@ -255,7 +255,7 @@ calc_model_ess_parameter <- function(
     ok <- is.finite(x) & is.finite(w) & w > 0
     if (!any(ok)) return(NA_real_)
     x <- x[ok]; w <- w[ok] / sum(w[ok])
-    kish <- 1 / sum(w^2)
+    kish <- calc_model_ess(w, method = "kish")
     m <- sum(w * x)
     d2 <- (x - m)^2
     num <- sum(w * d2); den <- sum(w^2 * d2)
