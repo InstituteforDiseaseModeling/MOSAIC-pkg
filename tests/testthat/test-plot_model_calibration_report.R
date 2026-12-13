@@ -1,7 +1,8 @@
 # plot_model_calibration_report(): the calibration-diagnostics PDF rendered from
 # calibration_diagnostics.json (SCHEMA_v2 section 2) and the metric glossary.
 # Fixtures (written by the package's own writer,
-# claude/v151/scripts/make_fixtures_v151.R):
+# claude/v151/scripts/make_fixtures_v151.R; regenerated for the 1.10.0 glossary
+# with the MOZ run on the inputs it was made on, .stub_golden_inputs()):
 #   MOZ    a real stubbed run_MOSAIC() (fixed budget, 300 draws, red, surveillance
 #          tiers kept, so the fit table has tier 1-2 rows)
 #   multi  10 locations, adaptive, red, budget cap reached, ESS growth stalled,
@@ -236,8 +237,10 @@ test_that("page 3 shades each channel up to its first scored day (run.score_star
           as.Date(x$xmax[1])
      }
      sub <- function(p) gsub("\n", " ", p$labels$subtitle)
+     # the run scored both channels from the end of its burn-in
+     expect_identical(j$run$score_start, list(cases = format(d0 + burn), deaths = format(d0 + burn)))
      # a file without run.score_start (1.9.1 and earlier): the burn-in alone, as before
-     expect_null(j$run$score_start)
+     j$run$score_start <- NULL
      d <- MOSAIC:::.mosaic_calrep_read(j)
      for (m in c("cases", "deaths")) {
           p <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, m)
