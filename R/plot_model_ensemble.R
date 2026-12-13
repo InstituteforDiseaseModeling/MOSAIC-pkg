@@ -41,8 +41,6 @@
 #'   \code{c(cases = "median", deaths = "mean")}.
 #' @param n_cases_warmup_mask Integer. Leading Suspected-Cases timesteps blanked
 #'   to \code{NA}. Default \code{2L}.
-#' @param mask_final_deaths_step Logical. Blank the final Deaths timestep.
-#'   Default \code{FALSE} (see \code{\link{plot_model_ensemble}}).
 #' @param score_idx_cases,score_idx_deaths Integer (1-based) scored-window start
 #'   per channel. \code{NULL} (default) reads from \code{ensemble$artifact_mask}.
 #'
@@ -52,7 +50,6 @@
                                               central_method         = c(cases = "median",
                                                                          deaths = "mean"),
                                               n_cases_warmup_mask    = 2L,
-                                              mask_final_deaths_step = FALSE,
                                               score_idx_cases        = NULL,
                                               score_idx_deaths       = NULL) {
 
@@ -137,14 +134,10 @@
   # ---------------------------------------------------------------------------
   # Boundary-artifact mask (DISPLAY ONLY)
   # ---------------------------------------------------------------------------
-  # Artifact 1 (mask_final_deaths_step, off by default since v0.96.0): the
-  #   laser-cholera engine wrote reported_deaths at [tick] on an array of length
-  #   nticks+1, so its final slot was never written and read as a drop-to-zero.
-  #   The R engine reports deaths on the cases' row, so the final slot is real.
-  # Artifact 2 (n_cases_warmup_mask): the first ~1-2 reported cases steps are an
-  #   IC warm-up transient. The legitimate leading reporting-lag zeros in Deaths
+  # n_cases_warmup_mask: the first ~1-2 reported cases steps are an IC warm-up
+  #   transient. The legitimate leading reporting-lag zeros in Deaths
   #   (delta_reporting_cases; deaths are reported on the case lag) are REAL and
-  #   are deliberately NOT masked.
+  #   are deliberately NOT masked, and neither is the final Deaths step.
 
   n_cases_warmup_mask <- as.integer(n_cases_warmup_mask)
   if (length(n_cases_warmup_mask) != 1L || is.na(n_cases_warmup_mask) ||
@@ -162,8 +155,7 @@
   score_idx_cases  <- .resolve_score_idx(score_idx_cases,  "score_idx_cases")
   score_idx_deaths <- .resolve_score_idx(score_idx_deaths, "score_idx_deaths")
 
-  if (isTRUE(mask_final_deaths_step) || n_cases_warmup_mask > 0L ||
-      score_idx_cases > 1L || score_idx_deaths > 1L) {
+  if (n_cases_warmup_mask > 0L || score_idx_cases > 1L || score_idx_deaths > 1L) {
     pred_cols <- c("predicted_central", "predicted_mean", "predicted_median")
     ci_cols   <- grep("^ci_[0-9]+_(lower|upper)$", names(plot_data), value = TRUE)
     mask_cols <- intersect(c(pred_cols, ci_cols), names(plot_data))
@@ -193,13 +185,6 @@
       }
     }
 
-    if (isTRUE(mask_final_deaths_step) && n_time_points >= 1L) {
-      for (loc_i in location_names) {
-        sel <- which(plot_data$location == loc_i & is_deaths)
-        if (length(sel) >= 1L) rows_to_mask[sel[length(sel)]] <- TRUE
-      }
-    }
-
     if (any(rows_to_mask)) {
       for (cc in mask_cols) plot_data[rows_to_mask, cc] <- NA_real_
     }
@@ -214,8 +199,7 @@
 #' display, \code{.mosaic_assemble_prediction_table()} is run with the head
 #' masks off (no cases warm-up, scored-window starts of 1), so the cells inside
 #' the scored window are exactly the CSV's cells and the unscored head carries
-#' the ensemble's own central and interval series. \code{mask_final_deaths_step}
-#' is an engine artifact, not part of the head, and is kept.
+#' the ensemble's own central and interval series.
 #'
 #' When a precomputed \code{prediction_table} is supplied it is drawn verbatim,
 #' except that its blank cells in the unscored head (the first
@@ -229,21 +213,18 @@
 #'
 #' @param ensemble A \code{mosaic_ensemble} object.
 #' @param central_method Resolved per-channel central method.
-#' @param mask_final_deaths_step Logical; passed through.
 #' @param head_cases,head_deaths Integer; number of leading unscored steps.
 #' @param prediction_table Optional table from
 #'   \code{.mosaic_assemble_prediction_table()}.
 #' @return A data.frame with the prediction-table schema.
 #' @noRd
 .mosaic_display_prediction_table <- function(ensemble, central_method,
-                                             mask_final_deaths_step,
                                              head_cases, head_deaths,
                                              prediction_table = NULL) {
   .assemble_unmasked <- function(cm = central_method) .mosaic_assemble_prediction_table(
     ensemble               = ensemble,
     central_method         = cm,
     n_cases_warmup_mask    = 0L,
-    mask_final_deaths_step = mask_final_deaths_step,
     score_idx_cases        = 1L,
     score_idx_deaths       = 1L
   )
@@ -451,16 +432,6 @@
 #'   deaths) or \code{"median"} (the typical trajectory). Scalar or per-channel
 #'   \code{c(cases=, deaths=)}; default \code{c(cases = "median", deaths = "mean")}
 #'   (both mean from v0.98.0 to v0.100.x, both median from v0.46.1 to v0.97.x).
-#' @param mask_final_deaths_step Logical. If \code{TRUE}, blank the FINAL
-#'   timestep of every Deaths prediction (set the predicted/CI cells to
-#'   \code{NA}) in the exported CSV and the rendered lines. This masked a
-#'   laser-cholera engine off-by-one in which \code{reported_deaths} was written
-#'   at \code{[tick]} on an array of length \code{nticks + 1}, so the final slot
-#'   was never written and read as an artificial drop-to-zero. Since v0.96.0 the
-#'   R engine reports deaths on the same row as cases, so the default is
-#'   \code{FALSE}; set \code{TRUE} for an ensemble from the laser-cholera engine.
-#'   DISPLAY ONLY: the underlying ensemble arrays are untouched, so any
-#'   R2/bias/likelihood computed upstream from the raw object is unaffected.
 #' @param n_cases_warmup_mask Integer. Number of LEADING timesteps of every
 #'   Suspected Cases prediction excluded from the caption metrics. Default
 #'   \code{2L}. This covers the initial-condition warm-up transient (seeded E/I
@@ -500,7 +471,7 @@
 #'   so its first scored week can begin up to six days later. If \code{FALSE},
 #'   blank the predictions before the scoring window, as in the exported CSV.
 #'   Display only: the caption metrics are computed on the scoring window either
-#'   way, and \code{mask_final_deaths_step} applies either way.
+#'   way.
 #' @param verbose Logical. Print progress messages. Default \code{TRUE}.
 #'
 #' @return Invisibly returns a list with:
@@ -526,7 +497,6 @@ plot_model_ensemble <- function(ensemble,
                                 title_label      = "Posterior Ensemble",
                                 save_predictions = FALSE,
                                 central_method   = c(cases = "median", deaths = "mean"),
-                                mask_final_deaths_step = FALSE,
                                 n_cases_warmup_mask    = 2L,
                                 score_idx_cases        = NULL,
                                 score_idx_deaths       = NULL,
@@ -680,7 +650,6 @@ plot_model_ensemble <- function(ensemble,
     plot_data <- .mosaic_display_prediction_table(
       ensemble               = ensemble,
       central_method         = central_method,
-      mask_final_deaths_step = mask_final_deaths_step,
       head_cases             = head_cases,
       head_deaths            = head_deaths,
       prediction_table       = prediction_table
@@ -694,7 +663,6 @@ plot_model_ensemble <- function(ensemble,
       ensemble               = ensemble,
       central_method         = central_method,
       n_cases_warmup_mask    = n_cases_warmup_mask,
-      mask_final_deaths_step = mask_final_deaths_step,
       score_idx_cases        = score_idx_cases,
       score_idx_deaths       = score_idx_deaths
     )
@@ -708,12 +676,11 @@ plot_model_ensemble <- function(ensemble,
 
   # Scored central series for the caption R2/bias/totals. Built with the same
   # masking helper run_MOSAIC() uses for summary.json, driven by the same
-  # warm-up / final-deaths / scored-window settings that define the unscored
-  # head, so the caption scores exactly the scored window, whether or not the
-  # head is drawn.
+  # warm-up / scored-window settings that define the unscored head, so the
+  # caption scores exactly the scored window, whether or not the head is drawn.
   caption_mask <- list(
     cases_warmup     = as.integer(n_cases_warmup_mask),
-    deaths_final     = isTRUE(mask_final_deaths_step),
+    deaths_final     = FALSE,
     score_idx_cases  = score_idx_cases,
     score_idx_deaths = score_idx_deaths
   )

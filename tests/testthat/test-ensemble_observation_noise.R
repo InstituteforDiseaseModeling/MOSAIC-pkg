@@ -334,7 +334,7 @@ test_that("the prediction table's quantiles nest at small k: predicted_median is
   masked <- MOSAIC:::.mosaic_assemble_prediction_table(ens, central_method = "median",
                                                        score_idx_cases = 8L, score_idx_deaths = 8L)
   shown <- MOSAIC:::.mosaic_display_prediction_table(
-    ens, MOSAIC:::.mosaic_resolve_central_method("median"), mask_final_deaths_step = FALSE,
+    ens, MOSAIC:::.mosaic_resolve_central_method("median"),
     head_cases = 7L, head_deaths = 7L, prediction_table = masked)
   sc <- shown$metric == "Suspected Cases"
   expect_identical(shown$predicted_central[sc][1:7], as.numeric(ens$cases_median[1, 1:7]))

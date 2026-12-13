@@ -280,3 +280,94 @@ test_that("make_simulation_config rejects the psi_jt values the engine refuses, 
     expect_false(engine_runs(bad))
   }
 })
+
+# ---------------------------------------------------------------------------
+# make_simulation_config() refuses what the engine refuses, naming the field
+# (2026-12 shelf review). It accepted non-finite b_jt, d_jt and nu_*_jt, a
+# negative nu_*_jt, duplicate nu_jt_sources, out-of-range or non-finite
+# coordinates and non-finite rates, all of which sim_params() refuses, and an NA
+# or a vector given for a scalar stopped with R's own "missing value where
+# TRUE/FALSE needed" or "'length = 2' in coercion to 'logical(1)'".
+# ---------------------------------------------------------------------------
+test_that("make_simulation_config refuses every perturbation the engine refuses, naming the field", {
+  base <- MOSAIC::config_simulation_epidemic
+  base$zeta_ratio <- NULL; base$decay_days_spread <- NULL
+  nL <- length(base$location_name)
+  scalars <- c("seed", "phi_1", "phi_2", "omega_1", "omega_2", "iota", "gamma_1", "gamma_2", "epsilon",
+               "rho", "rho_deaths", "sigma", "chi_endemic", "chi_epidemic", "p", "mobility_omega",
+               "mobility_gamma", "alpha_2", "zeta_1", "zeta_2", "kappa", "decay_days_short",
+               "decay_days_long", "decay_shape_1", "decay_shape_2", "delta_reporting_cases")
+  vectors <- c("N_j_initial", "S_j_initial", "E_j_initial", "I_j_initial", "R_j_initial", "V1_j_initial",
+               "V2_j_initial", "longitude", "latitude", "tau_i", "beta_j0_hum", "beta_j0_env", "a_1_j",
+               "a_2_j", "b_1_j", "b_2_j", "theta_j", "psi_star_a", "psi_star_b", "psi_star_z",
+               "psi_star_k", "alpha_1", "epidemic_threshold")
+  matrices <- c("b_jt", "d_jt", "nu_1_jt", "nu_2_jt", "psi_jt", "mu_jt")
+  cases <- list()
+  add <- function(field, label, value) {
+    a <- base; a[[field]] <- value
+    cases[[paste0(field, " = ", label)]] <<- list(field = field, args = a)
+  }
+  for (f in scalars) {
+    for (v in list(NA_real_, Inf, -1, 2, 1e6)) add(f, format(v), v)
+    add(f, "a vector", rep(base[[f]], 2L))
+    add(f, "a string", "1")
+  }
+  for (f in vectors) {
+    for (v in list(NA_real_, Inf, -1, 2, 1000)) {
+      x <- as.numeric(base[[f]]); x[1] <- v; add(f, format(v), x)
+    }
+    add(f, "too short", base[[f]][-1])
+  }
+  for (f in matrices) {
+    for (v in list(NA_real_, Inf, -1, 2)) {
+      x <- base[[f]]; storage.mode(x) <- "double"; x[1, 1] <- v; add(f, format(v), x)
+    }
+  }
+  for (v in list(c("S", "S"), "V1")) add("nu_jt_sources", paste(v, collapse = ","), v)
+
+  internal <- "missing value where|coercion to 'logical\\(1\\)'|non-numeric argument|argument is of length zero"
+  for (k in names(cases)) {
+    cs <- cases[[k]]
+    cfg_err <- tryCatch({
+      suppressWarnings(suppressMessages(do.call(MOSAIC::make_simulation_config, cs$args)))
+      NULL
+    }, error = conditionMessage)
+    eng_err <- tryCatch({ MOSAIC:::sim_params(cs$args); NULL }, error = conditionMessage)
+    if (!is.null(eng_err)) expect_false(is.null(cfg_err), info = paste(k, "| engine:", eng_err))
+    if (!is.null(cfg_err)) {
+      expect_false(grepl(internal, cfg_err), info = paste(k, "|", cfg_err))
+      expect_true(grepl(cs$field, cfg_err, fixed = TRUE) ||
+                    grepl("the sum of S,E,I,R,V1,V2 does not match N_j_initial", cfg_err, fixed = TRUE),
+                  info = paste(k, "|", cfg_err))
+    }
+  }
+})
+
+test_that("make_simulation_config names the field and location of the values the engine refuses", {
+  cfg0 <- MOSAIC::config_simulation_epidemic
+  args <- cfg0[intersect(names(cfg0), names(formals(MOSAIC::make_simulation_config)))]
+  loc  <- args$location_name
+  build <- function(a) suppressMessages(do.call(MOSAIC::make_simulation_config, a))
+  a <- args; a$theta_j[2] <- NA
+  expect_error(build(a), "theta_j must be a numeric vector")
+  a <- args; a$kappa <- c(1, 2)
+  expect_error(build(a), "kappa must be a numeric scalar")
+  a <- args; a$b_jt[2, 5] <- NA
+  expect_error(build(a), paste0("All values in b_jt must be finite numbers; they are not for location\\(s\\): ",
+                                loc[2], "\\."))
+  a <- args; a$d_jt[3, 1] <- Inf
+  expect_error(build(a), paste0("d_jt must be finite numbers; they are not for location\\(s\\): ", loc[3]))
+  a <- args; a$nu_1_jt[1, 9] <- NA
+  expect_error(build(a), paste0("nu_1_jt must be finite, non-negative dose counts; they are not for ",
+                                "location\\(s\\): ", loc[1]))
+  a <- args; a$nu_2_jt[2, 9] <- -1
+  expect_error(build(a), "nu_2_jt must be finite, non-negative dose counts")
+  a <- args; a$latitude[1] <- 100
+  expect_error(build(a), "latitude must be a numeric vector .* in \\[-90, 90\\]")
+  a <- args; a$nu_jt_sources <- c("S", "E", "S")
+  expect_error(build(a), "nu_jt_sources .* each at most once")
+  a <- args; a$date_stop <- "2019-12-31"
+  expect_error(build(a), "date_stop \\(2019-12-31\\) precedes date_start \\(2020-01-01\\)")
+  a <- args; a$date_start <- "2020-13-45"
+  expect_error(build(a), "date_start is not in a valid date format")
+})

@@ -199,7 +199,9 @@
 #' The cost is crash granularity: a worker that dies mid-chunk loses the whole
 #' chunk instead of one simulation, because nothing is on disk until the chunk
 #' finishes. An R-level error in ONE simulation does not -- each is wrapped, so
-#' its siblings still land. Resume re-draws whatever is missing either way.
+#' its siblings still land, and the error is signalled as a recorded failure
+#' (\code{.mosaic_sim_failure()}) rather than dropped. Resume re-draws whatever
+#' is missing either way.
 #'
 #' @param sim_ids Integer vector of simulation ids for this chunk.
 #' @param dir_cal_samples Directory to write the shard into.
@@ -218,7 +220,10 @@
                                     dir_cal_samples = dir_cal_samples,
                                     io = io, ...,
                                     write_shard = FALSE),
-      error = function(e) NULL
+      error = function(e) {
+        warning(.mosaic_sim_failure("Simulation ", id, " failed: ", conditionMessage(e)))
+        NULL
+      }
     )
   })
 
@@ -241,9 +246,8 @@
     # Say why. Without this a malformed `io`, a full disk or a permissions
     # problem all present as "every simulation in this chunk failed", with no
     # trace of the real cause anywhere in the run log.
-    warning(sprintf("shard write failed for sims %d-%d: %s",
-                    min(sim_ids), max(sim_ids), conditionMessage(e)),
-            call. = FALSE)
+    warning(.mosaic_sim_failure(sprintf("shard write failed for sims %d-%d: %s",
+                                        min(sim_ids), max(sim_ids), conditionMessage(e))))
     FALSE
   })
 
@@ -296,9 +300,8 @@
       validate = FALSE  # Skip per-sim validation (priors guarantee valid ranges)
     )
   }, error = function(e) {
-    # Log error details for debugging
-    warning("Simulation ", sim_id, " failed during parameter sampling: ",
-            e$message, call. = FALSE, immediate. = FALSE)
+    warning(.mosaic_sim_failure("Simulation ", sim_id, " failed during parameter sampling: ",
+                                conditionMessage(e)))
     NULL
   })
 
@@ -307,15 +310,10 @@
   # nothing to contribute for this sim_id).
   if (is.null(params_sim)) return(if (write_shard) FALSE else NULL)
 
-  # Guardrails: clamp transmission parameters to prevent the engine's ValueError
-  # (GitHub #24: p = -np.expm1(-rate) produces p > 1 when rate < 0). Single
+  # Guardrails: clamp transmission parameters into the engine's valid ranges (a
+  # negative rate makes the probability p = -expm1(-rate) exceed 1). Single
   # source of truth so re-sampled medoid/ensemble configs clamp identically.
   params_sim <- .mosaic_clamp_transmission_params(params_sim)
-
-  # (A `params_sim$calc_likelihood <- FALSE` stood here, stopping the Python
-  # engine from scoring internally alongside MOSAIC's own R likelihood. The
-  # R engine has no internal scoring and sim_params() does not read the
-  # field, so the assignment was a no-op from v0.68.0 onward.)
 
   # Pre-allocate simresults collector (validation mode only)
   simresults_raw <- if (!is.null(dir_cal_simresults)) vector("list", n_iterations) else NULL
@@ -399,15 +397,14 @@
       result_matrix[j, 6:(5 + n_params)] <- param_row
     }
 
-    # Run model. The engine is reached through run_simulation() and nowhere else:
-    # until the R port this worker imported and called the Python module
-    # directly, so run_simulation() was not in fact a chokepoint. It is now.
+    # Run model. The engine is reached through run_simulation() and nowhere else.
     model <- tryCatch({
       run_simulation(config = params_sim, seed = seed_ij, quiet = TRUE)
     }, error = function(e) {
-      # Log model run failure (but don't fail entire simulation)
-      warning("Simulation ", sim_id, " iteration ", j, " model run failed: ",
-              e$message, call. = FALSE, immediate. = FALSE)
+      # A failed run is a failed iteration (NA likelihood), not a failed
+      # simulation: the other iterations still run.
+      warning(.mosaic_sim_failure("Simulation ", sim_id, " iteration ", j, " model run failed: ",
+                                  conditionMessage(e)))
       NULL
     })
 
@@ -488,8 +485,8 @@
           NA_real_
         }
       }, error = function(e) {
-        warning("Simulation ", sim_id, " iteration ", j, " likelihood calculation failed: ",
-                e$message, call. = FALSE, immediate. = FALSE)
+        warning(.mosaic_sim_failure("Simulation ", sim_id, " iteration ", j,
+                                    " likelihood calculation failed: ", conditionMessage(e)))
         NA_real_
       })
 
@@ -558,8 +555,8 @@
       .mosaic_write_parquet(as.data.frame(result_matrix), output_file, io)
       TRUE
     }, error = function(e) {
-      warning(sprintf("shard write failed for sim %d: %s", sim_id, conditionMessage(e)),
-              call. = FALSE)
+      warning(.mosaic_sim_failure(sprintf("shard write failed for sim %d: %s",
+                                          sim_id, conditionMessage(e))))
       FALSE
     })
   }
@@ -583,12 +580,9 @@
     }
   }
 
-  # No per-simulation gc(). The Python full GC went with the Python engine --
-  # there is no reticulate finalizer queue or NumPy heap left to sweep -- and
-  # the R `gc()` that stayed behind was measured at 292 ms on a warm worker
-  # heap, 14.8% of the whole per-simulation worker budget across the two call
-  # sites that used to be here. A forced full collection also defeats R's
-  # generational collector. Removing it costs 44 MB of peak worker RSS
+  # No per-simulation gc(): a forced full collection costs 292 ms on a warm
+  # worker heap (14.8% of the per-simulation worker budget) and defeats R's
+  # generational collector, while leaving it out adds 44 MB of peak worker RSS
   # (913 -> 957 MB over 30 sims), which does not move the worker-count budget.
   # Measurements: v0.72.0 NEWS entry.
   if (!isTRUE(write_shard)) return(result_matrix)
@@ -617,7 +611,10 @@
 #'     stop when the sampling checks of the simulation-convergence status
 #'     (\code{\link{calc_convergence_status}}; ensemble ESS, Monte Carlo error,
 #'     k-hat) are green at two consecutive checks, or at
-#'     \code{max_simulations_total}
+#'     \code{max_simulations_total}, or once \code{min_batches_adaptive}
+#'     batches have run without a single draw with a finite likelihood (the
+#'     status is then RED, "Run failed: no usable draws", and the run log
+#'     quotes the first error a worker recorded)
 #'   \item The coarsened posterior over all draws and the ensemble members
 #'     (\code{targets$posterior_weighting}; default \code{"bestfit"}), with the
 #'     convergence status of those members
@@ -687,19 +684,17 @@
 #'       calibration mode (auto vs fixed) differ from those persisted in
 #'       \code{1_inputs/} (each changes the draws or likelihood, making the pool
 #'       incomparable);
-#'     \item the run directory was created before MOSAIC v0.68.0, so its shards
-#'       came from the Python \code{laser-cholera} engine rather than the R one
-#'       (the two agree statistically but not draw-for-draw, so pooling them
-#'       would give a posterior from neither simulator);
+#'     \item the shards were simulated by another version of the transmission
+#'       engine: \code{1_inputs/environment.json} lacks the current
+#'       engine-semantics stamp (every run started before MOSAIC 0.100.0) or
+#'       records another one, or the directory holds draws but no
+#'       \code{environment.json} at all (pooling draws from two engines would
+#'       mix two models);
 #'     \item the likelihood-value provenance differs -- i.e. the existing shards
-#'       were scored by a different likelihood engine or implementation than the
-#'       current session would produce (an archived Python-scored shard, or an
-#'       R likelihood-code change that altered values).
+#'       were scored by a different likelihood implementation than the current
+#'       session would produce (a likelihood change that altered values).
 #'   }
-#'   If the originating MOSAIC version cannot be determined (no
-#'   \code{1_inputs/environment.json}, or an unparseable version) the engine
-#'   check is skipped with a warning. Has no effect when no shards exist
-#'   (equivalent to a fresh run).
+#'   Has no effect when no shards exist (equivalent to a fresh run).
 #' @param cluster Optional pre-built R parallel cluster. When provided, skips
 #'   cluster creation and teardown, reusing existing workers. Useful for staged
 #'   estimation where multiple \code{run_MOSAIC} calls share a cluster. The
@@ -735,7 +730,8 @@
 #' \itemize{
 #'   \item \code{1_inputs/}: the inputs as the run used them:
 #'     \code{config.json}, \code{priors.json}, \code{control.json},
-#'     \code{environment.json} (package, R and system versions) and, when the
+#'     \code{environment.json} (package, R and system versions, and git
+#'     provenance; a value that could not be read is JSON null) and, when the
 #'     travel-probability fit is in the model inputs, \code{mobility_tau_ci.csv}
 #'   \item \code{2_calibration/samples.parquet}: every draw, with its
 #'     parameters, likelihood, weights and ensemble flags (the per-batch shards
@@ -961,21 +957,17 @@ run_MOSAIC <- function(config,
   # Validate sampling_args
   sampling_args <- .mosaic_validate_sampling_args(sampling_args)
 
-  # (No Python environment check: simulation and calibration are pure R since
-  # v0.68.0. check_python_env() remains available for est_suitability() users.)
-
   # ===========================================================================
   # BLAS THREAD CONTROL CHECK (Critical for cluster performance)
   # ===========================================================================
 
   .mosaic_check_blas_control()
 
-  # Pin every thread pool on THIS orchestrator process to 1 regardless of backend
-  # (local-sequential or local-PSOCK). This previously ran only inside the
-  # Dask branch, leaving the local in-process engine path (sequential calibration +
-  # calc_model_ensemble's sequential branch) able to oversubscribe numba/MKL/
-  # OpenBLAS on a multi-core host. Idempotent with the per-worker pins; PSOCK
-  # workers set their own pins separately (fresh processes).
+  # Pin every thread pool on THIS orchestrator process to 1, sequential or PSOCK:
+  # sequential calibration and calc_model_ensemble()'s sequential branch run the
+  # engine in this process, where unpinned MKL/OpenBLAS pools oversubscribe a
+  # multi-core host. Idempotent with the per-worker pins; PSOCK workers set their
+  # own pins separately (fresh processes).
   .mosaic_set_blas_threads(1L)
   try(arrow::set_cpu_count(1L), silent = TRUE)
   try(arrow::set_io_thread_count(2L), silent = TRUE)
@@ -1129,7 +1121,7 @@ run_MOSAIC <- function(config,
   # Stamp the likelihood-value provenance and the engine semantics so a later
   # resume can refuse to pool shards scored or simulated by incompatible code.
   env_snapshot <- .mosaic_stamp_resume_provenance(env_snapshot)
-  .mosaic_write_json(env_snapshot, file.path(dirs$inputs, "environment.json"), control$io)
+  .mosaic_write_json(env_snapshot, file.path(dirs$inputs, "environment.json"), control$io, na = "null")
   log_msg("  Saved %s", "1_inputs/environment.json")
 
   control_record <- list(
@@ -1643,6 +1635,9 @@ run_MOSAIC <- function(config,
     if (isTRUE(resume)) {
       state$total_sims_successful <- length(done_ids)
       state$n_sims_reused <- length(done_ids)
+      # The first failure the earlier session recorded, for the run log.
+      if (length(done_ids) && file.exists(checkpoint_file))
+        state$first_worker_error <- .mosaic_load_checkpoint(checkpoint_file)$first_worker_error
       if (length(done_ids) == 0L) {
         log_msg("[RESUME] No existing shards in target range \u2014 running all %d from scratch", target)
       } else {
@@ -1736,6 +1731,8 @@ run_MOSAIC <- function(config,
       }
 
       n_success_batch <- sum(unlist(success_indicators))
+      state$first_worker_error <- state$first_worker_error %||%
+        .mosaic_batch_first_failure(success_indicators)
       state$total_sims_successful <- state$total_sims_successful + n_success_batch
       state$batch_success_rates <- c(state$batch_success_rates, (n_success_batch / length(sim_ids)) * 100)
       state$batch_sizes_used <- c(state$batch_sizes_used, length(sim_ids))
@@ -1779,7 +1776,11 @@ run_MOSAIC <- function(config,
               sprintf("; each batch rounded up to fill %d workers", length(cl)) else "")
 
     repeat {
-      if (state$converged || state$total_sims_run >= control$calibration$max_simulations_total) break
+      # No draw with a finite likelihood after min_batches_adaptive batches:
+      # the stopping rule cannot be met, so stop instead of running to the cap.
+      state <- .mosaic_check_no_usable_draws(state, gate_pool$data, control)
+      if (isTRUE(state$sampling_failed) || state$converged ||
+          state$total_sims_run >= control$calibration$max_simulations_total) break
 
       decision <- .mosaic_next_batch_size(state, control,
                                           n_workers = if (is.null(cl)) 1L else length(cl))
@@ -1875,6 +1876,8 @@ run_MOSAIC <- function(config,
 
       n_success_batch <- sum(unlist(success_indicators))
       batch_success_rate <- (n_success_batch / length(sim_ids)) * 100
+      state$first_worker_error <- state$first_worker_error %||%
+        .mosaic_batch_first_failure(success_indicators)
 
       state$total_sims_successful <- state$total_sims_successful + n_success_batch
       state$batch_success_rates <- c(state$batch_success_rates, batch_success_rate)
@@ -1896,7 +1899,7 @@ run_MOSAIC <- function(config,
       .mosaic_save_state(state, state_file)
       .mosaic_save_checkpoint(state, checkpoint_file)
     }
-    if (!isTRUE(state$converged)) {
+    if (!isTRUE(state$converged) && !isTRUE(state$sampling_failed)) {
       last <- utils::tail(state$convergence_history, 1L)
       log_warn("Budget cap reached: max_simulations_total = %s draws, convergence status %s (stopping rule not met)",
                .mosaic_fmt_count(control$calibration$max_simulations_total),
@@ -1950,6 +1953,16 @@ run_MOSAIC <- function(config,
     simulations_file <- file.path(dirs$calibration, "samples.parquet")
 
     if (is.null(postcal)) {
+      # Every simulation failed before writing a row (a parameter draw or shard
+      # write that failed every time): say why rather than that there was
+      # nothing to combine.
+      if (!length(parquet_files)) {
+        stop(sprintf("No simulation produced a result in %s, so there is nothing to calibrate on. %s",
+                     dirs$cal_samples,
+                     if (is.null(state$first_worker_error)) "No worker recorded an error."
+                     else sprintf("First worker error: %s", state$first_worker_error)),
+             call. = FALSE)
+      }
       log_msg("Combining simulation files")
 
       # Load and combine all simulation files
@@ -2068,7 +2081,8 @@ run_MOSAIC <- function(config,
     if (is.finite(eta_run)) results$weight_all <- .mosaic_tempered_weights(results$likelihood, eta_run)
 
     if (!any(results$is_valid)) {
-      log_warn("No simulation has a finite likelihood: the posterior is undefined and no ensemble is built")
+      log_warn("No simulation has a finite likelihood: the posterior is undefined and no ensemble is built. %s",
+               .mosaic_first_failure_text(state$first_worker_error))
 
     } else if (identical(weighting_scheme, "bestfit")) {
       sel <- if (!isTRUE(weight_health$degenerate)) weight_health$bestfit else
@@ -3496,7 +3510,8 @@ run_MOSAIC <- function(config,
       paste0(r2s, bs)
     }
     fmt_n <- function(x) if (length(x) == 1L && is.finite(x)) format(round(x), big.mark = ",") else "NA"
-    status_str_h <- if (is.na(summary_obj$convergence_status)) "not assessed" else toupper(summary_obj$convergence_status)
+    status_str_h <- if (is.na(summary_obj$convergence_status)) "not assessed"
+                    else toupper(summary_obj$convergence_status)
     log_msg("=== Run Summary ===")
     log_msg("  Location: %s (%s to %s)", summary_obj$location, summary_obj$date_start, summary_obj$date_stop)
     log_msg("  Simulation convergence: %s%s%s", status_str_h,
@@ -3523,7 +3538,8 @@ run_MOSAIC <- function(config,
     if (!is.null(summary_obj$sims_projected_for_green) && is.finite(summary_obj$sims_projected_for_green))
       log_msg("  Simulations projected for green: about %s%s",
               fmt_n(signif(summary_obj$sims_projected_for_green, 2)),
-              if (isFALSE(summary_obj$projection_reliable)) " (indicative: ESS growth stalled or not yet known)" else "")
+              if (isFALSE(summary_obj$projection_reliable))
+                " (indicative: ESS growth stalled or not yet known)" else "")
     log_msg("  R2 ensemble:   cases = %s | deaths = %s",
             fmt_r2b(summary_obj$r2_cases_ensemble, summary_obj$bias_ratio_cases_ensemble),
             fmt_r2b(summary_obj$r2_deaths_ensemble, summary_obj$bias_ratio_deaths_ensemble))
@@ -3602,7 +3618,8 @@ run_mosaic <- run_MOSAIC
 #'     \item \code{batch_size_adaptive}: Simulations per batch until the minimum run length is
 #'       met, and the fallback size afterwards (default: 500L)
 #'     \item \code{max_batch_predictive}: Cap on each projected batch (default: 10000L)
-#'     \item \code{min_batches_adaptive}: Minimum batches before any stop or projection (default: 5L)
+#'     \item \code{min_batches_adaptive}: Minimum batches before any stop or projection (default: 5L).
+#'       A run with no draw with a finite likelihood after this many batches stops there
 #'     \item \code{min_draws}: Minimum draws before any stop or projection (default: 5000L)
 #'   }
 #'   Auto mode computes the convergence status (\code{\link{calc_convergence_status}})

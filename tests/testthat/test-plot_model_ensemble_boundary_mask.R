@@ -1,11 +1,10 @@
 # Regression tests for the DISPLAY-ONLY boundary-artifact mask in
-# plot_model_ensemble(). The mask blanks (a) the final Deaths timestep when
-# mask_final_deaths_step = TRUE (off by default: only results from the old
-# Python engine left that slot unwritten) and (b) the leading Suspected-Cases
-# warm-up steps (IC transient). It must be
-# purely cosmetic: it acts on the exported CSV / rendered lines only and must
-# NOT change any R2/bias/likelihood the caller computes from the raw ensemble
-# object. See R/plot_model_ensemble.R and CLAUDE.md lessons #11/#12.
+# plot_model_ensemble(). The mask blanks the leading Suspected-Cases warm-up
+# steps (IC transient) and never the Deaths series' leading reporting-lag zeros
+# or its final step. It must be purely cosmetic: it acts on the exported CSV /
+# rendered lines only and must NOT change any R2/bias/likelihood the caller
+# computes from the raw ensemble object. See R/plot_model_ensemble.R and
+# CLAUDE.md lessons #11/#12.
 
 # ---------------------------------------------------------------------------
 # Fixture: a small, fully-specified mosaic_ensemble object (no engine needed)
@@ -14,9 +13,9 @@
 make_test_ensemble <- function(n_locs = 2L, n_times = 8L) {
   set.seed(42)
 
-  # Deterministic central trajectories with the two boundary artifacts baked in
-  # so we can assert they are blanked. All-finite interior so we can assert
-  # interior is untouched.
+  # Deterministic central trajectories with a cases warm-up baked in so we can
+  # assert it is blanked. All-finite interior so we can assert interior is
+  # untouched.
   cases_mean <- matrix(0, n_locs, n_times)
   deaths_mean <- matrix(0, n_locs, n_times)
   for (i in seq_len(n_locs)) {
@@ -26,7 +25,7 @@ make_test_ensemble <- function(n_locs = 2L, n_times = 8L) {
     cases_mean[i, ] <- base_c
 
     base_d <- c(0, 0, 0, 0, 0, 3 + i, 4 + i, 0)       # leading reporting-lag
-    # zeros are REAL (reporting lag); final 0 is the engine artifact.
+    # zeros and the final 0 are REAL values, never blanked.
     deaths_mean[i, ] <- base_d
   }
   cases_median  <- cases_mean
@@ -106,8 +105,8 @@ test_that("R2/bias from the raw ensemble are byte-identical with mask on vs off"
   m_deaths_before <- raw_metrics(ens, "deaths")
 
   # Mask ON (default) and OFF -- neither touches the ensemble object.
-  invisible(assemble(ens, mask_final_deaths_step = TRUE,  n_cases_warmup_mask = 2L))
-  invisible(assemble(ens, mask_final_deaths_step = FALSE, n_cases_warmup_mask = 0L))
+  invisible(assemble(ens, n_cases_warmup_mask = 2L))
+  invisible(assemble(ens, n_cases_warmup_mask = 0L))
 
   ens_ref <- make_test_ensemble()
   expect_identical(ens$cases_mean,   ens_ref$cases_mean)
@@ -125,17 +124,17 @@ test_that("R2/bias from the raw ensemble are byte-identical with mask on vs off"
 })
 
 # ---------------------------------------------------------------------------
-# (i) Boundary cells are NA in the assembled table
-# (iii)/(iv) Deaths reporting-lag zeros + interior values, and cases interior,
-#            are untouched
+# (i) Cases warm-up cells are NA in the assembled table
+# (iii)/(iv) Deaths reporting-lag zeros, interior values and final step, and
+#            the cases interior, are untouched
 # ---------------------------------------------------------------------------
 
-test_that("mask blanks deaths-final + cases-warmup and leaves the rest intact", {
+test_that("mask blanks the cases warm-up and leaves the rest intact", {
   ens <- make_test_ensemble()
   n_t <- ens$n_time_points
   warmup <- 2L
 
-  tbl <- assemble(ens, mask_final_deaths_step = TRUE, n_cases_warmup_mask = warmup)
+  tbl <- assemble(ens, n_cases_warmup_mask = warmup)
 
   pred_cols <- c("predicted_central", "predicted_mean", "predicted_median",
                  "ci_1_lower", "ci_1_upper")
@@ -153,9 +152,11 @@ test_that("mask blanks deaths-final + cases-warmup and leaves the rest intact", 
     }
 
     for (cc in pred_cols) {
-      expect_true(is.na(deaths[[cc]][n_t]),
-                  info = paste("deaths final not NA:", loc, cc))
+      expect_true(is.finite(deaths[[cc]][n_t]),
+                  info = paste("deaths final step blanked:", loc, cc))
     }
+    expect_equal(deaths$predicted_central[n_t], 0,
+                 info = paste("deaths final step altered:", loc))
 
     expect_equal(deaths$predicted_central[1:5], rep(0, 5),
                  info = paste("deaths leading reporting-lag zeros masked:", loc))
@@ -165,11 +166,11 @@ test_that("mask blanks deaths-final + cases-warmup and leaves the rest intact", 
   }
 })
 
-test_that("mask is a no-op when both knobs are disabled", {
+test_that("mask is a no-op when the warm-up is disabled", {
   ens <- make_test_ensemble()
   n_t <- ens$n_time_points
 
-  tbl <- assemble(ens, mask_final_deaths_step = FALSE, n_cases_warmup_mask = 0L)
+  tbl <- assemble(ens, n_cases_warmup_mask = 0L)
 
   for (loc in ens$location_names) {
     df <- tbl[tbl$location == loc, ]
@@ -192,7 +193,7 @@ test_that("n_cases_warmup_mask validates its argument", {
 test_that("CSV written by .mosaic_write_prediction_csvs matches the assembled table", {
   ens <- make_test_ensemble()
   td  <- withr::local_tempdir()
-  tbl <- assemble(ens, mask_final_deaths_step = TRUE, n_cases_warmup_mask = 2L)
+  tbl <- assemble(ens, n_cases_warmup_mask = 2L)
   written <- MOSAIC:::.mosaic_write_prediction_csvs(tbl, data_dir = td,
                                                     file_prefix = "ensemble",
                                                     verbose = FALSE)

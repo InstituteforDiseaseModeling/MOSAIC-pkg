@@ -173,13 +173,9 @@
     OPENBLAS_NUM_THREADS = n_chr,
     NUMEXPR_NUM_THREADS  = n_chr,
     TBB_NUM_THREADS      = n_chr,
-    # Retained deliberately although numba left the Python environment with
-    # laser-cholera in v0.69.0: this is a generic oversubscription guard and
-    # costs nothing to set for an absent package, so it keeps working if a
-    # future dependency pulls numba back in. Distinct from zzz.R's
-    # NUMBA_THREADING_LAYER = "workqueue", which WAS removed -- that was a
-    # workaround for a specific numba/data.table libiomp5 clash, and a
-    # workaround for a bug in an absent package is dead code, not a guard.
+    # A generic oversubscription guard: nothing in the package's Python
+    # environment uses numba, and the variable costs nothing to set for an
+    # absent package, so the guard holds if a dependency brings numba in.
     NUMBA_NUM_THREADS    = n_chr,
     ARROW_NUM_THREADS    = n_chr   # Apache Arrow CPU thread pool (parquet writer)
   )
@@ -406,21 +402,22 @@
 #' Git provenance of the working directory and of the MOSAIC code
 #'
 #' \code{sha}/\code{branch}/\code{path} describe the git repository of the
-#' working directory -- usually the country repo the run was launched from --
-#' and are omitted when the working directory is not in a git repository. This
-#' is the long-standing meaning of these fields, which downstream tools read
-#' as the country-repo commit (MOSAIC-OCV \code{promote_model.R}).
+#' working directory -- usually the country repo the run was launched from,
+#' which downstream tools read as the country-repo commit (MOSAIC-results
+#' \code{scripts/promote_model.R}).
 #'
 #' \code{mosaic_sha}/\code{mosaic_branch}/\code{mosaic_source} describe the
 #' MOSAIC package that is running: the \code{RemoteSha} (or
 #' \code{GithubSHA1}) recorded by a remotes/pak install when present
 #' (\code{mosaic_source = "remote"}), otherwise the git checkout the package
 #' was loaded from (\code{devtools::load_all()}; the checkout's DESCRIPTION
-#' must name MOSAIC; \code{"checkout"}), otherwise \code{"unknown"} (all
-#' three, e.g. a plain \code{R CMD INSTALL}, whose version is in
-#' \code{R$MOSAIC}). A sha or branch that cannot be read is \code{"unknown"}
-#' too, never NA: run_MOSAIC() writes environment.json with NA as the string
-#' "NA", which read as a commit.
+#' must name MOSAIC; \code{"checkout"}), otherwise \code{"unknown"} (e.g. a
+#' plain \code{R CMD INSTALL}, whose version is in \code{R$MOSAIC}).
+#'
+#' Every field is always present. A sha, branch or path that cannot be read
+#' (no git, a working directory outside a repository, an install that
+#' recorded none) is \code{NA}, which run_MOSAIC() writes to environment.json
+#' as JSON null; \code{mosaic_source} is the one categorical field.
 #'
 #' @param pkg_dir Directory the MOSAIC package was loaded from.
 #' @param cwd Working directory.
@@ -431,7 +428,7 @@
                                    cwd = getwd(),
                                    desc = tryCatch(utils::packageDescription("MOSAIC"),
                                                    error = function(e) NULL)) {
-  out <- list()
+  out <- list(sha = NA_character_, branch = NA_character_, path = NA_character_)
   mosaic <- list(mosaic_sha = NA_character_, mosaic_branch = NA_character_,
                  mosaic_source = "unknown")
   if (is.list(desc)) {
@@ -442,13 +439,14 @@
       mosaic$mosaic_source <- "remote"
     }
   }
-  # A sha or branch nothing identified is "unknown", like mosaic_source.
+  # One missing-value convention for every value field: NA (JSON null).
   finish <- function(out, mosaic) {
-    for (k in c("mosaic_sha", "mosaic_branch")) {
-      v <- mosaic[[k]]
-      if (length(v) != 1L || is.na(v) || !nzchar(v)) mosaic[[k]] <- "unknown"
+    res <- c(out, mosaic)
+    for (k in c("sha", "branch", "path", "mosaic_sha", "mosaic_branch")) {
+      v <- res[[k]]
+      if (length(v) != 1L || is.na(v) || !nzchar(v)) res[k] <- list(NA_character_)
     }
-    c(out, mosaic)
+    res
   }
   if (!nzchar(Sys.which("git"))) return(finish(out, mosaic))
 
@@ -493,7 +491,9 @@
 #' Capture Full Environment Snapshot
 #'
 #' Records all version, system, and runtime information needed to reproduce
-#' a calibration run. Written to 1_inputs/environment.json.
+#' a calibration run. Written to 1_inputs/environment.json, where a value that
+#' could not be read (an R or Python package that is not installed, a git
+#' field) is JSON null.
 #'
 #' @param config Model configuration (for priors metadata)
 #' @param priors Prior distributions (for priors metadata)
@@ -525,10 +525,9 @@
       sys      <- reticulate::import("sys", delay_load = FALSE)
       py_ver   <- strsplit(as.character(sys$version), " ")[[1]][1]
       importlib <- reticulate::import("importlib.metadata", delay_load = FALSE)
-      # laser-cholera / laser-core left this list in v0.69.0 with the Python
-      # engine. The Python environment now serves the suitability model only,
-      # so what is worth snapshotting is the TensorFlow stack. The transmission
-      # engine's version is the MOSAIC version, recorded under `R` above.
+      # The Python environment serves the suitability model only, so what is
+      # worth snapshotting is the TensorFlow stack. The transmission engine's
+      # version is the MOSAIC version, recorded under `R` above.
       py_pkgs  <- c("numpy", "tensorflow", "keras", "torch",
                     "sbi", "zuko", "scikit-learn")
       pkg_versions <- lapply(py_pkgs, function(pkg) {
@@ -552,7 +551,7 @@
     user = unname(sys_info["user"]),
     os = unname(sys_info["sysname"]),
     n_cores_available = n_cores,
-    n_cores_requested = if (!is.null(control)) control$parallel$n_cores else NA_integer_
+    n_cores_requested = if (!is.null(control)) control$parallel$n_cores %||% NA_integer_ else NA_integer_
   )
   cluster_vars <- c(
     "SLURM_JOB_ID", "SLURM_JOB_NAME", "SLURM_NODELIST",

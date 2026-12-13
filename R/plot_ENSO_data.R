@@ -13,7 +13,7 @@
 #' @return A ggplot facet plot showing the time series of IOD, ENSO3, ENSO34, and ENSO4 over time. The plot includes:
 #' \itemize{
 #'   \item A horizontal solid line at zero to indicate the neutral sea surface temperature anomaly.
-#'   \item A vertical dashed line to indicate the current date, with the current date displayed as vertical text.
+#'   \item A vertical solid line to indicate the current date, with the current date displayed as vertical text.
 #'   \item Facets for each variable, allowing for easy comparison of IOD and ENSO regions.
 #' }
 #'
@@ -74,7 +74,7 @@ plot_ENSO_data <- function(PATHS, frequency) {
           ggplot2::geom_line(data = plot_data, linewidth = 1) +
 
           # Add a solid vertical line for present day
-          ggplot2::geom_vline(xintercept = as.numeric(date_present), linetype = "solid", color = "black") +
+          ggplot2::geom_vline(xintercept = date_present, linetype = "solid", color = "black") +
 
           ggplot2::annotate("text", x = as.Date(date_present), y = Inf, label = as.character(date_present),
                             angle = 90, hjust = 1.2, vjust = -0.5, size = 3, color = "black") +

@@ -2,7 +2,7 @@
   "schema_version": "2",
   "schema_revision": "1.5.1",
   "run": {
-    "mosaic_version": "1.5.1",
+    "mosaic_version": "2.0.0",
     "locations": ["AGO", "BDI", "CMR", "COD", "ETH", "KEN", "MOZ", "MWI", "TZA", "ZMB"],
     "n_locations": 10,
     "mode": "auto",
@@ -16,6 +16,10 @@
     "n_iter_ensemble": 10,
     "date_start": "2024-01-01",
     "date_stop": "2024-06-30",
+    "score_start": {
+      "cases": "2024-01-22",
+      "deaths": "2024-01-22"
+    },
     "n_simulations_requested": null,
     "max_simulations_total": 3000,
     "min_ensemble_members": 30,
@@ -24,7 +28,7 @@
       "cases": "median",
       "deaths": "mean"
     },
-    "glossary_version": "1.5.1"
+    "glossary_version": "2.0.0"
   },
   "status": {
     "convergence_status": "red",

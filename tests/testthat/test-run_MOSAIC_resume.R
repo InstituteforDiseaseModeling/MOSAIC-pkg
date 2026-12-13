@@ -1,9 +1,8 @@
 # Tests for run_MOSAIC() resume capability (resume = TRUE).
 #
-# These exercise the factored, engine-free internals so they run without the
-# Python/simulation engine. The full end-to-end interrupt/resume reproducibility
-# check lives in the smoke test (claude/smoke_test_resume.R) since it needs the
-# simulation engine.
+# These exercise the factored resume internals without running the engine.
+# Stubbed run_MOSAIC() runs are interrupted and resumed end to end in
+# test-run_MOSAIC_postcal_resume.R and test-redteam-r1-swe.R.
 
 # ---- helpers ---------------------------------------------------------------
 
@@ -202,7 +201,7 @@ test_that(".mosaic_resume_check_inputs guards control$likelihood drift", {
   wj(list(control = control, timestamp = "t0"), file.path(inp, "control.json"))
 
   # identical likelihood → passes
-  expect_true(suppressWarnings(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors, control)))
+  expect_true(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors, control))
 
   # changed weight → hard error
   control2 <- list(likelihood = list(weight_cases = 1, weight_deaths = 2, weight_wis = 0))
@@ -210,9 +209,7 @@ test_that(".mosaic_resume_check_inputs guards control$likelihood drift", {
                "control\\$likelihood")
 
   # control omitted (back-compat) → likelihood check skipped, no error
-  # suppressWarnings: no environment.json here, so the engine-version guard
-  # correctly emits a "guard SKIPPED" warning that is orthogonal to this test.
-  expect_true(suppressWarnings(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors)))
+  expect_true(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors))
 })
 
 test_that(".mosaic_resume_check_inputs guards sampling, n_iterations, and mode drift", {
@@ -232,21 +229,21 @@ test_that(".mosaic_resume_check_inputs guards sampling, n_iterations, and mode d
   wj(list(control = control, timestamp = "t0"), file.path(inp, "control.json"))
 
   # identical → passes
-  expect_true(suppressWarnings(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors, control)))
+  expect_true(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors, control))
 
   # sampling flag flipped → error
   c_samp <- control; c_samp$sampling$sample_tau_i <- TRUE
-  expect_error(suppressWarnings(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors, c_samp)),
+  expect_error(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors, c_samp),
                "control\\$sampling")
 
   # n_iterations changed → error
   c_iter <- control; c_iter$calibration$n_iterations <- 5L
-  expect_error(suppressWarnings(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors, c_iter)),
+  expect_error(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors, c_iter),
                "n_iterations")
 
   # mode switch auto → fixed → error
   c_mode <- control; c_mode$calibration$n_simulations <- 5000L
-  expect_error(suppressWarnings(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors, c_mode)),
+  expect_error(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors, c_mode),
                "mode changed")
 })
 
@@ -438,9 +435,7 @@ test_that(".mosaic_resume_check_inputs passes on match, errors on drift", {
   wj(priors, file.path(inp, "priors.json"))
   wj(config, file.path(inp, "config.json"))
 
-  # suppressWarnings: no environment.json here, so the engine-version guard
-  # correctly emits a "guard SKIPPED" warning that is orthogonal to this test.
-  expect_true(suppressWarnings(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors)))
+  expect_true(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors))
 
   expect_error(
     MOSAIC:::.mosaic_resume_check_inputs(dirs, config, list(tau_i = list(shape = 20, rate = 1))),
@@ -456,89 +451,55 @@ test_that(".mosaic_resume_check_inputs is a no-op when inputs not yet persisted"
   base <- tempfile("inputs_"); inp <- file.path(base, "1_inputs")
   dir.create(inp, recursive = TRUE)
   dirs <- list(inputs = inp)
-  # No priors.json/config.json on disk (fresh resume) → must not error.
-  expect_true(suppressWarnings(MOSAIC:::.mosaic_resume_check_inputs(dirs, list(x = 1), list(y = 2))))
+  # No priors.json/config.json on disk (fresh resume) → must not error or warn.
+  expect_silent(expect_true(MOSAIC:::.mosaic_resume_check_inputs(dirs, list(x = 1), list(y = 2))))
 })
 
 # ---- transmission-engine guard ----------------------------------------------
-#
-# These replace the v0.12 -> v0.13 laser-cholera deaths-scale tests. The guard
-# they covered was retired in v0.69.0 (its "current" operand was the installed
-# laser-cholera wheel, which stopped describing what simulated anything at the
-# v0.68.0 R cutover), but the two properties those tests actually asserted --
-# tolerant version parsing, and a boundary that separates incompatible shards --
-# are properties of the replacement, so they are re-homed here rather than lost.
 
-test_that(".mosaic_run_engine classifies the v0.68.0 engine boundary", {
-  f <- MOSAIC:::.mosaic_run_engine
-  # before the cutover -> Python laser-cholera
-  expect_equal(f("0.67.0"), "python")
-  expect_equal(f("0.32.0"), "python")
-  expect_equal(f("0.13"),   "python")
-  expect_equal(f("0.0.9"),  "python")
-  # at and after the cutover -> R
-  expect_equal(f("0.68.0"), "R")
-  expect_equal(f("0.69.3"), "R")
-  expect_equal(f("1.0.0"),  "R")
-  # suffixes reduce to the leading integer of each component
-  expect_equal(f("0.67.0-dev"),  "python")
-  expect_equal(f("0.68.0.9000"), "R")
-  expect_equal(f("0.68rc1"),     "R")
-  # unparseable / degenerate -> NA
-  expect_true(is.na(f("garbage")))
-  expect_true(is.na(f("")))
-  expect_true(is.na(f(NA_character_)))
-  expect_true(is.na(f("0")))   # major only, no minor
-  expect_true(is.na(f(NULL)))
-})
-
-test_that(".mosaic_resume_check_inputs hard-errors on a pre-v0.68.0 run directory", {
+test_that(".mosaic_resume_check_inputs refuses draws it cannot attribute to the current engine", {
   base <- tempfile("eng_"); inp <- file.path(base, "1_inputs")
   dir.create(inp, recursive = TRUE)
-  dirs <- list(inputs = inp)
+  on.exit(unlink(base, recursive = TRUE), add = TRUE)
+  dirs <- list(inputs = inp, calibration = file.path(base, "2_calibration"),
+               cal_samples = file.path(base, "2_calibration", "samples"))
+  dir.create(dirs$cal_samples, recursive = TRUE)
   priors <- list(a = 1); config <- list(location_name = "ETH")
   wj <- function(x, f) jsonlite::write_json(x, f, pretty = TRUE, auto_unbox = TRUE, digits = NA)
   wj(priors, file.path(inp, "priors.json"))
   wj(config, file.path(inp, "config.json"))
+  env_path <- file.path(inp, "environment.json")
 
-  # Shards from the Python engine -> refuse to pool them with R-engine draws.
-  wj(list(R = list(MOSAIC = "0.67.0")), file.path(inp, "environment.json"))
+  # No environment.json and no draws: nothing to pool, so a resume into a
+  # directory that has not sampled yet passes, without a warning.
+  expect_silent(expect_true(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors)))
+
+  # Draws but no environment.json: the engine that simulated them is unknown,
+  # so they are refused, as shards or as a consolidated samples.parquet.
+  shard <- file.path(dirs$cal_samples, "sim_0000001.parquet")
+  writeLines("x", shard)
   expect_error(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors),
-               "simulated with the Python")
+               "holds draws but no 1_inputs/environment.json")
+  unlink(shard)
+  writeLines("x", file.path(dirs$calibration, "samples.parquet"))
+  expect_error(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors),
+               "holds draws but no 1_inputs/environment.json")
 
-  # Same engine -> no error and, unlike the old guard, no warning either: the
-  # discriminator is on disk, so there is nothing to be unable to determine.
-  wj(list(R = list(MOSAIC = "0.68.0"),
-          engine_semantics = MOSAIC:::.mosaic_engine_semantics_version()),
-     file.path(inp, "environment.json"))
-  expect_silent(expect_true(
-    MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors)))
+  # A run from before the R engine (MOSAIC 0.67.0) carries no stamp and is
+  # refused by the stamp check alone.
+  wj(list(R = list(MOSAIC = "0.67.0")), env_path)
+  expect_error(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors),
+               "predates the engine-semantics stamp")
 
-  # Unparseable version -> guard cannot classify -> warn, do not block.
-  wj(list(R = list(MOSAIC = "garbage")), file.path(inp, "environment.json"))
-  expect_warning(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors),
-                 "transmission-engine guard was SKIPPED")
+  # An unreadable environment.json is refused, saying so.
+  writeLines("{not json", env_path)
+  expect_error(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors),
+               "unreadable 1_inputs/environment.json")
 
-  # No environment.json at all (pre-feature run) -> warn, do not block.
-  unlink(file.path(inp, "environment.json"))
-  expect_warning(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors),
-                 "no 1_inputs/environment.json")
-})
-
-test_that("the resume guard needs no Python to classify a run directory", {
-  # The point of keying on the MOSAIC version rather than a laser-cholera one:
-  # the check must not depend on what is installed in the Python environment,
-  # which after v0.69.0 no longer contains laser-cholera at all.
-  #
-  # removeSource() first: deparse() on a srcref-carrying closure reproduces the
-  # comments, and the comments here legitimately mention laser-cholera to
-  # explain what was removed. Stripping to code asserts the behaviour (no
-  # Python call) instead of the prose.
-  src <- paste(deparse(removeSource(MOSAIC:::.mosaic_resume_check_inputs)),
-               collapse = "\n")
-  expect_false(grepl("reticulate", src, fixed = TRUE))
-  expect_false(grepl("importlib", src, fixed = TRUE))
-  expect_false(grepl("pkg_laser_cholera", src, fixed = TRUE))
+  # The current stamp passes, silently; the recorded MOSAIC version plays no part.
+  wj(list(R = list(MOSAIC = "garbage"),
+          engine_semantics = MOSAIC:::.mosaic_engine_semantics_version()), env_path)
+  expect_silent(expect_true(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors)))
 })
 
 test_that(".mosaic_resume_check_inputs refuses shards simulated under other engine semantics", {
@@ -568,11 +529,6 @@ test_that(".mosaic_resume_check_inputs refuses shards simulated under other engi
   wj(list(R = list(MOSAIC = "0.99.10"), engine_semantics = "R/older"), env_path)
   expect_error(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors),
                "'R/older'.*different trajectories")
-
-  # The Python-engine refusal still takes precedence.
-  wj(list(R = list(MOSAIC = "0.67.0")), env_path)
-  expect_error(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors),
-               "simulated with the Python")
 })
 
 test_that("the environment.json run_MOSAIC writes passes its own resume guard", {
@@ -594,20 +550,9 @@ test_that("the environment.json run_MOSAIC writes passes its own resume guard", 
 # ---- likelihood-value provenance guard (Phase 3 / PR #111) ----
 
 test_that(".mosaic_likelihood_provenance always reports R-side scoring", {
-  # Scoring used to happen on-worker in Python on the Dask backend, which is
-  # why the descriptor carries an `engine` field at all. With that backend gone
-  # the only producer is MOSAIC::calc_model_likelihood(), so `engine` is always
-  # "R" -- but the field stays, because archived shards recorded
-  # engine = "python" and resume must still be able to tell them apart.
   p <- MOSAIC:::.mosaic_likelihood_provenance()
   expect_equal(p$engine, "R")
   expect_equal(p$impl_version, MOSAIC:::.mosaic_likelihood_impl_version())
-
-  # The descriptor takes no arguments. It carried an unused `lc_version` until
-  # v0.69.0 -- C-1 had already reduced the body to a constant, leaving a
-  # parameter every caller filled and nothing read. Asserted so it cannot creep
-  # back as a silently-ignored knob (CLAUDE.md lesson #13).
-  expect_length(formals(MOSAIC:::.mosaic_likelihood_provenance), 0L)
 })
 
 test_that(".mosaic_resume_check_inputs rejects a different likelihood provenance", {
@@ -617,14 +562,9 @@ test_that(".mosaic_resume_check_inputs rejects a different likelihood provenance
   config <- list(location_name = "ETH"); priors <- list(a = 1)
   wj <- function(x, f) jsonlite::write_json(x, f, pretty = TRUE, auto_unbox = TRUE, digits = NA)
 
-  # Stamp the persisted MOSAIC version on the R side of the v0.68.0 engine
-  # boundary so the transmission-engine guard passes and cannot mask the
-  # likelihood-provenance behaviour under test here. This used to require
-  # pinning a live laser-cholera version read out of the Python environment --
-  # a docker image whose wheel lagged env.yml would trip the engine guard first
-  # and never reach the provenance dict. The fixture is now a literal.
-  r_engine_env <- list(R = list(MOSAIC = "0.68.0"),
-                       engine_semantics = MOSAIC:::.mosaic_engine_semantics_version())
+  # Carry the current engine stamp, so the engine check passes and cannot mask
+  # the likelihood-provenance check under test here.
+  r_engine_env <- list(engine_semantics = MOSAIC:::.mosaic_engine_semantics_version())
 
   cur <- MOSAIC:::.mosaic_likelihood_provenance()
 
@@ -633,15 +573,15 @@ test_that(".mosaic_resume_check_inputs rejects a different likelihood provenance
      file.path(inp, "environment.json"))
   expect_true(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors))
 
-  # a shard scored by the removed Python worker path -> hard error
-  wj(c(list(likelihood_provenance = list(engine = "python", impl_version = "0.14.0")),
+  # shards scored by another likelihood implementation -> hard error
+  wj(c(list(likelihood_provenance = list(engine = "R", impl_version = "R/v0.92.0")),
        r_engine_env),
      file.path(inp, "environment.json"))
   expect_error(
     MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors),
     "likelihood provenance differs")
 
-  # absent provenance (pre-feature run) -> skipped, no error
+  # no provenance recorded -> skipped, no error
   wj(r_engine_env, file.path(inp, "environment.json"))
   expect_true(MOSAIC:::.mosaic_resume_check_inputs(dirs, config, priors))
 })

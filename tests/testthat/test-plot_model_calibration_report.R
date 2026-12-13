@@ -1,7 +1,8 @@
 # plot_model_calibration_report(): the calibration-diagnostics PDF rendered from
 # calibration_diagnostics.json (SCHEMA_v2 section 2) and the metric glossary.
 # Fixtures (written by the package's own writer,
-# claude/v151/scripts/make_fixtures_v151.R):
+# claude/v151/scripts/make_fixtures_v151.R; regenerated for the 1.10.0 glossary
+# with the MOZ run on the inputs it was made on, .stub_golden_inputs()):
 #   MOZ    a real stubbed run_MOSAIC() (fixed budget, 300 draws, red, surveillance
 #          tiers kept, so the fit table has tier 1-2 rows)
 #   multi  10 locations, adaptive, red, budget cap reached, ESS growth stalled,
@@ -236,8 +237,10 @@ test_that("page 3 shades each channel up to its first scored day (run.score_star
           as.Date(x$xmax[1])
      }
      sub <- function(p) gsub("\n", " ", p$labels$subtitle)
+     # the run scored both channels from the end of its burn-in
+     expect_identical(j$run$score_start, list(cases = format(d0 + burn), deaths = format(d0 + burn)))
      # a file without run.score_start (1.9.1 and earlier): the burn-in alone, as before
-     expect_null(j$run$score_start)
+     j$run$score_start <- NULL
      d <- MOSAIC:::.mosaic_calrep_read(j)
      for (m in c("cases", "deaths")) {
           p <- MOSAIC:::.mosaic_calrep_ts_plot(d, gl, m)
@@ -268,6 +271,22 @@ test_that("page 3 shades each channel up to its first scored day (run.score_star
      expect_identical(shaded_to(pd), late)
      expect_match(sub(pd), sprintf("; dark grey = not scored before %s.", format(late)), fixed = TRUE)
      expect_no_match(sub(pc), "dark grey", fixed = TRUE)
+})
+
+test_that("the fit page and the scored-days entries hold when a channel is scored from after the burn-in", {
+     # control$likelihood$deaths_score_start (or score_start_cases) can start a
+     # channel's scored window after the burn-in, so the fit table and the
+     # definitions speak of the scored window, not of "after the burn-in"
+     gl <- gl_pkg()
+     tx <- MOSAIC:::.mosaic_gl_text(gl, "fit_page")
+     for (s in c(tx$table_title, tx$table_title_short)) expect_no_match(s, "burn-in", fixed = TRUE)
+     expect_match(tx$note, "in its scored window, which starts after the burn-in or on the channel's later score start",
+                  fixed = TRUE)
+     sd <- gl[gl$key == "scored_days", ]
+     expect_no_match(sd$what_it_tells_you, "burn-in", fixed = TRUE)
+     expect_match(sd$definition, "scored window, whatever its surveillance tier. The window starts after the burn-in, or later",
+                  fixed = TRUE)
+     expect_match(gl$definition[gl$key == "n_obs_scored"], "in each channel's scored window", fixed = TRUE)
 })
 
 test_that("every metric the report shows has a glossary entry; the appendix shows those and the retired note", {

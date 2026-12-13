@@ -151,19 +151,19 @@ Time-varying birth and mortality rate matrices.
 }}
 
 \item{b_jt}{A matrix of birth rates with rows equal to length(location_name) and columns equal to the daily
-sequence from date_start to date_stop.}
+sequence from date_start to date_stop. Values must be finite.}
 
 \item{d_jt}{A matrix of mortality rates with rows equal to length(location_name) and columns equal to the daily
-sequence from date_start to date_stop.
+sequence from date_start to date_stop. Values must be finite.
 \subsection{Vaccination}{
 
 OCV dosing schedules, dose effectiveness, waning rates, and eligible
 source compartments.
 }}
 
-\item{nu_1_jt}{A matrix of first-dose OCV vaccinations for each location and time step.}
+\item{nu_1_jt}{A matrix of first-dose OCV vaccinations for each location and time step (finite, non-negative).}
 
-\item{nu_2_jt}{A matrix of second-dose OCV vaccinations for each location and time step.}
+\item{nu_2_jt}{A matrix of second-dose OCV vaccinations for each location and time step (finite, non-negative).}
 
 \item{phi_1}{Effectiveness of one dose of OCV (numeric in [0, 1]).}
 
@@ -175,8 +175,8 @@ source compartments.
 
 \item{nu_jt_sources}{Character vector of compartment names eligible for first-dose vaccination
 (default \code{c("S", "E", "Isym", "Iasym", "R")}). Must be a non-empty subset of
-\code{c("S", "E", "Isym", "Iasym", "R")}. Passed to laser-cholera v0.12+ which draws
-first doses proportionally from all listed compartments.
+\code{c("S", "E", "Isym", "Iasym", "R")}, each named at most once. The engine draws
+first doses proportionally from all listed compartments, in the order given.
 \subsection{Infection dynamics}{
 
 Transition rates between SEIR compartments and the reported case fatality
@@ -263,9 +263,9 @@ Location coordinates and the gravity-model mobility parameters governing
 between-location movement.
 }}
 
-\item{longitude}{A numeric vector of longitudes for each location. Must be same length as location_name.}
+\item{longitude}{A numeric vector of longitudes for each location, in [-180, 180]. Must be same length as location_name.}
 
-\item{latitude}{A numeric vector of latitudes for each location. Must be same length as location_name.}
+\item{latitude}{A numeric vector of latitudes for each location, in [-90, 90]. Must be same length as location_name.}
 
 \item{mobility_omega}{Exponent weight for destination population in the gravity mobility model. Must be numeric and non-negative.}
 
@@ -287,20 +287,20 @@ length(location_name). If provided with beta_j0_tot, used to derive beta_j0_hum 
 \item{beta_j0_hum}{Baseline human-to-human transmission rate (numeric vector of length(location_name)).
 If beta_j0_tot and p_beta are provided, this will be validated against beta_j0_tot * p_beta.}
 
-\item{a_1_j}{Vector of sine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).}
+\item{a_1_j}{Vector of cosine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).}
 
-\item{a_2_j}{Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).}
+\item{a_2_j}{Vector of cosine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).}
 
-\item{b_1_j}{Vector of cosine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).}
+\item{b_1_j}{Vector of sine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).}
 
-\item{b_2_j}{Vector of cosine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).}
+\item{b_2_j}{Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).}
 
 \item{p}{Period of the seasonal forcing function. Scalar numeric > 0. Default is 365 for daily annual seasonality.}
 
 \item{alpha_1}{FOI mixing exponent applied to the infectious term \code{(I/N)}
-(numeric in (0, 1]; 1 = well-mixed contacts). Dual-mode
-(laser-cholera v0.16.0+): a scalar applied uniformly across patches,
-or a per-location vector of length \code{length(location_name)}.}
+(numeric in (0, 1]; 1 = well-mixed contacts). Dual-mode: a scalar
+applied uniformly across patches, or a per-location vector of length
+\code{length(location_name)}.}
 
 \item{alpha_2}{Exponent on \code{N_jt} in the FOI denominator
 (numeric in [0, 1]). \code{alpha_2 = 1} is frequency-dependent
@@ -365,8 +365,8 @@ nrow=length(location_name), ncol=length(t).}
 nrow=length(location_name), ncol=length(t).}
 
 \item{epidemic_peaks}{Optional data.frame of observed epidemic peaks consumed by the
-peak-timing / peak-magnitude shape terms in \code{calc_model_likelihood()} (R and
-the Python port in laser-cholera). Must contain two character columns:
+peak-timing / peak-magnitude shape terms in \code{calc_model_likelihood()}.
+Must contain two character columns:
 \code{iso_code} (matching entries in \code{location_name}) and \code{peak_date}
 (ISO \code{YYYY-MM-DD} strings parseable by \code{as.Date}). NULL allowed; when
 NULL the peak shape terms contribute 0 to the likelihood.}

@@ -202,11 +202,9 @@
 #'
 #' Applied to every sampled parameter set before it is simulated, so that
 #' calibration scoring and post-calibration prediction (best / medoid /
-#' posterior ensemble) use IDENTICAL clamped values. Prevents the error where
-#' \code{p = -expm1(-rate) > 1} when \code{rate < 0} (originally the
-#' laser-cholera ValueError of GitHub #24; the R engine inherits the same
-#' constraint, since it is a property of the chain-binomial parameterisation
-#' rather than of the implementation) and keeps probabilities in \[0, 1\]. Idempotent -- clamping an
+#' posterior ensemble) use IDENTICAL clamped values. Prevents a negative rate,
+#' for which the chain-binomial probability \code{p = -expm1(-rate)} exceeds 1,
+#' and keeps probabilities in \[0, 1\]. Idempotent -- clamping an
 #' already-clamped config is a no-op -- so it is safe to apply at every sampling
 #' site without changing values that are already in range.
 #'
@@ -339,12 +337,10 @@
 #' to the EST series only; the observed series stays unmasked, and the ensemble's
 #' raw central/array fields are never mutated -- only the matrix passed here is
 #' transformed. Artifacts: (1) the first \code{cases_warmup} cases timesteps are an
-#' initial-condition warm-up transient; (2) when \code{deaths_final} is set, the
-#' final deaths timestep, a structural zero in the laser-cholera engine's output
-#' (reported deaths written at \code{tick} rather than \code{tick + 1}, so the
-#' last row was trimmed; laser-cholera issue #82). The R engine reports deaths on
-#' the cases' row since v0.96.0, so \code{calc_model_ensemble()} records
-#' \code{deaths_final = FALSE}.
+#' initial-condition warm-up transient; (2) when \code{deaths_final} is set
+#' (\code{calc_model_ensemble(mask_final_deaths_step = TRUE)}), the final deaths
+#' timestep. Plus each channel's unscored head (\code{score_idx_cases},
+#' \code{score_idx_deaths}).
 #'
 #' Masks by COLUMN (= time), so it is correct for any number of locations (rows);
 #' scoring sites flatten column-major via \code{as.numeric()}.
@@ -353,12 +349,12 @@
 #'   single-row matrix). The central series to mask.
 #' @param chan \code{"cases"} or \code{"deaths"}.
 #' @param spec Artifact-mask list (\code{ens$artifact_mask}). If \code{NULL},
-#'   falls back to \code{list(cases_warmup = 2L, deaths_final = TRUE)}: an
-#'   ensemble saved before the field existed came from the laser-cholera engine.
+#'   the spec \code{calc_model_ensemble()} records by default:
+#'   \code{list(cases_warmup = 2L, deaths_final = FALSE)}.
 #' @return The matrix with artifact columns set to \code{NA}.
 #' @noRd
 .mosaic_mask_central_for_scoring <- function(mat, chan, spec) {
-  if (is.null(spec)) spec <- list(cases_warmup = 2L, deaths_final = TRUE)
+  if (is.null(spec)) spec <- list(cases_warmup = 2L, deaths_final = FALSE)
   if (is.null(mat)) return(mat)
   if (is.null(dim(mat))) mat <- matrix(mat, nrow = 1L)
   nc <- ncol(mat)
@@ -1078,7 +1074,8 @@
 .mosaic_write_json <- function(obj, path, io, na = c("string", "null")) {
   na <- match.arg(na)
   # Define write function. digits = I(17) makes jsonlite write NA as the
-  # string "NA" by default; na = "null" writes JSON null (control.json).
+  # string "NA" by default; na = "null" writes JSON null (control.json,
+  # environment.json).
   write_func <- function(data, file) {
     jsonlite::write_json(data, file, pretty = TRUE, auto_unbox = TRUE,
                          digits = .MOSAIC_JSON_DIGITS, na = na)
@@ -1510,7 +1507,8 @@
     converged           = state$converged,
     convergence_history = state$convergence_history,
     batch_success_rates = state$batch_success_rates,
-    batch_sizes_used    = state$batch_sizes_used
+    batch_sizes_used    = state$batch_sizes_used,
+    first_worker_error  = state$first_worker_error
   )
   tryCatch(
     .mosaic_atomic_write(ckpt, checkpoint_file, saveRDS),
@@ -1885,6 +1883,7 @@
     state$batch_number        <- ckpt$batch_number        %||% state$batch_number
     state$batch_success_rates <- ckpt$batch_success_rates %||% numeric()
     state$batch_sizes_used    <- ckpt$batch_sizes_used    %||% integer()
+    state$first_worker_error  <- ckpt$first_worker_error
   } else {
     # Estimate batches from the shard COUNT (not the max-id watermark, which
     # over-counts when failed sims leave gaps).
@@ -1977,41 +1976,6 @@
                                          results = results)
 }
 
-#' Which Transmission Engine Produced a Run Directory?
-#'
-#' Classifies a persisted MOSAIC version string as having simulated with the
-#' Python \code{laser-cholera} engine or the pure-R engine. The cutover is
-#' v0.68.0: every earlier version called Python, every later one calls
-#' \code{run_simulation()} in R.
-#'
-#' This replaced a pair of helpers that compared two \emph{laser-cholera}
-#' versions across the v0.12 -> v0.13 deaths-likelihood-scale boundary. That
-#' comparison stopped meaning anything at the v0.68.0 cutover: its "current"
-#' operand was read from \code{importlib.metadata.version("laser-cholera")},
-#' i.e. whichever wheel happened to be installed, which no longer describes what
-#' simulated anything -- and once v0.69.0 dropped the wheel from
-#' \code{environment.yml} it would have been permanently absent, firing the
-#' guard's "SKIPPED" warning on every single resume. The hazard it guarded did
-#' not go away, though; it got larger. A change of engine is a superset of a
-#' change of deaths scale, and the MOSAIC version records it exactly, with no
-#' Python needed.
-#'
-#' Tolerant of suffixes ("0.68.0.9000", "0.67.0-dev"): each dotted component is
-#' reduced to its leading run of digits. Returns NA when the version cannot be
-#' parsed to at least major.minor.
-#'
-#' @param v A MOSAIC version string as recorded in \code{1_inputs/environment.json}.
-#' @return "python", "R", or NA_character_.
-#' @noRd
-.mosaic_run_engine <- function(v) {
-  if (is.null(v) || length(v) != 1L || is.na(v) || !nzchar(v)) return(NA_character_)
-  parts <- strsplit(as.character(v), "\\.")[[1]]
-  nums  <- suppressWarnings(as.integer(sub("^([0-9]+).*$", "\\1", parts)))
-  if (length(nums) < 2L || is.na(nums[1]) || is.na(nums[2])) return(NA_character_)
-  if (nums[1] > 0L || nums[2] >= 68L) "R" else "python"
-}
-
-
 #' R-side Likelihood Implementation Version
 #'
 #' Identifies the numeric behaviour of the R \code{calc_model_likelihood()}
@@ -2090,17 +2054,8 @@
 #' that implementation, so resume can refuse to pool incomparable likelihoods.
 #' The likelihood is computed in R by \code{calc_model_likelihood()} on the
 #' orchestrator, so \code{engine} is always \code{"R"} and the version is the R
-#' implementation tag.
-#'
-#' The \code{engine} field is retained rather than dropped because shards
-#' written by the removed Dask backend recorded \code{engine = "python"} with a
-#' laser-cholera version as their \code{impl_version}. Resume must still be able
-#' to read those and refuse to pool them with R-scored draws -- deleting the
-#' field would make an old shard indistinguishable from a current one.
-#'
-#' The function took an \code{lc_version} argument until v0.69.0. It never read
-#' it: C-1 reduced the body to a constant when scoring became R-only, leaving a
-#' parameter every caller filled and nothing consumed.
+#' implementation tag. Resume compares the descriptor whole, as recorded in
+#' \code{1_inputs/environment.json}, so both fields stay in it.
 #'
 #' @return list(engine, impl_version)
 #' @noRd
@@ -2136,14 +2091,13 @@
 #' Run directories written before v0.93.1 hold 15-significant-digit JSON, so a
 #' persisted file matching the incoming object at either precision passes.
 #'
-#' Also guards the transmission engine: resuming a run directory created before
-#' MOSAIC v0.68.0 is a hard error, because its shards came from the Python
-#' laser-cholera engine and pooling them with R-engine draws would produce a
-#' posterior from neither simulator. An R-engine run directory must also carry
-#' the current \code{engine_semantics} stamp
-#' (\code{.mosaic_engine_semantics_version()}); one without it, or with another
-#' value, was simulated by an engine that produces different trajectories and is
-#' refused. When \code{control} is supplied, the
+#' Also guards the transmission engine: a run directory's
+#' \code{1_inputs/environment.json} must carry the current
+#' \code{engine_semantics} stamp (\code{.mosaic_engine_semantics_version()}).
+#' One without it, or with another value, was simulated by an engine that
+#' produces different trajectories and is refused, and so is a directory that
+#' holds draws but no \code{environment.json}, whose engine cannot be
+#' identified. When \code{control} is supplied, the
 #' likelihood target (\code{control$likelihood}) is also compared, since it is
 #' not part of config.json/priors.json but changing it re-scores draws under a
 #' different target.
@@ -2248,62 +2202,28 @@
     }
   }
 
-  # Transmission-engine check: v0.68.0 replaced the Python laser-cholera engine
-  # with the pure-R one. The two agree statistically but not draw-for-draw, so
-  # resuming a Python-engine run directory here would pool shards from two
-  # different simulators into one posterior -- a posterior from neither.
-  #
-  # The discriminator is the MOSAIC version persisted in environment.json, not
-  # a laser-cholera version: the engine no longer has a version of its own that
-  # is separable from the package's. This also removes the last reason for this
-  # function to touch Python at all.
+  # Engine check: run_MOSAIC() stamps the engine semantics into environment.json
+  # before it writes any draw, so the stamp names the engine that simulated the
+  # draws on disk. A missing stamp (every run started before MOSAIC 0.100.0) or
+  # another one means run_simulation() now gives different trajectories for the
+  # same config and seed, and pooling the existing draws with new ones would mix
+  # two models. A directory holding draws but no environment.json cannot be
+  # attributed, so it is refused too; one with neither has nothing to pool.
   env_file <- file.path(dirs$inputs, "environment.json")
   persisted_env <- NULL
-  persisted_mosaic <- NA_character_
   if (file.exists(env_file)) {
-    persisted_env <- tryCatch(
-      jsonlite::fromJSON(env_file, simplifyVector = TRUE),
-      error = function(e) NULL
-    )
-    persisted_mosaic <- tryCatch(persisted_env$R$MOSAIC, error = function(e) NA_character_)
-    if (is.null(persisted_mosaic) || length(persisted_mosaic) != 1L)
-      persisted_mosaic <- NA_character_
-  }
-  persisted_engine <- .mosaic_run_engine(persisted_mosaic)
-
-  if (identical(persisted_engine, "python")) {
-    stop(sprintf(paste0(
-      "resume: this run directory was created by MOSAIC %s, which simulated with the Python ",
-      "laser-cholera engine. MOSAIC %s simulates in R (run_simulation()). The two engines agree ",
-      "statistically but not draw-for-draw, so pooling their shards in 2_calibration/samples/ ",
-      "would produce a posterior from neither. Start a fresh run in a new directory."),
-      persisted_mosaic, as.character(utils::packageVersion("MOSAIC"))), call. = FALSE)
-  } else if (is.na(persisted_engine)) {
-    # Surface a SKIPPED guard rather than passing silently -- this is the exact
-    # condition (no environment.json, or an unparseable version) under which an
-    # undetected engine change could mix simulators.
-    reason <- if (!file.exists(env_file))
-      "no 1_inputs/environment.json in this run directory"
-    else
-      "no parseable MOSAIC version recorded in 1_inputs/environment.json"
-    warning(sprintf(paste0(
-      "resume: the transmission-engine guard was SKIPPED (%s). If this run was started before ",
-      "MOSAIC v0.68.0 its shards came from the Python engine, and the resumed posterior would ",
-      "mix two simulators."), reason), call. = FALSE)
-  }
-
-  # Engine-semantics check: within the R engine, a release that changes what
-  # run_simulation() produces for a given config and seed makes shards from
-  # before and after it incomparable, even though the MOSAIC version test above
-  # classifies both as "R". A run directory written without the stamp was
-  # simulated before it existed, and therefore before the changes it marks.
-  if (identical(persisted_engine, "R")) {
+    persisted_env <- tryCatch(jsonlite::fromJSON(env_file, simplifyVector = TRUE),
+                              error = function(e) NULL)
     cur_sem  <- .mosaic_engine_semantics_version()
     pers_sem <- tryCatch(persisted_env$engine_semantics, error = function(e) NULL)
-    if (is.null(pers_sem) || length(pers_sem) != 1L || !identical(as.character(pers_sem), cur_sem)) {
-      pers_lab <- if (is.null(pers_sem) || length(pers_sem) != 1L)
-        "none recorded (the run predates the engine-semantics stamp)" else
-        sprintf("'%s'", as.character(pers_sem))
+    if (!is.character(pers_sem) || length(pers_sem) != 1L || !identical(pers_sem, cur_sem)) {
+      pers_lab <- if (is.null(persisted_env)) {
+        "unreadable 1_inputs/environment.json"
+      } else if (!is.character(pers_sem) || length(pers_sem) != 1L) {
+        "none recorded (the run predates the engine-semantics stamp)"
+      } else {
+        sprintf("'%s'", pers_sem)
+      }
       stop(sprintf(paste0(
         "resume: this run directory was simulated under different engine semantics ",
         "(persisted: %s; current: '%s'). run_simulation() now produces different ",
@@ -2312,37 +2232,36 @@
         "would mix two models. Start a fresh run in a new directory."),
         pers_lab, cur_sem), call. = FALSE)
     }
+  } else {
+    shards <- if (!is.null(dirs$cal_samples) && dir.exists(dirs$cal_samples))
+      list.files(dirs$cal_samples, pattern = "^sim_.*\\.parquet$") else character(0)
+    pooled <- !is.null(dirs$calibration) &&
+      file.exists(file.path(dirs$calibration, "samples.parquet"))
+    if (length(shards) > 0L || pooled) {
+      stop(paste0(
+        "resume: this run directory holds draws but no 1_inputs/environment.json, so the ",
+        "engine that simulated them cannot be identified, and pooling them with new draws ",
+        "could mix two models. Start a fresh run in a new directory."), call. = FALSE)
+    }
   }
 
   # Likelihood-value provenance: refuse to pool shards scored by a different
   # likelihood implementation than the current session would produce. The shard
   # files do not record provenance, so this comparison against the persisted
-  # environment.json is the only line of defence. Absent on pre-feature runs
-  # (skipped, like above).
-  #
-  # There used to be an allow-list here permitting a resume across two
-  # laser-cholera versions whose on-worker Python likelihood values were
-  # verified byte-identical. It went with the Dask backend: scoring is now
-  # always R-side, so the condition `engine == "python"` could never be true
-  # again and the branch was dead. Any run whose shards were scored in Python
-  # now fails this check outright, which is the correct outcome -- those
-  # likelihoods cannot be reproduced by the current code path.
+  # environment.json is the only line of defence. Skipped when none is recorded
+  # (no environment.json, which the engine check allows only without draws).
   persisted_prov <- tryCatch(persisted_env$likelihood_provenance, error = function(e) NULL)
   if (!is.null(persisted_prov)) {
     cur_prov <- .mosaic_likelihood_provenance()
     a <- serialize_obj(cur_prov); b <- serialize_obj(persisted_prov)
     if (!is.na(a) && !is.na(b) && !identical(a, b)) {
-      pers_engine <- persisted_prov$engine %||% "?"
-      extra <- if (identical(pers_engine, "python")) paste0(
-        " These shards were scored on-worker by the removed Python/Dask backend;",
-        " their likelihood values are not reproducible in R.") else ""
       stop(sprintf(paste0(
         "resume: likelihood provenance differs (persisted engine '%s' / impl '%s' vs current ",
         "engine '%s' / impl '%s'). The shards on disk were scored by a different likelihood ",
         "engine or implementation, so pooling them with new draws would mix incomparable ",
-        "likelihoods.%s Start a fresh run in a new directory."),
-        pers_engine, persisted_prov$impl_version %||% "?",
-        cur_prov$engine, cur_prov$impl_version, extra), call. = FALSE)
+        "likelihoods. Start a fresh run in a new directory."),
+        persisted_prov$engine %||% "?", persisted_prov$impl_version %||% "?",
+        cur_prov$engine, cur_prov$impl_version), call. = FALSE)
     }
   }
 
@@ -3695,6 +3614,105 @@
   unname(split(sim_ids, ceiling(seq_along(sim_ids) / size)))
 }
 
+#' A simulation failure, as a warning the batch runner records
+#'
+#' The calibration worker catches a failed parameter draw, engine run,
+#' likelihood or shard write and carries on, so the failure reached the caller
+#' only as a warning, and a PSOCK worker's warnings are discarded. Signalled
+#' with this class it is also recorded by \code{.mosaic_run_batch()} on either
+#' dispatch path (\code{.mosaic_failure_recorder()}), so a run in which every
+#' simulation fails can say why.
+#'
+#' @param ... Pasted into the message.
+#' @return A condition of class
+#'   \code{c("mosaic_sim_failure", "warning", "condition")}, without a call.
+#' @noRd
+.mosaic_sim_failure <- function(...) {
+  structure(class = c("mosaic_sim_failure", "warning", "condition"),
+            list(message = paste0(...), call = NULL))
+}
+
+#' Record the first simulation failure a batch task signals
+#'
+#' Wraps a task function so the message of the first
+#' \code{mosaic_sim_failure} warning it signals rides back on its value as
+#' attribute \code{"mosaic_error"}. The warning itself is not muffled. The
+#' wrapper's environment holds only \code{f} and has \code{globalenv()} as its
+#' parent, so it ships to a PSOCK worker as a small payload.
+#'
+#' @param f The task function (one argument).
+#' @return A one-argument function.
+#' @noRd
+.mosaic_failure_recorder <- function(f) {
+  rec <- function(x) {
+    first <- NULL
+    val <- withCallingHandlers(f(x), mosaic_sim_failure = function(w) {
+      if (is.null(first)) first <<- conditionMessage(w)
+    })
+    if (!is.null(first) && !is.null(val)) attr(val, "mosaic_error") <- first
+    val
+  }
+  environment(rec) <- list2env(list(f = f), parent = globalenv())
+  rec
+}
+
+#' The first failure recorded in a batch's results
+#'
+#' @param res The list \code{.mosaic_run_batch()} returns.
+#' @return The first \code{"mosaic_error"} message, in task order, or
+#'   \code{NULL} when no task recorded one.
+#' @noRd
+.mosaic_batch_first_failure <- function(res) {
+  for (r in res) {
+    e <- attr(r, "mosaic_error", exact = TRUE)
+    if (is.character(e) && length(e) && !is.na(e[1]) && nzchar(trimws(e[1]))) return(trimws(e[1]))
+  }
+  NULL
+}
+
+#' Stop an adaptive run in which no draw has a finite likelihood
+#'
+#' Checked before each adaptive batch. The convergence check needs two draws
+#' with a finite likelihood, so on a pool with none it is skipped, no history
+#' entry is made and the stopping rule can never be met: the run used to go on
+#' to \code{max_simulations_total}. Once \code{min_batches_adaptive} batches
+#' have run without a single finite likelihood, more simulations of the same
+#' setup will not form a posterior, so sampling stops with
+#' \code{state$sampling_failed = TRUE} and a log line quoting the first failure
+#' a worker recorded (\code{state$first_worker_error}). Post-calibration then
+#' writes the RED "no usable draws" status. Being decided from the batch count
+#' and the pool, the stop is the same on a resumed run.
+#'
+#' @param state Calibration state.
+#' @param pool_data The gate pool's data (\code{NULL} before any shard is read).
+#' @param control Merged control list.
+#' @return \code{state}; \code{state$sampling_failed} is \code{TRUE} when
+#'   sampling should stop.
+#' @noRd
+.mosaic_check_no_usable_draws <- function(state, pool_data, control) {
+  min_batches <- as.integer(control$calibration$min_batches_adaptive %||% 1L)
+  n_finite <- if (is.null(pool_data) || !NROW(pool_data)) 0L else sum(is.finite(pool_data$likelihood))
+  if (n_finite > 0L || state$batch_number < min_batches) return(state)
+  state$sampling_failed <- TRUE
+  log_warn(paste0("Sampling stopped after %d batches: none of the %s simulations has a finite likelihood, so ",
+                  "no posterior can be formed and more simulations of the same setup will not help. %s"),
+           as.integer(state$batch_number), .mosaic_fmt_count(state$total_sims_run),
+           .mosaic_first_failure_text(state$first_worker_error))
+  state
+}
+
+#' The run log's account of why simulations failed
+#'
+#' @param first_error \code{state$first_worker_error}, or \code{NULL}.
+#' @return One sentence.
+#' @noRd
+.mosaic_first_failure_text <- function(first_error) {
+  if (is.null(first_error))
+    return(paste0("No worker recorded an error: every simulation returned a non-finite likelihood (NA or -Inf); ",
+                  "check the scored observations and the likelihood settings."))
+  sprintf("First worker error: %s", first_error)
+}
+
 #' Run Simulation Batch (Sequential or Parallel)
 #'
 #' Abstraction layer that runs simulations either sequentially (lapply) or
@@ -3707,10 +3725,14 @@
 #' @param unit_runs Engine runs per task (\code{n_iterations}, times the shard
 #'   size for chunked tasks); scales the parallel idle timeout.
 #' @return List of success indicators from worker function; a task that raised
-#'   an R-level error on a worker is recorded as \code{FALSE}.
+#'   an R-level error on a worker, or whose worker died, is recorded as
+#'   \code{FALSE}. A task that failed, or whose simulations signalled a
+#'   \code{mosaic_sim_failure}, carries the first failure message as attribute
+#'   \code{"mosaic_error"} (\code{.mosaic_batch_first_failure()}).
 #' @noRd
 .mosaic_run_batch <- function(sim_ids, worker_func, cl, show_progress, unit_runs = 1L) {
   if (is.null(cl)) {
+    worker_func <- .mosaic_failure_recorder(worker_func)
     # Sequential execution
     if (isTRUE(show_progress)) {
       # Simple progress bar with block character (no color codes)
@@ -3735,10 +3757,8 @@
     # BLOCKING unserialize() that, on Linux, hangs the master FOREVER if a PSOCK
     # worker PROCESS dies mid-task -- an OOM kill, or any other fatal C-level
     # abort (an R-level error instead comes back as a try-error value, mapped
-    # to FALSE below). The embedded Python interpreter used to be the likeliest source
-    # of such an abort; the engine is pure R since v0.68.0, so OOM is now the
-    # realistic case, but a blocking gather is just as unrecoverable either way. Calibration runs 10,000s of sims
-    # per country, the highest-exposure parallel gather in the package, so route it
+    # to FALSE below). Calibration runs 10,000s of sims per country, the
+    # highest-exposure parallel gather in the package, so route it
     # through the same socketSelect()-timeout dispatch used by calc_model_ensemble()
     # (.mosaic_cluster_lapply_robust): a dead worker degrades on the survivors with
     # a warning; total silence past the idle timeout stop()s with a diagnostic
@@ -3750,6 +3770,7 @@
     # tiny payload (not the heavy run_MOSAIC frame) while still resolving
     # .run_sim_worker on the worker.
     environment(worker_func) <- globalenv()
+    worker_func <- .mosaic_failure_recorder(worker_func)
     idle_timeout <- .mosaic_calibration_idle_timeout(unit_runs)
     res <- .mosaic_cluster_lapply_robust(
       cl, sim_ids, worker_func,
@@ -3769,9 +3790,20 @@
     # A task function that threw on the worker is likewise a failed sim, but
     # both kinds are surfaced with their count and first error text so a
     # systematic worker-side failure is not reduced to "every sim failed".
+    # The FALSE carries that text, like a failure the task recorded itself.
     .mosaic_warn_dispatch_failures(res, "run_MOSAIC simulation batch")
-    lapply(res, function(r)
-      if (is.list(r) && (isTRUE(r$.mosaic_worker_died) || isTRUE(r$.mosaic_task_error))) FALSE else r)
+    lapply(res, function(r) {
+      if (!is.list(r)) return(r)
+      msg <- if (is.character(r$error) && length(r$error)) trimws(r$error[1]) else ""
+      if (!nzchar(msg)) msg <- "<no message>"
+      if (isTRUE(r$.mosaic_worker_died)) {
+        structure(FALSE, mosaic_error = paste("the worker process died:", msg))
+      } else if (isTRUE(r$.mosaic_task_error)) {
+        structure(FALSE, mosaic_error = msg)
+      } else {
+        r
+      }
+    })
   }
 }
 

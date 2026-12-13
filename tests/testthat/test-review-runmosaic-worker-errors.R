@@ -34,6 +34,45 @@ test_that("an R-level error in a parallel task is counted as a failed sim", {
     "disk full")
   expect_identical(unlist(out), c(TRUE, FALSE, TRUE))
   expect_identical(sum(unlist(out)), 2L)
+  expect_identical(MOSAIC:::.mosaic_batch_first_failure(out), "disk full")
+})
+
+test_that("the first failure a task signals reaches the batch result on both paths (SWE-3)", {
+  # A PSOCK worker's warnings are discarded, so when every simulation failed
+  # the run could not say why (2026-12 shelf review, SWE-3).
+  fail <- function(sim_id) {
+    if (sim_id >= 2L)
+      warning(structure(class = c("mosaic_sim_failure", "warning", "condition"),
+                        list(message = sprintf("engine failed for %d", sim_id), call = NULL)))
+    TRUE
+  }
+  msgs <- character()
+  seq_out <- withCallingHandlers(
+    MOSAIC:::.mosaic_run_batch(1:4, fail, cl = NULL, show_progress = FALSE),
+    warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  expect_identical(msgs, sprintf("engine failed for %d", 2:4))   # still warned, not muffled
+  expect_identical(unlist(seq_out), rep(TRUE, 4L))
+  expect_null(attr(seq_out[[1]], "mosaic_error"))
+  expect_identical(attr(seq_out[[3]], "mosaic_error"), "engine failed for 3")
+  expect_identical(MOSAIC:::.mosaic_batch_first_failure(seq_out), "engine failed for 2")
+  expect_null(MOSAIC:::.mosaic_batch_first_failure(list(TRUE, FALSE)))
+
+  .skip_if_no_psock_we()
+  cl <- parallel::makeCluster(2L, type = "PSOCK")
+  .wpids <- cluster_worker_pids(cl)
+  on.exit(stop_cluster_hard(cl, .wpids), add = TRUE)
+  parallel::clusterCall(cl, function(f) {
+    environment(f) <- globalenv()
+    assign(".run_sim_worker", f, envir = .GlobalEnv)
+    NULL
+  }, fail)
+  par_out <- MOSAIC:::.mosaic_run_batch(1:4, function(sim_id) .run_sim_worker(sim_id),
+                                        cl = cl, show_progress = FALSE)
+  expect_identical(unlist(par_out), rep(TRUE, 4L))
+  expect_identical(MOSAIC:::.mosaic_batch_first_failure(par_out), "engine failed for 2")
 })
 
 test_that("the calibration idle timeout scales with the engine runs per task", {

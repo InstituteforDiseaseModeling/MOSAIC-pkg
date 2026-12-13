@@ -434,30 +434,24 @@ plot_model_posteriors_detail <- function(quantiles_file,
     kl_divergence <- posterior_data$kl[1]
     param_description <- param_info$description
 
-    # Determine x-axis limits (use only finite values to prevent Inf/-Inf in limits)
-    all_samples <- c(prior_samples, retained_samples, best_samples)
-    finite_samples <- all_samples[is.finite(all_samples)]
-    x_range <- range(finite_samples)
+    # One x scale for the column: it covers every sample and every quantile the
+    # caterpillar panel draws, and the histogram bins tile it.
+    quantile_cols <- intersect(c("q0.025", "q0.25", "q0.5", "q0.75", "q0.975"), names(param_data))
+    x_scale <- .mosaic_detail_x_scale(c(prior_samples, retained_samples, best_samples,
+                                        unlist(prior_data[1L, quantile_cols], use.names = FALSE),
+                                        unlist(posterior_data[1L, quantile_cols], use.names = FALSE)))
+    if (is.null(x_scale)) return(NULL)
+    x_limits <- x_scale$limits
+    # Every panel uses these limits (on y in the flipped caterpillar panel), with
+    # scientific labels for tiny values. oob_keep: a bin edge that floating
+    # point puts a hair past a limit is still drawn.
+    axis_labels <- if (x_scale$tiny) scales::scientific else ggplot2::waiver()
+    x_axis <- ggplot2::scale_x_continuous(limits = x_limits, labels = axis_labels,
+                                          oob = scales::oob_keep)
+    y_axis <- ggplot2::scale_y_continuous(limits = x_limits, labels = axis_labels,
+                                          oob = scales::oob_keep)
 
-    # Detect tiny values (e.g., E_initial, I_initial with means ~10^-7)
-    # Use larger padding and scientific notation for better visualization
-    is_tiny <- x_range[2] < 0.001
-
-    if (is_tiny) {
-      # Tighter limits with more padding for visibility of tiny values
-      x_padding <- diff(x_range) * 0.30  # 30% padding for tiny values
-      x_limits <- c(
-        max(0, x_range[1] - x_padding),  # Don't go negative for proportions
-        x_range[2] + x_padding
-      )
-    } else {
-      # Normal padding for regular-scale values
-      x_padding <- diff(x_range) * 0.10
-      x_limits <- c(x_range[1] - x_padding, x_range[2] + x_padding)
-    }
-
-    # Create data frames (filter out invalid values AND values outside x_limits to prevent ggplot warnings)
-    # Values outside x_limits will be invisible anyway, so filter them out to avoid warnings
+    # The finite values (the limits span all of them).
     valid_prior_idx <- is.finite(prior_samples) &
                        prior_samples >= x_limits[1] &
                        prior_samples <= x_limits[2]
@@ -503,7 +497,7 @@ plot_model_posteriors_detail <- function(quantiles_file,
     p_prior <- ggplot2::ggplot() +
       ggplot2::geom_histogram(data = df_prior,
                     ggplot2::aes(x = x, y = ggplot2::after_stat(density)),
-                    bins = 50, fill = prior_color, alpha = 0.6, color = "white") +
+                    breaks = x_scale$breaks, fill = prior_color, alpha = 0.6, color = "white") +
       ggplot2::labs(title = "Prior Samples",
            subtitle = paste("n =", length(prior_samples)),
            x = NULL, y = "Density") +
@@ -517,21 +511,13 @@ plot_model_posteriors_detail <- function(quantiles_file,
         axis.title.y = ggplot2::element_text(size = 10)
       )
 
-    # Add appropriate x-scale (scientific notation for tiny values)
-    if (is_tiny) {
-      p_prior <- p_prior + ggplot2::scale_x_continuous(
-        limits = x_limits,
-        labels = scales::scientific
-      )
-    } else {
-      p_prior <- p_prior + ggplot2::scale_x_continuous(limits = x_limits)
-    }
+    p_prior <- p_prior + x_axis
 
     # Panel 2: all valid draws, unweighted
     p_retained <- ggplot2::ggplot() +
       ggplot2::geom_histogram(data = df_retained,
                     ggplot2::aes(x = x, y = ggplot2::after_stat(density)),
-                    bins = 50, fill = posterior_color, alpha = 0.4, color = "white") +
+                    breaks = x_scale$breaks, fill = posterior_color, alpha = 0.4, color = "white") +
       ggplot2::labs(title = "All Valid Draws (Unweighted)",
            subtitle = paste("n =", length(retained_samples)),
            x = NULL, y = "Density") +
@@ -545,21 +531,14 @@ plot_model_posteriors_detail <- function(quantiles_file,
         axis.title.y = ggplot2::element_text(size = 10)
       )
 
-    if (is_tiny) {
-      p_retained <- p_retained + ggplot2::scale_x_continuous(
-        limits = x_limits,
-        labels = scales::scientific
-      )
-    } else {
-      p_retained <- p_retained + ggplot2::scale_x_continuous(limits = x_limits)
-    }
+    p_retained <- p_retained + x_axis
 
     # Panel 3: the posterior over all valid draws (weight_all), when present
     if (!is.null(df_retained_weighted)) {
       p_retained_weighted <- ggplot2::ggplot() +
         ggplot2::geom_histogram(data = df_retained_weighted,
                       ggplot2::aes(x = x, y = ggplot2::after_stat(density), weight = w),
-                      bins = 50, fill = posterior_color, alpha = 0.5, color = "white") +
+                      breaks = x_scale$breaks, fill = posterior_color, alpha = 0.5, color = "white") +
         ggplot2::geom_density(data = df_retained_weighted,
                     ggplot2::aes(x = x, weight = w),
                     color = posterior_color, linewidth = 1.0, alpha = 0.6) +
@@ -567,15 +546,7 @@ plot_model_posteriors_detail <- function(quantiles_file,
              subtitle = paste("Posterior ESS =", round(ess_retained, 1)),
              x = NULL, y = "Density")
 
-      # Apply scale with scientific notation for tiny values
-      if (is_tiny) {
-        p_retained_weighted <- p_retained_weighted + ggplot2::scale_x_continuous(
-          limits = x_limits,
-          labels = scales::scientific
-        )
-      } else {
-        p_retained_weighted <- p_retained_weighted + ggplot2::scale_x_continuous(limits = x_limits)
-      }
+      p_retained_weighted <- p_retained_weighted + x_axis
 
       p_retained_weighted <- p_retained_weighted +
         ggplot2::theme_minimal() +
@@ -596,20 +567,12 @@ plot_model_posteriors_detail <- function(quantiles_file,
     p_best_unweighted <- ggplot2::ggplot() +
       ggplot2::geom_histogram(data = df_best,
                     ggplot2::aes(x = x, y = ggplot2::after_stat(density)),
-                    bins = 50, fill = posterior_color, alpha = 0.6, color = "white") +
+                    breaks = x_scale$breaks, fill = posterior_color, alpha = 0.6, color = "white") +
       ggplot2::labs(title = "Ensemble Members (Unweighted)",
            subtitle = paste("n =", length(best_samples)),
            x = NULL, y = "Density")
 
-    # Apply scale with scientific notation for tiny values
-    if (is_tiny) {
-      p_best_unweighted <- p_best_unweighted + ggplot2::scale_x_continuous(
-        limits = x_limits,
-        labels = scales::scientific
-      )
-    } else {
-      p_best_unweighted <- p_best_unweighted + ggplot2::scale_x_continuous(limits = x_limits)
-    }
+    p_best_unweighted <- p_best_unweighted + x_axis
 
     p_best_unweighted <- p_best_unweighted +
       ggplot2::theme_minimal() +
@@ -626,7 +589,7 @@ plot_model_posteriors_detail <- function(quantiles_file,
     p_best_weighted <- ggplot2::ggplot() +
       ggplot2::geom_histogram(data = df_best_weighted,
                     ggplot2::aes(x = x, y = ggplot2::after_stat(density), weight = w),
-                    bins = 50, fill = posterior_color, alpha = 0.8, color = "white") +
+                    breaks = x_scale$breaks, fill = posterior_color, alpha = 0.8, color = "white") +
       ggplot2::geom_density(data = df_best_weighted,
                   ggplot2::aes(x = x, weight = w),
                   color = posterior_color, linewidth = 1.2, alpha = 0.8) +
@@ -634,15 +597,7 @@ plot_model_posteriors_detail <- function(quantiles_file,
            subtitle = paste("Ensemble ESS =", round(ess_best, 1)),
            x = NULL, y = "Density")
 
-    # Apply scale with scientific notation for tiny values
-    if (is_tiny) {
-      p_best_weighted <- p_best_weighted + ggplot2::scale_x_continuous(
-        limits = x_limits,
-        labels = scales::scientific
-      )
-    } else {
-      p_best_weighted <- p_best_weighted + ggplot2::scale_x_continuous(limits = x_limits)
-    }
+    p_best_weighted <- p_best_weighted + x_axis
 
     p_best_weighted <- p_best_weighted +
       ggplot2::theme_minimal() +
@@ -681,23 +636,15 @@ plot_model_posteriors_detail <- function(quantiles_file,
     p_caterpillar <- ggplot2::ggplot(caterpillar_data, ggplot2::aes(x = distribution, y = median)) +
       ggplot2::geom_errorbar(ggplot2::aes(ymin = q2.75, ymax = q97.5),
                     width = 0.15, linewidth = 0.6,
-                    color = c(prior_color, posterior_color)) +
+                    color = c(prior_color, posterior_color), na.rm = TRUE) +
       ggplot2::geom_errorbar(ggplot2::aes(ymin = q25, ymax = q75),
                     width = 0.08, linewidth = 1.2,
-                    color = c(prior_color, posterior_color)) +
-      ggplot2::geom_point(size = 3, color = c(prior_color, posterior_color)) +
+                    color = c(prior_color, posterior_color), na.rm = TRUE) +
+      ggplot2::geom_point(size = 3, color = c(prior_color, posterior_color), na.rm = TRUE) +
       ggplot2::labs(title = "Quantiles",
            x = NULL, y = NULL)
 
-    # Apply scale with scientific notation for tiny values (y-axis for coord_flip)
-    if (is_tiny) {
-      p_caterpillar <- p_caterpillar + ggplot2::scale_y_continuous(
-        limits = x_limits,
-        labels = scales::scientific
-      )
-    } else {
-      p_caterpillar <- p_caterpillar + ggplot2::scale_y_continuous(limits = x_limits)
-    }
+    p_caterpillar <- p_caterpillar + y_axis
 
     p_caterpillar <- p_caterpillar +
       ggplot2::theme_minimal() +
@@ -724,15 +671,7 @@ plot_model_posteriors_detail <- function(quantiles_file,
            subtitle = .mosaic_detail_kl_subtitle(kl_divergence, ess_best),
            x = "Value", y = "Density")
 
-    # Apply scale with scientific notation for tiny values
-    if (is_tiny) {
-      p_distributions <- p_distributions + ggplot2::scale_x_continuous(
-        limits = x_limits,
-        labels = scales::scientific
-      )
-    } else {
-      p_distributions <- p_distributions + ggplot2::scale_x_continuous(limits = x_limits)
-    }
+    p_distributions <- p_distributions + x_axis
 
     p_distributions <- p_distributions +
       ggplot2::theme_minimal() +
@@ -834,15 +773,7 @@ plot_model_posteriors_detail <- function(quantiles_file,
                               }),
              x = "Value", y = "Density")
 
-      # Apply scale with scientific notation for tiny values
-      if (is_tiny) {
-        p_theoretical <- p_theoretical + ggplot2::scale_x_continuous(
-          limits = x_limits,
-          labels = scales::scientific
-        )
-      } else {
-        p_theoretical <- p_theoretical + ggplot2::scale_x_continuous(limits = x_limits)
-      }
+      p_theoretical <- p_theoretical + x_axis
 
       p_theoretical <- p_theoretical +
         ggplot2::theme_minimal() +
@@ -1175,6 +1106,27 @@ plot_model_posteriors_detail <- function(quantiles_file,
   }
 
   invisible(created_files)
+}
+
+# x scale of a detail figure's column of panels. The limits pad the range of the
+# finite values by 10%, or by 30% when they are tiny (largest magnitude under
+# 0.001, labelled in scientific notation); tiny values that are all
+# non-negative are proportions such as E_initial, so the padding stops at 0. A
+# single value is padded by that fraction of its magnitude (by 1 when it is 0).
+# The 51 breaks cut the limits into the 50 histogram bins, so no bin reaches
+# past the scale (ggplot2 drops such a bin, with a "Removed rows" warning). NULL
+# when no value is finite.
+.mosaic_detail_x_scale <- function(x) {
+  x <- x[is.finite(x)]
+  if (!length(x)) return(NULL)
+  r <- range(x)
+  tiny <- max(abs(r)) < 0.001
+  frac <- if (tiny) 0.30 else 0.10
+  pad <- frac * diff(r)
+  if (!(pad > 0)) pad <- if (r[1] != 0) frac * abs(r[1]) else 1
+  limits <- c(r[1] - pad, r[2] + pad)
+  if (tiny && r[1] >= 0) limits[1] <- max(0, limits[1])
+  list(limits = limits, breaks = seq(limits[1], limits[2], length.out = 51L), tiny = tiny)
 }
 
 # Subtitle of a detail figure's prior-vs-posterior panel: the KL, or why there is

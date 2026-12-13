@@ -73,8 +73,10 @@ attach_mosaic_env <- function(silent = FALSE) {
 
      if (!silent) cli::cli_alert_info("Attaching MOSAIC Python environment...")
 
-     # Set environment variable
-     Sys.setenv(RETICULATE_PYTHON = paths$norm)
+     # The environment's own bin/python, the interpreter .onLoad sets and
+     # use_condaenv() requests below. Its symlink target (python3.12) would make
+     # reticulate ignore that request with a warning.
+     Sys.setenv(RETICULATE_PYTHON = paths$exec)
 
      # Check if Python is already initialized
      if (reticulate::py_available(initialize = FALSE)) {

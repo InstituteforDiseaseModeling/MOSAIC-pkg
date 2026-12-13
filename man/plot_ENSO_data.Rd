@@ -20,7 +20,7 @@ plot. One of \code{"daily"}, \code{"weekly"}, or \code{"monthly"}.}
 A ggplot facet plot showing the time series of IOD, ENSO3, ENSO34, and ENSO4 over time. The plot includes:
 \itemize{
 \item A horizontal solid line at zero to indicate the neutral sea surface temperature anomaly.
-\item A vertical dashed line to indicate the current date, with the current date displayed as vertical text.
+\item A vertical solid line to indicate the current date, with the current date displayed as vertical text.
 \item Facets for each variable, allowing for easy comparison of IOD and ENSO regions.
 }
 }

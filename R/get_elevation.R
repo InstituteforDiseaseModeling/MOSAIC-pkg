@@ -72,18 +72,22 @@ get_elevation <- function(PATHS, iso_codes, method = "median") {
           dem_raster <- raster::raster(dem_filename)
 
           # Use exactextractr::exact_extract() for faster extraction within the country boundary
-          extracted_values <- exactextractr::exact_extract(dem_raster, country_shapefile)[[1]]
+          extracted <- exactextractr::exact_extract(dem_raster, country_shapefile)
+          extracted_values <- if (length(extracted)) extracted[[1]] else NULL
+
+          # Skip a country with no DEM value inside its boundary (a boundary
+          # outside the raster, or only missing cells): the mean or median of
+          # nothing is NaN or NA, not an elevation.
+          if (is.null(extracted_values) || !NROW(extracted_values) ||
+              !any(is.finite(extracted_values$value))) {
+               message(glue::glue("No elevation data available for {iso_code}. Skipping."))
+               next
+          }
 
           if (method == 'mean') {
                extracted_stat <- mean(extracted_values$value, na.rm=TRUE)
           } else {
                extracted_stat <- median(extracted_values$value, na.rm=TRUE)
-          }
-
-          # Check if any values were extracted
-          if (is.null(extracted_values) || length(extracted_values) == 0) {
-               message(glue::glue("No elevation data available for {iso_code}. Skipping."))
-               next
           }
 
           # Get the country name

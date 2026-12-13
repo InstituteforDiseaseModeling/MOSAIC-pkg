@@ -563,11 +563,9 @@
 #'   element so downstream scoring (R2/bias) can exclude these positions. Set to
 #'   \code{0L} to record "no cases warm-up mask".
 #' @param mask_final_deaths_step Logical. If \code{TRUE}, record that the FINAL
-#'   deaths timestep is a structural zero to exclude from scoring. That was true
-#'   of the laser-cholera engine (\code{reported_deaths} written at tick and
-#'   leading-trimmed, so the last slot was never written; laser-cholera issue #82).
-#'   Since v0.96.0 the R engine reports deaths on the same row as cases, and the
-#'   post-hoc death redraw fills the final column, so the default is \code{FALSE}.
+#'   deaths timestep is to be excluded from scoring. Default \code{FALSE}: the
+#'   engine reports deaths on the same row as cases, and the post-hoc death
+#'   redraw fills the final column, so the final step is a real value.
 #'   This value is NOT applied to any returned series here; it is recorded in the
 #'   returned \code{artifact_mask} element for downstream scoring.
 #' @param score_idx_cases,score_idx_deaths Integer (1-based). Per-channel scored
@@ -1127,11 +1125,9 @@ calc_model_ensemble <- function(config,
     # Workers load the same MOSAIC build as this parent (no hardcoded path).
     .parent_libs <- .libPaths()
     parallel::clusterExport(cl, ".parent_libs", envir = environment())
-    # The worker preamble is now just "load MOSAIC and pin threads". Before the
-    # R engine it also imported laser.cholera and parked the module in each
-    # worker's .GlobalEnv, which is why .mosaic_ensemble_sim_task() used to
-    # look for an `lc` binding there; the R engine is reached through
-    # run_simulation() from the loaded namespace, so there is nothing to preload.
+    # The worker preamble loads MOSAIC and pins threads; the engine is reached
+    # through run_simulation() from the loaded namespace, so there is nothing
+    # else to preload.
     parallel::clusterEvalQ(cl, {
       .libPaths(unique(c(.parent_libs, .libPaths())))
       library(MOSAIC)

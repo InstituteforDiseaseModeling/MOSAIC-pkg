@@ -113,8 +113,11 @@ test_that("one failed simulation does not cost its chunk-mates", {
     .package = "MOSAIC"
   )
 
-  ok <- MOSAIC:::.mosaic_run_simulation_chunk(
-    sim_ids = 1:6, dir_cal_samples = d, io = test_io())
+  # The error is signalled as a recorded failure, not dropped (SWE-3).
+  expect_warning(
+    ok <- MOSAIC:::.mosaic_run_simulation_chunk(
+      sim_ids = 1:6, dir_cal_samples = d, io = test_io()),
+    "Simulation 5 failed: engine blew up", class = "mosaic_sim_failure")
 
   expect_identical(ok, c(TRUE, TRUE, FALSE, TRUE, FALSE, TRUE))
   expect_identical(sum(ok), 4L)

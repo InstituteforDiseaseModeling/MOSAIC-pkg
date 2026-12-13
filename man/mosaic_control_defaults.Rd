@@ -28,7 +28,8 @@ that reaches it before the convergence status is green ends with the
 \item \code{batch_size_adaptive}: Simulations per batch until the minimum run length is
 met, and the fallback size afterwards (default: 500L)
 \item \code{max_batch_predictive}: Cap on each projected batch (default: 10000L)
-\item \code{min_batches_adaptive}: Minimum batches before any stop or projection (default: 5L)
+\item \code{min_batches_adaptive}: Minimum batches before any stop or projection (default: 5L).
+A run with no draw with a finite likelihood after this many batches stops there
 \item \code{min_draws}: Minimum draws before any stop or projection (default: 5000L)
 }
 Auto mode computes the convergence status (\code{\link{calc_convergence_status}})

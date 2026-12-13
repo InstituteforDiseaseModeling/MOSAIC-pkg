@@ -64,10 +64,7 @@ test_that("run_MOSAIC drives a full BFRS calibration on a stubbed simulation eng
   # ---- stubbed transmission engine -----------------------------------------
   # The seam is run_simulation() in the MOSAIC namespace: both the calibration
   # worker and .mosaic_ensemble_sim_task() reach the engine through it and
-  # nothing else, so one mocked binding covers the whole pipeline. (Before the
-  # R engine this test parked a fake Python module in .GlobalEnv$lc, which
-  # worked only because every call site duplicated the same
-  # `exists("lc", .GlobalEnv)` lookup.)
+  # nothing else, so one mocked binding covers the whole pipeline.
   #
   # Closure-captured counter proves the loop actually dispatched sims here.
   call_env <- new.env(parent = emptyenv())

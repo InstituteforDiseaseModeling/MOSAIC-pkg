@@ -90,19 +90,17 @@ restarted with \code{resume = FALSE};
 calibration mode (auto vs fixed) differ from those persisted in
 \code{1_inputs/} (each changes the draws or likelihood, making the pool
 incomparable);
-\item the run directory was created before MOSAIC v0.68.0, so its shards
-came from the Python \code{laser-cholera} engine rather than the R one
-(the two agree statistically but not draw-for-draw, so pooling them
-would give a posterior from neither simulator);
+\item the shards were simulated by another version of the transmission
+engine: \code{1_inputs/environment.json} lacks the current
+engine-semantics stamp (every run started before MOSAIC 0.100.0) or
+records another one, or the directory holds draws but no
+\code{environment.json} at all (pooling draws from two engines would
+mix two models);
 \item the likelihood-value provenance differs -- i.e. the existing shards
-were scored by a different likelihood engine or implementation than the
-current session would produce (an archived Python-scored shard, or an
-R likelihood-code change that altered values).
+were scored by a different likelihood implementation than the current
+session would produce (a likelihood change that altered values).
 }
-If the originating MOSAIC version cannot be determined (no
-\code{1_inputs/environment.json}, or an unparseable version) the engine
-check is skipped with a warning. Has no effect when no shards exist
-(equivalent to a fresh run).}
+Has no effect when no shards exist (equivalent to a fresh run).}
 
 \item{cluster}{Optional pre-built R parallel cluster. When provided, skips
 cluster creation and teardown, reusing existing workers. Useful for staged
@@ -140,7 +138,10 @@ Executes the full MOSAIC calibration workflow:
 stop when the sampling checks of the simulation-convergence status
 (\code{\link{calc_convergence_status}}; ensemble ESS, Monte Carlo error,
 k-hat) are green at two consecutive checks, or at
-\code{max_simulations_total}
+\code{max_simulations_total}, or once \code{min_batches_adaptive}
+batches have run without a single draw with a finite likelihood (the
+status is then RED, "Run failed: no usable draws", and the run log
+quotes the first error a worker recorded)
 \item The coarsened posterior over all draws and the ensemble members
 (\code{targets$posterior_weighting}; default \code{"bestfit"}), with the
 convergence status of those members
@@ -170,7 +171,8 @@ Results are organized in a structured directory tree under
 \itemize{
 \item \code{1_inputs/}: the inputs as the run used them:
 \code{config.json}, \code{priors.json}, \code{control.json},
-\code{environment.json} (package, R and system versions) and, when the
+\code{environment.json} (package, R and system versions, and git
+provenance; a value that could not be read is JSON null) and, when the
 travel-probability fit is in the model inputs, \code{mobility_tau_ci.csv}
 \item \code{2_calibration/samples.parquet}: every draw, with its
 parameters, likelihood, weights and ensemble flags (the per-batch shards

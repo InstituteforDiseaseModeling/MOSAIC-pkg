@@ -56,24 +56,24 @@
 #' Time-varying birth and mortality rate matrices.
 #'
 #' @param b_jt A matrix of birth rates with rows equal to length(location_name) and columns equal to the daily
-#'        sequence from date_start to date_stop.
+#'        sequence from date_start to date_stop. Values must be finite.
 #' @param d_jt A matrix of mortality rates with rows equal to length(location_name) and columns equal to the daily
-#'        sequence from date_start to date_stop.
+#'        sequence from date_start to date_stop. Values must be finite.
 #'
 #' ## Vaccination
 #' OCV dosing schedules, dose effectiveness, waning rates, and eligible
 #' source compartments.
 #'
-#' @param nu_1_jt A matrix of first-dose OCV vaccinations for each location and time step.
-#' @param nu_2_jt A matrix of second-dose OCV vaccinations for each location and time step.
+#' @param nu_1_jt A matrix of first-dose OCV vaccinations for each location and time step (finite, non-negative).
+#' @param nu_2_jt A matrix of second-dose OCV vaccinations for each location and time step (finite, non-negative).
 #' @param phi_1 Effectiveness of one dose of OCV (numeric in \[0, 1\]).
 #' @param phi_2 Effectiveness of two doses of OCV (numeric in \[0, 1\]).
 #' @param omega_1 Waning immunity rate for one dose (numeric >= 0).
 #' @param omega_2 Waning immunity rate for two doses (numeric >= 0).
 #' @param nu_jt_sources Character vector of compartment names eligible for first-dose vaccination
 #'        (default \code{c("S", "E", "Isym", "Iasym", "R")}). Must be a non-empty subset of
-#'        \code{c("S", "E", "Isym", "Iasym", "R")}. Passed to laser-cholera v0.12+ which draws
-#'        first doses proportionally from all listed compartments.
+#'        \code{c("S", "E", "Isym", "Iasym", "R")}, each named at most once. The engine draws
+#'        first doses proportionally from all listed compartments, in the order given.
 #'
 #' ## Infection dynamics
 #' Transition rates between SEIR compartments and the reported case fatality
@@ -143,8 +143,8 @@
 #' Location coordinates and the gravity-model mobility parameters governing
 #' between-location movement.
 #'
-#' @param longitude A numeric vector of longitudes for each location. Must be same length as location_name.
-#' @param latitude A numeric vector of latitudes for each location. Must be same length as location_name.
+#' @param longitude A numeric vector of longitudes for each location, in \[-180, 180\]. Must be same length as location_name.
+#' @param latitude A numeric vector of latitudes for each location, in \[-90, 90\]. Must be same length as location_name.
 #' @param mobility_omega Exponent weight for destination population in the gravity mobility model. Must be numeric and non-negative.
 #' @param mobility_gamma Exponent weight for distance decay in the gravity mobility model. Must be numeric and non-negative.
 #' @param tau_i Departure probability for each origin location (numeric vector of length(location_name) in \[0, 1\]).
@@ -159,15 +159,15 @@
 #'        length(location_name). If provided with beta_j0_tot, used to derive beta_j0_hum and beta_j0_env.
 #' @param beta_j0_hum Baseline human-to-human transmission rate (numeric vector of length(location_name)).
 #'        If beta_j0_tot and p_beta are provided, this will be validated against beta_j0_tot * p_beta.
-#' @param a_1_j Vector of sine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).
-#' @param a_2_j Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).
-#' @param b_1_j Vector of cosine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).
-#' @param b_2_j Vector of cosine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).
+#' @param a_1_j Vector of cosine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).
+#' @param a_2_j Vector of cosine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).
+#' @param b_1_j Vector of sine amplitude coefficients (1st harmonic) for each location. Numeric, length = length(location_name).
+#' @param b_2_j Vector of sine amplitude coefficients (2nd harmonic) for each location. Numeric, length = length(location_name).
 #' @param p Period of the seasonal forcing function. Scalar numeric > 0. Default is 365 for daily annual seasonality.
 #' @param alpha_1 FOI mixing exponent applied to the infectious term `(I/N)`
-#'        (numeric in (0, 1\]; 1 = well-mixed contacts). Dual-mode
-#'        (laser-cholera v0.16.0+): a scalar applied uniformly across patches,
-#'        or a per-location vector of length `length(location_name)`.
+#'        (numeric in (0, 1\]; 1 = well-mixed contacts). Dual-mode: a scalar
+#'        applied uniformly across patches, or a per-location vector of length
+#'        `length(location_name)`.
 #' @param alpha_2 Exponent on `N_jt` in the FOI denominator
 #'        (numeric in \[0, 1\]). `alpha_2 = 1` is frequency-dependent
 #'        transmission (FOI proportional to `I/N`); `alpha_2 = 0` is
@@ -214,8 +214,8 @@
 #' @param reported_deaths Matrix of daily reported cholera deaths. Must be integer. NA allowed.
 #'        nrow=length(location_name), ncol=length(t).
 #' @param epidemic_peaks Optional data.frame of observed epidemic peaks consumed by the
-#'        peak-timing / peak-magnitude shape terms in \code{calc_model_likelihood()} (R and
-#'        the Python port in laser-cholera). Must contain two character columns:
+#'        peak-timing / peak-magnitude shape terms in \code{calc_model_likelihood()}.
+#'        Must contain two character columns:
 #'        \code{iso_code} (matching entries in \code{location_name}) and \code{peak_date}
 #'        (ISO \code{YYYY-MM-DD} strings parseable by \code{as.Date}). NULL allowed; when
 #'        NULL the peak shape terms contribute 0 to the likelihood.
@@ -345,7 +345,7 @@ make_simulation_config <- function(output_file_path = NULL,
 
                               # Observation Processes
                               rho = NULL,
-                              rho_deaths = NULL,  # Death detection rate (laser-cholera#49)
+                              rho_deaths = NULL,  # Death detection rate
                               sigma = NULL,
                               # Case reporting parameters (surveillance PPV, regime-dependent)
                               chi_endemic = NULL,
@@ -417,14 +417,19 @@ make_simulation_config <- function(output_file_path = NULL,
                "a v0.96.0 `mu_jt` (see make_mu_jt()).", call. = FALSE)
      }
 
-     if (is.null(seed) || !is.numeric(seed) || length(seed) != 1 || seed <= 0 || seed %% 1 != 0) {
+     # Every check below tests .mosaic_finite_numeric() before comparing values,
+     # so an NA, a string or a vector given for a scalar is refused naming the
+     # field rather than failing inside R's own comparison ("missing value where
+     # TRUE/FALSE needed"). The checks refuse at least what the engine
+     # (sim_params()) refuses.
+     if (!.mosaic_finite_numeric(seed, 1L) || seed <= 0 || seed %% 1 != 0) {
           stop("'seed' must be provided as an integer scalar greater than zero.")
      }
 
      # Convert date_start and date_stop to Date objects if provided as character strings.
      if (is.character(date_start)) {
-          date_start_converted <- as.Date(date_start)
-          if (is.na(date_start_converted)) {
+          date_start_converted <- tryCatch(as.Date(date_start), error = function(e) as.Date(NA))
+          if (length(date_start_converted) != 1L || is.na(date_start_converted)) {
                stop("date_start is not in a valid date format. Expected 'YYYY-MM-DD'.")
           } else {
                date_start <- date_start_converted
@@ -432,8 +437,8 @@ make_simulation_config <- function(output_file_path = NULL,
      }
 
      if (is.character(date_stop)) {
-          date_stop_converted <- as.Date(date_stop)
-          if (is.na(date_stop_converted)) {
+          date_stop_converted <- tryCatch(as.Date(date_stop), error = function(e) as.Date(NA))
+          if (length(date_stop_converted) != 1L || is.na(date_stop_converted)) {
                stop("date_stop is not in a valid date format. Expected 'YYYY-MM-DD'.")
           } else {
                date_stop <- date_stop_converted
@@ -552,12 +557,17 @@ make_simulation_config <- function(output_file_path = NULL,
      }
 
      # Validate date formats.
-     if (!lubridate::is.Date(date_start) || !grepl("^\\d{4}-\\d{2}-\\d{2}$", as.character(date_start))) {
-          stop("date_start must be in the format 'YYYY-MM-DD'. Provided: ", date_start)
+     if (!lubridate::is.Date(date_start) || length(date_start) != 1L || is.na(date_start) ||
+         !grepl("^\\d{4}-\\d{2}-\\d{2}$", as.character(date_start))) {
+          stop("date_start must be in the format 'YYYY-MM-DD'. Provided: ", paste(date_start, collapse = ", "))
      }
 
-     if (!lubridate::is.Date(date_stop) || !grepl("^\\d{4}-\\d{2}-\\d{2}$", as.character(date_stop))) {
-          stop("date_stop must be in the format 'YYYY-MM-DD'. Provided: ", date_stop)
+     if (!lubridate::is.Date(date_stop) || length(date_stop) != 1L || is.na(date_stop) ||
+         !grepl("^\\d{4}-\\d{2}-\\d{2}$", as.character(date_stop))) {
+          stop("date_stop must be in the format 'YYYY-MM-DD'. Provided: ", paste(date_stop, collapse = ", "))
+     }
+     if (date_stop < date_start) {
+          stop("date_stop (", date_stop, ") precedes date_start (", date_start, ").")
      }
 
      t <- seq.Date(as.Date(date_start), as.Date(date_stop), by = "day")
@@ -574,8 +584,9 @@ make_simulation_config <- function(output_file_path = NULL,
           vec <- params[[v]]
 
           # Allow numeric or integer, but require all entries are whole numbers ≥ 0
-          if (!is.numeric(vec) || any(vec < 0) || any(vec != floor(vec))) {
-               stop(v, " must be numeric and integer-valued (no fractions).", call. = FALSE)
+          if (!.mosaic_finite_numeric(vec) || any(vec < 0) || any(vec != floor(vec))) {
+               stop(v, " must be numeric, finite, non-negative and integer-valued (no fractions).",
+                    call. = FALSE)
           }
 
           # Must match number of locations
@@ -601,7 +612,7 @@ make_simulation_config <- function(output_file_path = NULL,
                vec <- params[[v]]
 
                # Must be numeric with values in [0,1]
-               if (!is.numeric(vec) || any(vec < 0) || any(vec > 1)) {
+               if (!.mosaic_finite_numeric(vec) || any(vec < 0) || any(vec > 1)) {
                     stop(v, " must be numeric with values in [0,1].", call. = FALSE)
                }
 
@@ -672,6 +683,13 @@ make_simulation_config <- function(output_file_path = NULL,
      if (!is.matrix(d_jt) || nrow(d_jt) != length(location_name) || ncol(d_jt) != length(t)) {
           stop("d_jt must be a matrix with rows equal to length(location_name) and columns equal to the daily sequence from date_start to date_stop.")
      }
+     for (nm in c("b_jt", "d_jt")) {
+          bad <- .mosaic_bad_rows(params[[nm]], function(m) !is.finite(m))
+          if (length(bad)) {
+               stop("All values in ", nm, " must be finite numbers; they are not for location(s): ",
+                    paste(location_name[bad], collapse = ", "), ".")
+          }
+     }
 
      ## Vaccination validation.
      if (!is.matrix(nu_1_jt) || nrow(nu_1_jt) != length(location_name) || ncol(nu_1_jt) != length(t)) {
@@ -680,41 +698,49 @@ make_simulation_config <- function(output_file_path = NULL,
      if (!is.matrix(nu_2_jt) || nrow(nu_2_jt) != length(location_name) || ncol(nu_2_jt) != length(t)) {
           stop("nu_2_jt must be a matrix with rows equal to length(location_name) and columns equal to the daily sequence from date_start to date_stop.")
      }
+     for (nm in c("nu_1_jt", "nu_2_jt")) {
+          bad <- .mosaic_bad_rows(params[[nm]], function(m) !is.finite(m) | m < 0)
+          if (length(bad)) {
+               stop("All values in ", nm, " must be finite, non-negative dose counts; they are not for ",
+                    "location(s): ", paste(location_name[bad], collapse = ", "), ".")
+          }
+     }
 
-     if (!is.numeric(phi_1) || phi_1 < 0 || phi_1 > 1) {
-          stop("phi_1 must be numeric and within the range [0, 1].")
+     if (!.mosaic_finite_numeric(phi_1, 1L) || phi_1 < 0 || phi_1 > 1) {
+          stop("phi_1 must be numeric and within the range [0, 1] (a single finite value).")
      }
-     if (!is.numeric(phi_2) || phi_2 < 0 || phi_2 > 1) {
-          stop("phi_2 must be numeric and within the range [0, 1].")
+     if (!.mosaic_finite_numeric(phi_2, 1L) || phi_2 < 0 || phi_2 > 1) {
+          stop("phi_2 must be numeric and within the range [0, 1] (a single finite value).")
      }
 
-     if (!is.numeric(omega_1) || omega_1 < 0) {
-          stop("omega_1 must be a numeric scalar greater than or equal to zero.")
+     if (!.mosaic_finite_numeric(omega_1, 1L) || omega_1 < 0) {
+          stop("omega_1 must be a numeric scalar greater than or equal to zero (and finite).")
      }
-     if (!is.numeric(omega_2) || omega_2 < 0) {
-          stop("omega_2 must be a numeric scalar greater than or equal to zero.")
+     if (!.mosaic_finite_numeric(omega_2, 1L) || omega_2 < 0) {
+          stop("omega_2 must be a numeric scalar greater than or equal to zero (and finite).")
      }
 
      valid_sources <- c("S", "E", "Isym", "Iasym", "R")
-     if (!is.character(nu_jt_sources) || length(nu_jt_sources) < 1 || !all(nu_jt_sources %in% valid_sources)) {
+     if (!is.character(nu_jt_sources) || length(nu_jt_sources) < 1 || !all(nu_jt_sources %in% valid_sources) ||
+         anyDuplicated(nu_jt_sources) > 0L) {
           stop(paste0("nu_jt_sources must be a non-empty character vector with entries from: ",
-                      paste(valid_sources, collapse = ", "), "."))
+                      paste(valid_sources, collapse = ", "), ", each at most once."))
      }
 
      ## Infection dynamics validation.
-     if (!is.numeric(iota) || length(iota) != 1 || iota <= 0) {
-          stop("iota must be a numeric scalar greater than zero.")
+     if (!.mosaic_finite_numeric(iota, 1L) || iota <= 0) {
+          stop("iota must be a numeric scalar greater than zero (and finite).")
      }
 
-     if (!is.numeric(gamma_1) || gamma_1 < 0) {
-          stop("gamma_1 must be a numeric scalar greater than or equal to zero.")
+     if (!.mosaic_finite_numeric(gamma_1, 1L) || gamma_1 < 0) {
+          stop("gamma_1 must be a numeric scalar greater than or equal to zero (and finite).")
      }
-     if (!is.numeric(gamma_2) || gamma_2 < 0) {
-          stop("gamma_2 must be a numeric scalar greater than or equal to zero.")
+     if (!.mosaic_finite_numeric(gamma_2, 1L) || gamma_2 < 0) {
+          stop("gamma_2 must be a numeric scalar greater than or equal to zero (and finite).")
      }
 
-     if (!is.numeric(epsilon) || epsilon < 0) {
-          stop("epsilon must be a numeric scalar greater than or equal to zero.")
+     if (!.mosaic_finite_numeric(epsilon, 1L) || epsilon < 0) {
+          stop("epsilon must be a numeric scalar greater than or equal to zero (and finite).")
      }
 
      # Reported case fatality ratio by location and day (v0.96.0). A scalar or a
@@ -743,23 +769,23 @@ make_simulation_config <- function(output_file_path = NULL,
      params$mu_jt <- mu_jt
 
      # Observation Processes validation.
-     if (!is.numeric(rho) || rho < 0 || rho > 1) {
+     if (!.mosaic_finite_numeric(rho, 1L) || rho < 0 || rho > 1) {
           stop("rho must be a numeric scalar between 0 and 1.")
      }
-     if (!is.null(rho_deaths) && (!is.numeric(rho_deaths) || rho_deaths < 0 || rho_deaths > 1)) {
+     if (!.mosaic_finite_numeric(rho_deaths, 1L) || rho_deaths < 0 || rho_deaths > 1) {
           stop("rho_deaths must be a numeric scalar between 0 and 1.")
      }
      if (rho_deaths == 0 && any(mu_jt > 0)) {
           stop("rho_deaths is 0, so no death is ever reported, yet mu_jt asks for a positive reported CFR.")
      }
-     if (!is.numeric(sigma) || sigma < 0 || sigma > 1) {
+     if (!.mosaic_finite_numeric(sigma, 1L) || sigma < 0 || sigma > 1) {
           stop("sigma must be a numeric scalar between 0 and 1.")
      }
      # Case reporting parameters validation
-     if (!is.numeric(chi_endemic) || chi_endemic <= 0 || chi_endemic > 1) {
+     if (!.mosaic_finite_numeric(chi_endemic, 1L) || chi_endemic <= 0 || chi_endemic > 1) {
           stop("chi_endemic must be a numeric scalar in (0, 1].")
      }
-     if (!is.numeric(chi_epidemic) || chi_epidemic <= 0 || chi_epidemic > 1) {
+     if (!.mosaic_finite_numeric(chi_epidemic, 1L) || chi_epidemic <= 0 || chi_epidemic > 1) {
           stop("chi_epidemic must be a numeric scalar in (0, 1].")
      }
      # The engine's per-onset fatality probability must stay below 1.
@@ -771,11 +797,9 @@ make_simulation_config <- function(output_file_path = NULL,
                                    "reporting parameters."), p_max))
           }
      }
-     if (!is.null(epidemic_threshold) &&
-         (!is.numeric(epidemic_threshold) ||
-          !(length(epidemic_threshold) == 1L || length(epidemic_threshold) == length(location_name)) ||
-          any(epidemic_threshold < 0) || any(epidemic_threshold > 1))) {
-          stop("epidemic_threshold must be NULL or numeric with all values in [0, 1], either a scalar or a vector of length equal to location_name.")
+     if (!.mosaic_finite_numeric(epidemic_threshold, c(1L, length(location_name))) ||
+         any(epidemic_threshold < 0) || any(epidemic_threshold > 1)) {
+          stop("epidemic_threshold must be numeric with all values in [0, 1], either a scalar or a vector of length equal to location_name.")
      }
      # The engine reads the case lag as one whole number of days.
      if (!is.numeric(delta_reporting_cases) || length(delta_reporting_cases) != 1L ||
@@ -787,18 +811,28 @@ make_simulation_config <- function(output_file_path = NULL,
      # Force of Infection (human-to-human).
      
      # Validate beta_j0_tot and p_beta if provided (they are optional)
+     nL <- length(location_name)
      if (!is.null(beta_j0_tot)) {
-          if (!is.numeric(beta_j0_tot) || any(beta_j0_tot < 0) || length(beta_j0_tot) != length(location_name)) {
+          if (!.mosaic_finite_numeric(beta_j0_tot, nL) || any(beta_j0_tot < 0)) {
                stop("beta_j0_tot must be a numeric vector of length equal to location_name and values greater than or equal to zero.")
           }
      }
      
      if (!is.null(p_beta)) {
-          if (!is.numeric(p_beta) || any(p_beta < 0 | p_beta > 1) || length(p_beta) != length(location_name)) {
+          if (!.mosaic_finite_numeric(p_beta, nL) || any(p_beta < 0 | p_beta > 1)) {
                stop("p_beta must be a numeric vector of length equal to location_name with values between 0 and 1.")
           }
      }
-     
+
+     # beta_j0_hum and beta_j0_env are always required, and are checked before
+     # their relationship to beta_j0_tot and p_beta is.
+     if (!.mosaic_finite_numeric(beta_j0_hum, nL) || any(beta_j0_hum < 0)) {
+          stop("beta_j0_hum must be a numeric vector of length equal to location_name and values greater than or equal to zero.")
+     }
+     if (!.mosaic_finite_numeric(beta_j0_env, nL) || any(beta_j0_env < 0)) {
+          stop("beta_j0_env must be a numeric vector of length equal to location_name and values greater than or equal to zero.")
+     }
+
      # If both beta_j0_tot and p_beta are provided, validate the mathematical relationship
      if (!is.null(beta_j0_tot) && !is.null(p_beta)) {
           # Check beta_j0_hum relationship
@@ -821,41 +855,29 @@ make_simulation_config <- function(output_file_path = NULL,
           }
      }
      
-     # beta_j0_hum and beta_j0_env are always required
-     if (!is.numeric(beta_j0_hum) || any(beta_j0_hum < 0) || length(beta_j0_hum) != length(location_name)) {
-          stop("beta_j0_hum must be a numeric vector of length equal to location_name and values greater than or equal to zero.")
+     for (nm in c("a_1_j", "a_2_j", "b_1_j", "b_2_j")) {
+          if (!.mosaic_finite_numeric(params[[nm]], nL)) {
+               stop(nm, " must be a numeric vector of length equal to location_name (finite values).")
+          }
      }
-
-     if (!is.numeric(a_1_j) || length(a_1_j) != length(location_name)) {
-          stop("a_1_j must be a numeric vector of length equal to location_name.")
-     }
-     if (!is.numeric(a_2_j) || length(a_2_j) != length(location_name)) {
-          stop("a_2_j must be a numeric vector of length equal to location_name.")
-     }
-     if (!is.numeric(b_1_j) || length(b_1_j) != length(location_name)) {
-          stop("b_1_j must be a numeric vector of length equal to location_name.")
-     }
-     if (!is.numeric(b_2_j) || length(b_2_j) != length(location_name)) {
-          stop("b_2_j must be a numeric vector of length equal to location_name.")
-     }
-     if (!is.numeric(p) || length(p) != 1 || p <= 0) {
+     if (!.mosaic_finite_numeric(p, 1L) || p <= 0) {
           stop("p must be a numeric scalar greater than zero.")
      }
 
      # Gravity mobility parameters.
-     if (!is.numeric(longitude) || length(longitude) != length(location_name)) {
-          stop("longitude must be a numeric vector of length equal to location_name.")
+     if (!.mosaic_finite_numeric(longitude, nL) || any(abs(longitude) > 180)) {
+          stop("longitude must be a numeric vector of length equal to location_name with values in [-180, 180].")
      }
-     if (!is.numeric(latitude) || length(latitude) != length(location_name)) {
-          stop("latitude must be a numeric vector of length equal to location_name.")
+     if (!.mosaic_finite_numeric(latitude, nL) || any(abs(latitude) > 90)) {
+          stop("latitude must be a numeric vector of length equal to location_name with values in [-90, 90].")
      }
-     if (!is.numeric(mobility_omega) || length(mobility_omega) != 1 || mobility_omega < 0) {
+     if (!.mosaic_finite_numeric(mobility_omega, 1L) || mobility_omega < 0) {
           stop("mobility_omega must be a numeric scalar greater than or equal to zero.")
      }
-     if (!is.numeric(mobility_gamma) || length(mobility_gamma) != 1 || mobility_gamma < 0) {
+     if (!.mosaic_finite_numeric(mobility_gamma, 1L) || mobility_gamma < 0) {
           stop("mobility_gamma must be a numeric scalar greater than or equal to zero.")
      }
-     if (!is.numeric(tau_i) || any(tau_i < 0 | tau_i > 1) || length(tau_i) != length(location_name)) {
+     if (!.mosaic_finite_numeric(tau_i, nL) || any(tau_i < 0 | tau_i > 1)) {
           stop("tau_i must be a numeric vector of length equal to location_name and values between 0 and 1.")
      }
      # alpha_1 is dual-mode: a global scalar OR a per-location vector of
@@ -864,9 +886,7 @@ make_simulation_config <- function(output_file_path = NULL,
      # alpha_2 is a single global scalar: sim_params() reads it with .sim_scalar(),
      # which rejects any other length. Ranges match the engine: alpha_1 in (0, 1]
      # (strict > 0 -- 0 collapses the I-dependence to a constant), alpha_2 in [0, 1].
-     if (!is.numeric(alpha_1) ||
-         !(length(alpha_1) == 1L || length(alpha_1) == length(location_name)) ||
-         any(alpha_1 <= 0 | alpha_1 > 1)) {
+     if (!.mosaic_finite_numeric(alpha_1, c(1L, nL)) || any(alpha_1 <= 0 | alpha_1 > 1)) {
           stop("alpha_1 must be numeric in (0, 1], either a scalar or a vector of length equal to location_name.")
      }
      if (!is.numeric(alpha_2) || length(alpha_2) != 1L || is.na(alpha_2) ||
@@ -875,10 +895,7 @@ make_simulation_config <- function(output_file_path = NULL,
      }
 
      # Force of Infection (environment-to-human).
-     if (!is.numeric(beta_j0_env) || any(beta_j0_env < 0) || length(beta_j0_env) != length(location_name)) {
-          stop("beta_j0_env must be a numeric vector of length equal to location_name and values greater than or equal to zero.")
-     }
-     if (!is.numeric(theta_j) || any(theta_j < 0 | theta_j > 1) || length(theta_j) != length(location_name)) {
+     if (!.mosaic_finite_numeric(theta_j, nL) || any(theta_j < 0 | theta_j > 1)) {
           stop("theta_j must be a numeric vector of length equal to location_name and values between 0 and 1.")
      }
      if (!is.matrix(psi_jt) || nrow(psi_jt) != length(location_name) || ncol(psi_jt) != length(t)) {
@@ -900,44 +917,44 @@ make_simulation_config <- function(output_file_path = NULL,
                "run one whose mean is 0. To switch off environmental transmission at a location, set ",
                "its beta_j0_env to 0 and keep psi_jt positive.")
      }
-     if (!is.numeric(psi_star_a) || any(psi_star_a <= 0) || length(psi_star_a) != length(location_name)) {
+     if (!.mosaic_finite_numeric(psi_star_a, nL) || any(psi_star_a <= 0)) {
           stop("psi_star_a must be a numeric vector of length equal to location_name with values greater than zero.")
      }
-     if (!is.numeric(psi_star_b) || length(psi_star_b) != length(location_name)) {
-          stop("psi_star_b must be a numeric vector of length equal to location_name.")
+     if (!.mosaic_finite_numeric(psi_star_b, nL)) {
+          stop("psi_star_b must be a numeric vector of length equal to location_name (finite values).")
      }
-     if (!is.numeric(psi_star_z) || any(psi_star_z <= 0 | psi_star_z > 1) || length(psi_star_z) != length(location_name)) {
+     if (!.mosaic_finite_numeric(psi_star_z, nL) || any(psi_star_z <= 0 | psi_star_z > 1)) {
           stop("psi_star_z must be a numeric vector of length equal to location_name with values in (0, 1].")
      }
-     if (!is.numeric(psi_star_k) || length(psi_star_k) != length(location_name)) {
-          stop("psi_star_k must be a numeric vector of length equal to location_name.")
+     if (!.mosaic_finite_numeric(psi_star_k, nL)) {
+          stop("psi_star_k must be a numeric vector of length equal to location_name (finite values).")
      }
-     if (!is.numeric(zeta_1) || zeta_1 <= 0) {
-          stop("zeta_1 must be a numeric scalar greater than zero.")
+     if (!.mosaic_finite_numeric(zeta_1, 1L) || zeta_1 <= 0) {
+          stop("zeta_1 must be a numeric scalar greater than zero (and finite).")
      }
-     if (!is.numeric(zeta_2) || zeta_2 <= 0) {
-          stop("zeta_2 must be a numeric scalar greater than zero.")
+     if (!.mosaic_finite_numeric(zeta_2, 1L) || zeta_2 <= 0) {
+          stop("zeta_2 must be a numeric scalar greater than zero (and finite).")
      }
 
-     if (!is.numeric(kappa) || kappa <= 0) {
-          stop("kappa must be a numeric scalar greater than zero.")
+     if (!.mosaic_finite_numeric(kappa, 1L) || kappa <= 0) {
+          stop("kappa must be a numeric scalar greater than zero (and finite).")
      }
 
      # Environmental decay parameter validation.
-     if (!is.numeric(decay_days_short) || decay_days_short <= 0) {
-          stop("decay_days_short must be a numeric scalar greater than zero.")
+     if (!.mosaic_finite_numeric(decay_days_short, 1L) || decay_days_short <= 0) {
+          stop("decay_days_short must be a numeric scalar greater than zero (and finite).")
      }
-     if (!is.numeric(decay_days_long) || decay_days_long <= 0) {
-          stop("decay_days_long must be a numeric scalar greater than zero.")
+     if (!.mosaic_finite_numeric(decay_days_long, 1L) || decay_days_long <= 0) {
+          stop("decay_days_long must be a numeric scalar greater than zero (and finite).")
      }
      if (decay_days_short >= decay_days_long) {
           stop("decay_days_short must be less than decay_days_long.")
      }
-     if (!is.numeric(decay_shape_1) || decay_shape_1 <= 0) {
-          stop("decay_shape_1 must be a numeric scalar greater than zero.")
+     if (!.mosaic_finite_numeric(decay_shape_1, 1L) || decay_shape_1 <= 0) {
+          stop("decay_shape_1 must be a numeric scalar greater than zero (and finite).")
      }
-     if (!is.numeric(decay_shape_2) || decay_shape_2 <= 0) {
-          stop("decay_shape_2 must be a numeric scalar greater than zero.")
+     if (!.mosaic_finite_numeric(decay_shape_2, 1L) || decay_shape_2 <= 0) {
+          stop("decay_shape_2 must be a numeric scalar greater than zero (and finite).")
      }
 
      ## Reported data checks
@@ -946,7 +963,8 @@ make_simulation_config <- function(output_file_path = NULL,
           stop("reported_cases must be a matrix with rows = length(location_name) and columns = length(t).")
      }
      not_na_rc <- !is.na(reported_cases)
-     if (any(reported_cases[not_na_rc] != floor(reported_cases[not_na_rc]))) {
+     if ((any(not_na_rc) && !is.numeric(reported_cases)) ||
+         any(reported_cases[not_na_rc] != floor(reported_cases[not_na_rc]))) {
           stop("reported_cases must be integer (NA allowed).")
      }
 
@@ -954,14 +972,14 @@ make_simulation_config <- function(output_file_path = NULL,
           stop("reported_deaths must be a matrix with rows = length(location_name) and columns = length(t).")
      }
      not_na_rd <- !is.na(reported_deaths)
-     if (any(reported_deaths[not_na_rd] != floor(reported_deaths[not_na_rd]))) {
+     if ((any(not_na_rd) && !is.numeric(reported_deaths)) ||
+         any(reported_deaths[not_na_rd] != floor(reported_deaths[not_na_rd]))) {
           stop("reported_deaths must be integer (NA allowed).")
      }
 
      # epidemic_peaks: optional 2-column data.frame keyed on iso_code + peak_date.
-     # Consumed by the peak shape terms of calc_model_likelihood() (R + Python port,
-     # laser-cholera#47). Stored as character columns so the structure survives JSON
-     # round-tripping unchanged.
+     # Consumed by the peak shape terms of calc_model_likelihood(). Stored as
+     # character columns so the structure survives JSON round-tripping unchanged.
      if (!is.null(epidemic_peaks)) {
           if (!is.data.frame(epidemic_peaks)) {
                stop("epidemic_peaks must be a data.frame with columns 'iso_code' and 'peak_date'.")
@@ -1059,4 +1077,18 @@ make_simulation_config <- function(output_file_path = NULL,
      message("simulation config returned as list object (no file written as output).")
      return(params)
 
+}
+
+# TRUE for a numeric vector with one of the lengths in `len` (any non-zero
+# length when NULL) whose values are all finite. make_simulation_config() tests
+# it before comparing values, so a bad value is refused naming its field.
+.mosaic_finite_numeric <- function(x, len = NULL) {
+     is.numeric(x) && length(x) > 0L && (is.null(len) || length(x) %in% len) && all(is.finite(x))
+}
+
+# Rows (locations) of a numeric matrix where `bad(m)` is TRUE anywhere; every
+# row when the matrix is not numeric.
+.mosaic_bad_rows <- function(m, bad) {
+     if (!is.numeric(m)) return(seq_len(nrow(m)))
+     which(rowSums(bad(m)) > 0)
 }

@@ -189,8 +189,9 @@ get_location_config <- function(iso, config = NULL) {
           }
      }
 
-     # Filter epidemic_peaks to the selected ISO codes. laser-cholera v0.13+
-     # asserts every iso_code in epidemic_peaks appears in location_name.
+     # Filter epidemic_peaks to the selected ISO codes and the config window:
+     # make_simulation_config() refuses a peak whose iso_code is not in
+     # location_name.
      if (!is.null(out$epidemic_peaks) && nrow(out$epidemic_peaks) > 0L) {
           out$epidemic_peaks <- .filter_epidemic_peaks(
                peaks          = out$epidemic_peaks,
@@ -201,10 +202,9 @@ get_location_config <- function(iso, config = NULL) {
      }
 
      # Drop an empty (0-row) epidemic_peaks. A 0-row frame -- e.g. a no-peak
-     # location, or a filter that matched nothing -- JSON-round-trips to a
-     # worker WITHOUT its iso_code column, crashing laser-cholera params.py:303
-     # (`.iso_code` on a column-less DataFrame, "object has no attribute
-     # 'iso_code'"). Nulling it makes the engine skip the epidemic_peaks block.
+     # location, or a filter that matched nothing -- JSON-round-trips as `[]`,
+     # without its iso_code and peak_date columns, which make_simulation_config()
+     # refuses. NULL means no peaks: the peak shape terms contribute 0.
      if (!is.null(out$epidemic_peaks) && NROW(out$epidemic_peaks) == 0L) {
           out$epidemic_peaks <- NULL
      }
