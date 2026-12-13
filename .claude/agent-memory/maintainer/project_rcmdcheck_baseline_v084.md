@@ -37,7 +37,7 @@ claim.
 **Build facts (measured):** tarball 12,653,981 B / 31.7 MB extracted, 44 s from a clean export.
 `inst/extdata` 14.4 MB, `tests/` 7.4 MB (5.68 of it `replay_full_length.rds`, which does ship),
 `inst/bench` 1.1 MB — **`inst/bench` is not `.Rbuildignore`d so the manual, non-asserting
-benchmark harness installs into every user library.**
+benchmark harness installs into every user library.** (Fixed in 2.0.0: `^inst/bench$` is in `.Rbuildignore`.)
 
 **`R CMD build .` cannot run in the working tree.** `R CMD build` copies the package dir
 *before* applying `.Rbuildignore`, and the tree is ~12 GB (`claude/` 4.6 G, `local/` 5.8 G,

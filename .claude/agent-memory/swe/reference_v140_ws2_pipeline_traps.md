@@ -23,7 +23,7 @@ Traps found wiring the 1.4.0 convergence status into run_MOSAIC (branch feat/v1.
   fell back to fixed 500-draw batches (290 checks to 150k). Now an in-memory pool
   (`.mosaic_gate_pool_update()`, new shards only; seeded once on resume) and geometric fallback growth of
   0.25 x N (`.mosaic_projected_batch_size()`): ~1.5 s per check at 150k x 46 params, 21 checks after the
-  minimum run. `calc_bookend_batch_size()` kept its old signature (export change needs user approval) and is
-  deprecated, never called by run_MOSAIC.
+  minimum run. `calc_bookend_batch_size()` kept its old signature (export change needs user approval) and was
+  deprecated, never called by run_MOSAIC; 2.0.0 removed it.
 - Gate replay harness: claude/plan_convergence/ws2_replay.R drives the real `.mosaic_next_batch_size()` +
   `.mosaic_convergence_check_update_state(results = prefix, log = FALSE)` offline. Related: [[v140-ws1-statistical-core]].
