@@ -21,7 +21,15 @@
 #'     \eqn{W/N} rather than the absolute reservoir \eqn{W} (v0.89.0);
 #'   \item each symptomatic onset's fate is drawn at onset from the reported
 #'     CFR \code{mu_jt}, and deaths are reported on the case lag
-#'     (\code{delta_reporting_deaths} is not used) (v0.96.0).
+#'     (\code{delta_reporting_deaths} is not used) (v0.96.0);
+#'   \item the result channel \code{beta_jt_human} and the spatial hazard
+#'     carry the human transmission rate the engine applied,
+#'     \code{max(0, beta_j0_hum (1 + f(t)))}, so they are never negative. A
+#'     prior draw of the seasonal coefficients can take the envelope
+#'     \code{1 + f(t)} below zero for part of the year; the engine clamps the
+#'     human force of infection at zero there, and \code{laser-cholera}
+#'     exported the raw negative envelope and a hazard built from it, negative
+#'     or spuriously large on those days. The dynamics are unchanged.
 #' }
 #' The internal \code{.SIM_RNG_ONLY_CORRECTIONS} registry lists these.
 #' \code{rng = "expected"} follows the \code{"rng"} equations, corrections
@@ -158,6 +166,12 @@ run_simulation <- function(config,
      if (rng == "replay") sim_assert_replay_complete(ctl)
 
      results <- sim_results(state, par)
+     # Export the human transmission rate the engine applied, floored at zero
+     # outside replay (.sim_beta_human_applied()); the dynamics read the same
+     # rate through HumanToHuman's clamp, so nothing upstream changes.
+     if (!is.null(results$beta_jt_human)) {
+          results$beta_jt_human <- .sim_beta_human_applied(results$beta_jt_human, rng)
+     }
      # Expected mode: every count channel is double, whatever the config. A
      # channel nothing writes to (the dose channels in a config without doses)
      # would otherwise keep the integer zeros it was allocated with, so its

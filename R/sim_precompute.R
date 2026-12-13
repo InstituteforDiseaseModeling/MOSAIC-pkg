@@ -144,6 +144,16 @@ sim_pi_ij <- function(N, d, omega, gamma) {
 #' \code{season_t0} is the day-of-year of \code{date_start} minus one (set by
 #' \code{sim_params()}; 0 for a 1 January start, and taken as 0 when absent).
 #'
+#' \strong{Negative values.} The matrix is the raw envelope and is not floored
+#' here. The prior means of \code{a_1_j}, \code{b_1_j}, \code{a_2_j} and
+#' \code{b_2_j} keep \code{1 + f(t) >= 0.1} (\code{est_seasonal_dynamics()}),
+#' but an independent draw from their Normal priors dips below zero somewhere
+#' in the year in about a third of draws (\code{sample_parameters()}). The
+#' human force of infection is clamped at zero in \code{HumanToHuman}, so the
+#' rate the engine applies is \code{max(beta_jt_human, 0)}:
+#' \code{.sim_beta_human_applied()} gives it, and it is the rate the result
+#' channel \code{beta_jt_human} and the spatial hazard carry outside replay.
+#'
 #' @param par Parameters from \code{sim_params()}.
 #' @return A \code{[nticks, npatches]} matrix.
 #' @keywords internal
@@ -165,6 +175,32 @@ sim_beta_jt_human <- function(par) {
 
      matrix(par$beta_j0_hum, nrow = par$nticks, ncol = par$npatches,
             byrow = TRUE) * env
+}
+
+#' Human transmission rate the engine applies
+#'
+#' \code{HumanToHuman} computes its force of infection as
+#' \code{beta_jt_human * I^alpha_1 / N^alpha_2} and clamps a negative value at
+#' zero. The other two factors are never negative, so the clamp binds exactly
+#' where \code{beta_jt_human} is negative, and the rate in effect is
+#' \code{max(beta_jt_human, 0)}. The force of infection itself is computed
+#' from the raw matrix as before; this function gives the rate it implies.
+#'
+#' In \code{"rng"} and \code{"expected"} mode the result channel
+#' \code{beta_jt_human} and the spatial hazard (\code{sim_phase_derived_values()})
+#' use this rate, so neither carries the negative values of a seasonal envelope
+#' that dips below zero; the spec's hazard lies in \[0, 1\], which a negative
+#' rate breaks. \code{"replay"} returns the raw envelope, as laser-cholera does
+#' (see \code{.SIM_RNG_ONLY_CORRECTIONS}).
+#'
+#' @param beta A \code{beta_jt_human} matrix, in either orientation.
+#' @param mode Engine mode: \code{"rng"}, \code{"replay"} or \code{"expected"}.
+#' @return \code{beta} with negative cells set to zero, or \code{beta}
+#'   unchanged in \code{"replay"} mode. Non-negative cells are returned
+#'   unchanged, bit for bit.
+#' @keywords internal
+.sim_beta_human_applied <- function(beta, mode) {
+     if (identical(mode, "replay")) beta else pmax(beta, 0)
 }
 
 #' Environmental transmission rate from suitability

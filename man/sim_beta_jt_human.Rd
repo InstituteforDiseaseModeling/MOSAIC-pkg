@@ -28,5 +28,15 @@ day-of-year (\code{est_seasonal_dynamics()}, t = 1 is 1 January), so tick
 \code{i} is evaluated at \code{t = par$season_t0 + i}, where
 \code{season_t0} is the day-of-year of \code{date_start} minus one (set by
 \code{sim_params()}; 0 for a 1 January start, and taken as 0 when absent).
+
+\strong{Negative values.} The matrix is the raw envelope and is not floored
+here. The prior means of \code{a_1_j}, \code{b_1_j}, \code{a_2_j} and
+\code{b_2_j} keep \code{1 + f(t) >= 0.1} (\code{est_seasonal_dynamics()}),
+but an independent draw from their Normal priors dips below zero somewhere
+in the year in about a third of draws (\code{sample_parameters()}). The
+human force of infection is clamped at zero in \code{HumanToHuman}, so the
+rate the engine applies is \code{max(beta_jt_human, 0)}:
+\code{.sim_beta_human_applied()} gives it, and it is the rate the result
+channel \code{beta_jt_human} and the spatial hazard carry outside replay.
 }
 \keyword{internal}

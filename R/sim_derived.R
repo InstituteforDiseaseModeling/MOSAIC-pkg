@@ -58,7 +58,13 @@ sim_phase_derived_values <- function(state, par, ctl, tick) {
      stay <- 1 - par$tau_i
 
      S_star <- .sim_by_patch(S, stay)
-     beta_S <- par$beta_jt_human * S_star
+     # The human transmission rate HumanToHuman applied: the seasonal envelope
+     # floored at zero, so the hazard stays in [0, 1] as the spec defines it.
+     # The raw envelope gave a negative hazard where -1 < beta S* < 0, a pole
+     # at -1, and a spurious positive hazard (several times the real maximum)
+     # below it. Replay keeps the oracle's raw envelope (derivedvalues.py has
+     # no floor); see .sim_beta_human_applied() and .SIM_RNG_ONLY_CORRECTIONS.
+     beta_S <- .sim_beta_human_applied(par$beta_jt_human, ctl$mode) * S_star
 
      # `(tau_i * pi_ij.T).T`: row i scaled by tau_i[i], i.e. the fraction of
      # patch i that both leaves and arrives in j. The oracle's vectorised form
