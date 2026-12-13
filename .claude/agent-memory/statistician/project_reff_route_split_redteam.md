@@ -24,4 +24,4 @@ W_hat/W_median ratio drifts 4-13x over time, ic_start jumps 254->804 between tol
 decay_days_short prior a=0.01 -> delta>1 (0.5% ETH samples); engine clamps, calc_Reff stop()s.
 
 **How to apply:** when reviewing any time-varying-kernel renewal estimator, check row vs column
-normalization and test truncation invariance. Scratch: claude/reff_review/redteam/stat/ (worktree).
+normalization and test truncation invariance.

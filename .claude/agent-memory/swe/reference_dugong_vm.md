@@ -30,8 +30,9 @@ the 2026-06-22/23 thread.
 - Agent skill: `.claude/skills/dugong-run/SKILL.md` (registered in `.claude/agents/README.md`
   + named in `MOSAIC-pkg/CLAUDE.md`).
 - Canonical doc: `vm/DUGONG.md`.
-- Provisioning scripts (built this node): `claude/dugong_setup/` (`install_dugong*.sh`,
-  `build_venv_dugong.sh`, `make_wrappers_dugong.sh`, `smoke_dugong.R`).
+- Provisioning scripts (built this node; laptop only, gitignored): `claude/dugong_setup/`
+  (`install_dugong*.sh`, `build_venv_dugong.sh`, `smoke_dugong.R`). The wrapper generator is the
+  tracked `vm/make_wrappers.sh`, which supersedes `make_wrappers_dugong.sh`.
 - Shared `vm/` helpers (host-agnostic): `launch_mosaic.R`, `launch_mosaic_individual.R`,
   `pull_results.sh`, `presets.R`.
 

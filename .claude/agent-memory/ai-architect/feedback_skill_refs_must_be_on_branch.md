@@ -1,6 +1,6 @@
 ---
 name: feedback-skill-refs-must-be-on-branch
-description: When auditing a skill that cites a "canonical runbook"/sibling doc, verify the target exists on the CURRENT branch (HEAD), not just somewhere in git
+description: When auditing a skill or note that cites a doc or script, verify the target exists on the CURRENT branch (HEAD) and is tracked; a doc on another branch, a moved doc, or a pointer into the gitignored claude/ all dangle
 metadata:
   type: feedback
 ---
@@ -30,5 +30,14 @@ don't own.
 `inst/`, `man/` and `tests/`, but not the six in CLAUDE.md (Lesson 18), `swe.md`, `hedgehog-run` and two
 ai-architect notes. These were fixed in the next round. After any `git mv` of a cited doc, also run
 `git grep -n '<basename>' -- .claude CLAUDE.md`.
+
+**Third instance (2026-12, a gitignored target):** `claude/` is gitignored, so a tracked pointer into it
+reaches no clone. Lesson 15 cited `claude/oracle/verify_draw_sites.py`, which no ref ever held; 15 memory
+pointers were dead even on the owner's laptop (3 recoverable from the pushed tag `archive/psi-evolve`).
+Rule: a dead target is dropped or marked "not kept" (or pointed at the tag that holds it); a laptop-only
+resource that a skill or a "How to apply" depends on is marked "laptop only" or replaced by its tracked
+equivalent (`vm/make_wrappers.sh` for `claude/dugong_setup/`); provenance-only mentions (most of the ~200,
+where a finished review's scratch sits) stay. Find them with `git grep -nE '(^|[^.A-Za-z0-9_])claude/' -- .claude CLAUDE.md` (also catches `MOSAIC-pkg/claude/`),
+test each target on the laptop, and check history with `git log --all -1 -- <path>`.
 
 Related: [[reference-agent-roster-sharing]] (the README/roster tables are the usual co-drift cluster).

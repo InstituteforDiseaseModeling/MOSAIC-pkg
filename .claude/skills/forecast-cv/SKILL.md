@@ -19,7 +19,7 @@ vectors), start date, explicit cutoff dates, horizons, embargo, psi `n_seeds`**.
 the engine. `FORECAST_CV_DRYRUN=1` (default) validates the SPEC + the D5 placement and prints the
 unit×cutoff matrix with NO compute; `FORECAST_CV_DRYRUN=0` executes (heavy → hedgehog/dugong).
 The locked design decisions D1–D5 live in the script header and in **`claude/plan_forecast_cv/PLAN.md`**
-(the red-teamed dev plan + pending-upgrade ledger). **The covariate decision (D4): OOS psi uses
+(laptop only, gitignored: the red-teamed dev plan + pending-upgrade ledger). **The covariate decision (D4): OOS psi uses
 realized climate/ENSO, so results are HINDCAST / conditional MODEL skill — never call them forecast
 skill.** Today the script drives existing `run_rolling_cv()`+`evaluate_rolling_cv()` one
 (unit×cutoff) at a time; it collapses to one `run_forecast_cv_suite()` call once PLAN Phase 1–2 land.
@@ -28,7 +28,7 @@ Documents existing, tested machinery — invents nothing. Backbone: the exported
 (`R/run_rolling_cv.R`, with `tests/testthat/test-run_rolling_cv.R`) + `compile_rolling_cv_predictions()`,
 `evaluate_rolling_cv()`, `plot_rolling_cv()`. Primary doc = **`?run_rolling_cv`** (roxygen is current and
 thorough — read it, don't transcribe arg defaults here). Prototype invocation:
-`claude/run_final_validation.R` (3-cutoff MOZ backtest; outputs in `claude/rolling_cv_lstm_v2_converged/`).
+`claude/run_final_validation.R` (laptop only, gitignored; 3-cutoff MOZ backtest; outputs in `claude/rolling_cv_lstm_v2_converged/`).
 This skill canonicalizes the **corrected** invocation, not that script verbatim (it carries superseded
 choices — deprecated `n_splits`, `embargo_weeks=1L`, pre-`config_medoid` assumptions).
 

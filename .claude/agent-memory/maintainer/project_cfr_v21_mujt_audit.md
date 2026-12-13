@@ -25,7 +25,7 @@ forced epidemic PPV, 0.1002 vs 0.100 at forced endemic).
   (all identity fixtures set chi_endemic == chi_epidemic). Alignment, quadrature, eps-bypass and
   rolling-CV leakage tests all go red when mutated.
 - Missed sibling set: estimated_parameters inventory/.rda/doc (7 retired rows, stale counts);
-  validated patch lives in claude/cfr_v21_review/redteam/maint/.
+  the validated patch was not kept.
 - Shipped config v5.0/priors v16.0 came from a gitignored delta script (claude/…/apply_v21_deltas.R),
   not the tracked builders = provenance gap.
 - MOZ country repo configs (mu_j_baseline, no CFR_target) are REFUSED by v0.96 by design.

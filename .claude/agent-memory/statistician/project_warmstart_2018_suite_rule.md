@@ -11,7 +11,7 @@ metadata:
 - A2 lives as a section of 1.0.3's AMENDMENT.md, not as a separate file, for two reasons:
   - the assembler hard-codes A1's hash;
   - `run_job.R` checks only the RULE.md and A1 hashes, so no code would read an A2 file.
-- The text is section A2 of `claude/deploy_v0103/_amend103_scratch/AMENDMENT.template.md`. The plan_2018_start draft is superseded.
+- The text is section A2 of `claude/deploy_v0103/_amend103_scratch/AMENDMENT.template.md` (laptop only). The plan_2018_start draft is superseded.
 
 **Why V6 must be re-run.**
 - V6 is data-dependent: the 2018 exclusion set, the donors' 2018 posteriors and the v18.0 base all change.

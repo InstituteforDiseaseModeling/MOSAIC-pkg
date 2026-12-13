@@ -54,7 +54,7 @@ command `azure/azure_run_laser.R` that has never been tracked. It contradicts
 **Provenance hole worth remembering:** `tests/testthat/fixtures/ORACLE.md` points the
 regeneration recipe for all seven engine parity fixtures at `claude/oracle/` — **git-ignored
 (`.gitignore:12`) and absent from disk**, including `verify_draw_sites.py` that CLAUDE.md
-lesson #15 cites as the trustworthy re-derivation. `sim_convert_tier_a_dump()` has zero refs
+lesson #15 cited as the trustworthy re-derivation until 2026-12-12. `sim_convert_tier_a_dump()` has zero refs
 anywhere and ORACLE.md shows `—` for the Tier-A recipe.
 
 **Two test-suite smells to reuse:**

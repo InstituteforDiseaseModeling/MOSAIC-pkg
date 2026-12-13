@@ -11,7 +11,7 @@ Full-window (v0.67->v0.93.0) health review, report at `claude/review_v093/maint_
 (run_MOSAIC.R) and `default_sample_args` (sample_parameters.R) must agree; v0.89.0 flipped
 `sample_kappa` in only the control site. run_MOSAIC forwards control$sampling so it is safe; direct
 `sample_parameters()` / `calc_model_ensemble(sampling_args=list())` are not.
-**How to apply:** on ANY sampling-default change, run the mechanical diff (`claude/review_v093/maint/sampdiff.R`:
+**How to apply:** on ANY sampling-default change, run the mechanical diff (`claude/review_v093/maint/sampdiff.R`, laptop only:
 eval the `default_sample_args` assignment out of `body(sample_parameters)` and compare to control defaults).
 
 **Mechanical checks that paid off (reuse):**

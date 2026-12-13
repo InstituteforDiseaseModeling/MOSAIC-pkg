@@ -18,8 +18,9 @@ description: >
 Canonical reference: `vm/DUGONG.md`. Helpers shared with hedgehog: `vm/launch_mosaic.R`
 (single/multi-country), `vm/launch_mosaic_individual.R` (per-country loop with resume + compression),
 `vm/pull_results.sh` (parameterized — set `HEDGEHOG_HOST=dugong`), `R/presets.R`.
-Provisioning scripts that built this node: `claude/dugong_setup/` (`install_dugong*.sh`,
-`build_venv_dugong.sh`, `make_wrappers_dugong.sh`, `smoke_dugong.R`).
+Provisioning scripts that built this node (laptop only, gitignored): `claude/dugong_setup/`
+(`install_dugong*.sh`, `build_venv_dugong.sh`, `smoke_dugong.R`); the wrapper generator is the tracked
+`vm/make_wrappers.sh`, which supersedes `make_wrappers_dugong.sh`.
 
 > **Cost rule (mandatory).** dugong is billed for every hour it is running, busy or idle, and an
 > idle dugong is the most common waste. An agent that starts dugong owns stopping it:
@@ -112,7 +113,8 @@ dugong is Ubuntu 24.04 (modern `libstdc++`, so NO GLIBCXX problem), but R links 
 XML_SetAllocTrackerActivationThreshold`**. Only an `LD_PRELOAD` of the venv libexpat fixes it. Run R
 via `~/bin/r-mosaic-Rscript` (batch) or `~/bin/r-mosaic-R` (interactive). `check_dependencies()` and
 TensorFlow-only work PASS without the wrapper (they skip the pyexpat worker path) — which masks
-the bug, so use the wrapper anyway. Recreate it with `claude/dugong_setup/make_wrappers_dugong.sh` if lost.
+the bug, so use the wrapper anyway. Recreate it with `bash vm/make_wrappers.sh` if lost (the old
+`claude/dugong_setup/make_wrappers_dugong.sh` lacks `--max-connections`).
 
 > **Unverified, worth testing:** this whole `LD_PRELOAD` dance exists because PSOCK workers imported
 > Python. Since v0.68.0 calibration workers are pure R and import nothing, so the wrapper may be
@@ -241,7 +243,7 @@ override it for a plain run, which writes one level up. `--list` lists remote ar
 ## 7. Smoke test before any large run
 Stage a tiny job (`iso="MOZ"`, `n_simulations=100L`, `n_iterations=1L`, `n_cores=8L`), launch via §3,
 confirm it reaches a completion summary and writes `2_calibration/diagnostics/`, pull and inspect.
-Only then launch the full calibration. (`claude/dugong_setup/smoke_dugong.R` is a ready template.)
+Only then launch the full calibration. (`claude/dugong_setup/smoke_dugong.R`, laptop only, is a ready template.)
 
 ## 8. Troubleshooting
 | Symptom | Cause | Fix |

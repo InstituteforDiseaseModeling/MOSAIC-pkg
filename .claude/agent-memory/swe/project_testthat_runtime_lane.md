@@ -7,7 +7,7 @@ metadata:
 
 testthat runtime-reduction pass (RUNTIME lane; maintainer owns correctness lane in a parallel worktree).
 
-**Profile method gotcha:** profiling each test file in a FRESH Rscript MASSIVELY over-counts — every fresh process pays ~22s startup (library(MOSAIC) 3.3s + reticulate py_available 2.5s + module probes 16s). A trivial pure-R file looked like 18-152s. Use a SINGLE-process harness instead: `testthat::test_dir(..., reporter = ListReporter$new())` then aggregate `real` per file. Script at `claude/full_suite_timed.R` (worktree).
+**Profile method gotcha:** profiling each test file in a FRESH Rscript MASSIVELY over-counts — every fresh process pays ~22s startup (library(MOSAIC) 3.3s + reticulate py_available 2.5s + module probes 16s). A trivial pure-R file looked like 18-152s. Use a SINGLE-process harness instead: `testthat::test_dir(..., reporter = ListReporter$new())` then aggregate `real` per file.
 
 **The dominant fixed cost is `setup-python.R`'s module probes**, paid ONCE serially / ONCE PER PSOCK WORKER under Config/testthat/parallel:
 - `laser.cholera.calc_model_likelihood` 2.4s (2 tests read it)

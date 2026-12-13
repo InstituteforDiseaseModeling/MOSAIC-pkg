@@ -8,7 +8,7 @@ metadata:
 Inventory of `~/psi_evolve/psi_cache_*` on **dugong** (26 caches, 4.8 GB) as the two arms of a
 production-psi vs ND(DLinear)-psi full-pipeline A/B (2026-09-28).
 
-**Fact 1 — no cache is production-configured.** `claude/psi_evolve/run_arm.R:155-156` *pins*
+**Fact 1 — no cache is production-configured.** `claude/psi_evolve/run_arm.R:155-156` (tag `archive/psi-evolve`) *pins*
 `country_static="off"`, `country_balance=FALSE` on every arm, overriding the promoted production
 defaults (`"auto"`/`TRUE`, `R/run_rolling_cv_suitability.R:169-172`, commit c657ee4ab). Only
 `psi_cache_N9` turned them on, and it used `"frozen"` not `"auto"`. **`auto` and `frozen` are the

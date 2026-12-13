@@ -4,8 +4,8 @@ description: CFR v2.1 D7 integrated-deaths review (2026-09-28, two rounds) - Lap
 metadata:
   type: project
 ---
-Review of `R/calc_log_likelihood_deaths_integrated.R` (worktree cfr-v21, v0.96.1). Scripts:
-`claude/cfr_v21_review/stat/` (round 1) and `claude/cfr_v21_review/redteam/stat/` (round 2).
+Review of `R/calc_log_likelihood_deaths_integrated.R` (worktree cfr-v21, v0.96.1). Its scripts
+were not kept.
 
 Verified exact: grad/Hessian vs finite differences (incl. weeks crossing a year boundary), Laplace
 vs quadrature, engine/exposure/redraw alignment s = delta_reporting_cases + 1 (alternating-mu test).
