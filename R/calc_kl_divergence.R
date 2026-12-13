@@ -122,8 +122,7 @@ calc_kl_divergence <- function(samples1,
      }
 
      ess <- calc_model_ess(weights1, method = "kish")
-     # Relative tolerance: n equal weights give a Kish ESS a few ulp below n.
-     if (ess < n_bins * (1 - 1e-9)) {
+     if (.mosaic_kl_ess_short(ess, n_bins)) {
           warning(sprintf(paste0("calc_kl_divergence(): Kish ESS of weights1 is %.1f, below n_bins = %d; ",
                                  "the percentile-scale estimate is unreliable, returning NA."),
                           ess, n_bins), call. = FALSE)
@@ -137,6 +136,20 @@ calc_kl_divergence <- function(samples1,
      })
      .mosaic_kl_pit(u, weights1, n_bins, ess)
 }
+
+#' Is a Kish ESS too small for the percentile-scale KL?
+#'
+#' The estimate needs a Kish ESS of at least \code{n_bins}. The comparison
+#' allows a relative 1e-9 for rounding, so an ESS that equals \code{n_bins} in
+#' exact arithmetic (n equal weights) passes when it computes a few ulp below.
+#' Every ESS-against-bins check uses it: \code{calc_kl_divergence()}, the
+#' posterior KL and its warning in \code{calc_model_posterior_quantiles()}, and
+#' the detail-plot subtitle.
+#' @param ess Kish ESS.
+#' @param n_bins Number of bins.
+#' @return Logical: TRUE when \code{ess} is below \code{n_bins} beyond rounding.
+#' @noRd
+.mosaic_kl_ess_short <- function(ess, n_bins) ess < n_bins * (1 - 1e-9)
 
 #' Validate and normalise a KL weight vector (NULL means uniform)
 #' @noRd
