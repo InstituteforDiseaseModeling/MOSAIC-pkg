@@ -76,7 +76,8 @@ Rebuilding a fixture would take:
    40-location default config of September 2026 and its single-location MOZ
    version, cut to 2023-01-01 to 2023-03-01; the full-length fixture runs that
    config's 1,398 ticks, 2023-01-01 to 2026-10-29. A shorter window must still
-   contain an epidemic peak (see "Known oracle quirk").
+   contain an epidemic peak or carry no `epidemic_peaks` key (see "Known oracle
+   quirk").
 3. **A recording harness.** Replace `model.prng` after `Model()` is built and
    before `model.run()` with a shim that passes every call to the real
    `np.random.Generator` and records the tick, the phase (component), the draw
@@ -209,6 +210,8 @@ channels are bit-identical over the full run.
 A config whose `epidemic_peaks` list is **empty** crashes the oracle at
 `params.py:584` (`dict_to_propertysetex` builds a column-less DataFrame and
 then reads `.iso_code`). This bites when truncating the default config to a
-window containing no peak. `laser-cholera` is read-only, so fixture windows are
-chosen to contain at least one peak. The R engine must handle zero peaks
-gracefully regardless — nothing stops a user configuring a short window.
+window containing no peak. `laser-cholera` is read-only, so the two 60-tick
+40-location fixtures use a window that contains peaks, and the single-location
+(MOZ) fixture's config has no `epidemic_peaks` key at all: the harness deleted
+it. The R engine must handle zero peaks gracefully regardless — nothing stops a
+user configuring a short window.
