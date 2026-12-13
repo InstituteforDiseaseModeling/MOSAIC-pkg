@@ -1,5 +1,5 @@
 ---
-name: reff-route-split-review
+name: reff-route-split-code-audit
 description: Post-merge audit of PR #126 route-decomposed R_eff (v0.92.1) - verified-clean list, cross-repo spec-sync gap, lazydata skip-guard trap
 metadata:
   type: project

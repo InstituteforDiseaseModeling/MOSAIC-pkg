@@ -28,7 +28,7 @@
 - [roxygen escaped-percent trap](reference_roxygen_escaped_percent_trap.md) — a hand-written \% inside \strong{}/\code{} silently DELETES the whole Rd section; bare % is escaped correctly
 - [psi_evolve red-team review](project_psi_evolve_redteam_review.md) — 3 MAE estimators reproduced to 4dp (0.1348/0.1490/0.1494), daily-psi vs weekly-obs index misalignment (seasonal 0.1975 vs 0.1935), block-10 EVAL_GRID cascade, verified fold counts
 - [keras3-R API traps](reference_keras3_r_api_traps.md) — layer_concatenate(name=) raises KeyError:0; axis is 1-based; dim() is zero-length on KerasTensor; a new hyperparameter needs the arch_hp whitelist or it never reaches the model
-- [R_eff route-split review (v0.92.1)](project_reff_route_split_review.md) — PR #126 clean-list; MOSAIC-docs spec rewrite was uncommitted; lazydata exists(asNamespace) skip-guard trap
+- [R_eff route-split code audit (v0.92.1)](project_reff_route_split_code_audit.md) — PR #126 clean-list; MOSAIC-docs spec rewrite was uncommitted; lazydata exists(asNamespace) skip-guard trap
 - [v0.93.0 release review](project_v093_release_review.md) — sample_kappa dual-default drift, undeclared gdistance/malariaAtlas/mipfp, vignette purl hazard, NEWS gaps; reusable static checks
 - [pkgdown root-md publish trap](reference_pkgdown_root_md_publish_trap.md) — every root *.md (CLAUDE.md, plans) goes to public site despite .Rbuildignore; deploy clean:false kept dead pages until 2026-09-29
 - [Packaging-env review v0.99.9](project_packaging_env_review_v0999.md) — attach_mosaic_env in vignette/vm stops w/o Python; sporadic/rare example regimes =0 cases; check_dependencies <<- globalenv leak; roxygen '>=' block-quote
