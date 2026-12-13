@@ -33,7 +33,7 @@
             file.path(dir_output, "2_calibration", "spatial_hazard_ensemble.rds"))
 
     C <- matrix(runif(J * J, -1, 1), nrow = J); C <- (C + t(C)) / 2; diag(C) <- 1
-    C[1, 2] <- NaN; C[2, 1] <- NaN  # zero-variance cell (DM#4 mask)
+    if (J > 1L) { C[1, 2] <- NaN; C[2, 1] <- NaN }  # zero-variance cell (DM#4 mask)
     dimnames(C) <- list(loc, loc)
     saveRDS(.stamp(list(array = C, location_name = loc,
                         estimator = "ensemble_median", kind = "coupling")),
@@ -132,6 +132,28 @@ test_that("spatial group warns-and-skips hazard/coupling when arrays absent", {
   expect_true(file.exists(file.path(spat, "mobility_flux_matrix.png")))
   expect_false(file.exists(file.path(spat, "spatial_hazard.png")))
   expect_false(file.exists(file.path(spat, "spatial_coupling.png")))
+})
+
+test_that("a single-location run has no mobility figures and no warning", {
+  skip_if_not_installed("ggplot2")
+  dir_output <- .make_min_run_dir(J = 1L, with_spatial = TRUE)
+  on.exit(unlink(dir_output, recursive = TRUE), add = TRUE)
+  # calc_mobility_flux() needs two locations; the render skips the four
+  # mobility figures with a message instead of calling it
+  expect_error(calc_mobility_flux(jsonlite::fromJSON(file.path(dir_output, "1_inputs", "config.json"))),
+               "requires at least 2 locations")
+  msgs <- character(0)
+  expect_no_warning(withCallingHandlers(
+    res <- render_MOSAIC_figures(dir_output, which = "spatial", verbose = TRUE),
+    message = function(m) {
+      msgs <<- c(msgs, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }))
+  expect_true(any(grepl("single-location run; the mobility figures need two or more locations", msgs,
+                        fixed = TRUE)))
+  expect_identical(nrow(attr(res, "failures")), 0L)
+  spat <- file.path(dir_output, "3_results", "figures", "spatial")
+  expect_setequal(list.files(spat), c("spatial_hazard.png", "spatial_coupling.png"))
 })
 
 test_that("'spatial' is a recognized figure group", {
