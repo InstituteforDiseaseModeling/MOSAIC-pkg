@@ -282,8 +282,8 @@ optimize_ensemble_subset <- function(ensemble,
   # the summed objective, so they must average the SAME cells the errors are
   # computed over. Leaving them over all cells while the errors moved to scored
   # cells only would make the channel balance depend on how much of each channel
-  # happens to be masked -- and the two are masked very differently (the whole
-  # scored-window lead-in for cases, one column for deaths).
+  # happens to be masked -- and the two are masked differently (each loses its
+  # own scored-window lead-in, and cases also the initial-condition warm-up).
   # Shape from n_locs/n_times, not from dim(obs_cases): an ensemble may carry
   # its observations as a bare vector, where nrow()/ncol() are NULL and matrix()
   # errors. Those two are already resolved above and are the contract every
