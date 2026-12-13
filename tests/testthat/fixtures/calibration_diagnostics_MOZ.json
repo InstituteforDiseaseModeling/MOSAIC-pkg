@@ -613,7 +613,7 @@
       "location": null,
       "prior_family": "gamma",
       "mce": 0.231043889479145,
-      "kl": 0.0133007887784911,
+      "kl": 0.0133007887784912,
       "kl_band": null
     },
     {
@@ -712,7 +712,7 @@
       "location": null,
       "prior_family": "gamma",
       "mce": 0.208139693548616,
-      "kl": 0.0834743784330806,
+      "kl": 0.0834743784330807,
       "kl_band": null
     },
     {
@@ -730,7 +730,7 @@
       "location": "MOZ",
       "prior_family": "lognormal",
       "mce": 0.112030400067496,
-      "kl": 0.0204100150060569,
+      "kl": 0.020410015006057,
       "kl_band": null
     },
     {
@@ -784,7 +784,7 @@
       "location": "MOZ",
       "prior_family": "truncnorm",
       "mce": 0.103640429355738,
-      "kl": 0.0100626837845709,
+      "kl": 0.010062683784571,
       "kl_band": null
     },
     {
@@ -829,7 +829,7 @@
       "location": null,
       "prior_family": "lognormal",
       "mce": 0.143659819005691,
-      "kl": 0.0727847359413812,
+      "kl": 0.0727847359413813,
       "kl_band": null
     },
     {
@@ -838,7 +838,7 @@
       "location": null,
       "prior_family": "truncnorm",
       "mce": 0.241917945632105,
-      "kl": 0.0196115187869903,
+      "kl": 0.0196115187869904,
       "kl_band": null
     },
     {
@@ -856,7 +856,7 @@
       "location": null,
       "prior_family": "truncnorm",
       "mce": 0.153712391479854,
-      "kl": 0.0282963326180432,
+      "kl": 0.0282963326180433,
       "kl_band": null
     },
     {

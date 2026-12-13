@@ -107,7 +107,7 @@
       {
         "check": "informativeness",
         "label": "Data informativeness f₁",
-        "value": 0.99999991613859,
+        "value": 0.999999916138594,
         "threshold_green": 0.01,
         "threshold_yellow": null,
         "colour": "yellow",
@@ -144,10 +144,10 @@
   "sampling": {
     "n_locations": 1,
     "alpha_per_location": 10,
-    "ess_untempered_frac": 0.99999991613859,
+    "ess_untempered_frac": 0.999999916138594,
     "sims_projected_for_green": null,
     "projection_reliable": false,
-    "ess_all": 9199.99999996564,
+    "ess_all": 9199.9999999657,
     "ess_all_target": 1000,
     "ess_best": 999.999999999956,
     "ess_best_target": 200,
