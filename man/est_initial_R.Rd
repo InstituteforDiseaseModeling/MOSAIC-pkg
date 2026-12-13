@@ -63,10 +63,23 @@ calibration samples.
 }
 \examples{
 \dontrun{
+# Needs the MOSAIC data root (WHO annual cases and UN WPP population under
+# MOSAIC-data/processed).
+set_root_directory("~/MOSAIC")
 PATHS <- get_paths()
-priors <- priors_default
-config <- config_default
-initial_R <- est_initial_R(PATHS, priors, config, n_samples = 1000,
-                           t0 = as.Date("2024-01-01"), disaggregate = TRUE)
+
+# One location, 50 Monte Carlo draws, each year's cases at mid-year: about
+# a second.
+config <- get_location_config(iso = "MOZ")
+initial_R <- est_initial_R(PATHS, priors_default, config, n_samples = 50,
+                           t0 = as.Date(config$date_start),
+                           disaggregate = FALSE, seed = 1L)
+initial_R$parameters_location$prop_R_initial$parameters$location$MOZ
+
+# priors_default is built with disaggregate = TRUE (the default), which
+# spreads each year's cases over the location's seasonal pattern. It reads
+# the daily population table (about 20 seconds) and costs about half a
+# second per draw and location: n_samples = 100 over the 40 locations of
+# config_default takes about half an hour.
 }
 }
