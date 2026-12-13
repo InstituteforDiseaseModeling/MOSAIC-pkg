@@ -370,9 +370,8 @@ calc_model_likelihood <- function(obs_cases,
                }
 
                if (!is.null(date_seq)) {
-                    # Prefer config-supplied epidemic_peaks (matches the Python
-                    # port's config.get("epidemic_peaks") path; ships in
-                    # config_default v3.2+); fall back to the lazy-loaded
+                    # Prefer the config's own epidemic_peaks (config_default
+                    # carries them since v3.2); fall back to the lazy-loaded
                     # package dataset when the field is absent so older
                     # configs continue to work.
                     epidemic_peaks <- if (!is.null(config$epidemic_peaks)) {

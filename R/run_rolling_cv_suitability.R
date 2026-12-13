@@ -212,6 +212,26 @@
           seed_aggregation = "cross-seed median on the logit scale")
 }
 
+#' Write a path under the user's home directory as "~/...".
+#'
+#' The psi manifest is committed to a public repository, and a path under the
+#' home directory spells out the user name ("/home/<user>/..."). The `~` form is
+#' returned only when path.expand() turns it back into exactly `path`; any other
+#' path (outside the home directory, relative, or a home directory that does not
+#' round-trip) is returned unchanged.
+#' @param path Character scalar.
+#' @return Character scalar.
+#' @keywords internal
+#' @noRd
+.mosaic_tilde_path <- function(path) {
+     if (!is.character(path) || length(path) != 1L || is.na(path)) return(path)
+     home <- path.expand("~")
+     if (!nzchar(home) || home %in% c("~", "/")) return(path)
+     if (!startsWith(path, paste0(home, "/"))) return(path)
+     tilde <- paste0("~", substring(path, nchar(home) + 1L))
+     if (identical(path.expand(tilde), path)) tilde else path
+}
+
 #' Provenance block of the psi manifest (psi_suitability_config.json).
 #'
 #' Everything needed to reproduce an lstm_v2 fit, or to prove two artefacts are
@@ -223,12 +243,14 @@
 #' @param ac Resolved arch_control list (fixture merged with overrides).
 #' @param arch_hp Hyperparameter list passed to .psi_run_seed_ensemble().
 #' @param n_rw_steps Number of rolling-window CV steps in the data bundle.
-#' @return Named list written under config_info$provenance.
+#' @return Named list written under config_info$provenance. A `source_csv` under
+#'   the user's home directory is written as `~/...` (see .mosaic_tilde_path());
+#'   its md5, size and mtime are read from the file itself.
 #' @keywords internal
 #' @noRd
 .psi_manifest_provenance <- function(source_csv, ac, arch_hp, n_rw_steps) {
      list(
-          source_csv        = source_csv,
+          source_csv        = .mosaic_tilde_path(source_csv),
           source_csv_md5    = tryCatch(unname(tools::md5sum(source_csv)),
                                        error = function(e) NA_character_),
           source_csv_bytes  = tryCatch(as.numeric(file.info(source_csv)$size),
