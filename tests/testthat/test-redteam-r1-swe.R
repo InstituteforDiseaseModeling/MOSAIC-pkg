@@ -8,6 +8,13 @@ test_that("a run with fewer than two valid draws gets a RED status and both diag
   local_test_root()
   d <- withr::local_tempdir()
   .stub_run_mosaic(d, mode = "fixed", n_sims = 40L, ll_mode = "onegood")
+  # The batch line counts only finite likelihoods as successes; it called all
+  # 40 written rows successful (2026-12 shelf review, round 2).
+  bl <- grep("Fixed batch complete", readLines(file.path(d, "run.log"), warn = FALSE),
+             fixed = TRUE, value = TRUE)
+  expect_length(bl, 1L)
+  expect_true(endsWith(bl, paste0(": 1/40 simulations with a finite likelihood (2.5%), ",
+                                  "39 with a non-finite likelihood, 0 failed")))
   sm <- jsonlite::read_json(file.path(d, "3_results", "summary.json"))
   expect_identical(sm$convergence_status, "red")
   expect_identical(sm$convergence_label, "Run failed: no usable draws")   # round 3: never "more simulations"
@@ -94,6 +101,11 @@ test_that("an adaptive run in which every simulation fails stops after min_batch
     expect_true(any(grepl(paste0("No simulation has a finite likelihood: the posterior is undefined and ",
                                  "no ensemble is built. First worker error: ", engine_error), lg, fixed = TRUE)))
     expect_false(any(grepl("Budget cap reached", lg, fixed = TRUE)))
+    # Each batch line said "60/60 successful (100.0%)" (round 2).
+    bl <- grep("Batch [0-9]+ complete", lg, value = TRUE)
+    expect_length(bl, 3L)
+    expect_true(all(endsWith(bl, paste0(": 0/60 simulations with a finite likelihood (0.0%), ",
+                                        "60 with a non-finite likelihood, 0 failed"))))
   }
   d <- withr::local_tempdir()
   .stub_run_mosaic(d, mode = "auto", ll_mode = "allfail")
@@ -156,6 +168,11 @@ test_that("a run whose every parameter draw fails stops quoting the worker's err
       sample_parameters = function(...) stop("prior draw rejected"), .package = "MOSAIC"),
     paste0("No simulation produced a result in .*First worker error: Simulation 1 failed during ",
            "parameter sampling: prior draw rejected"))
+  bl <- grep("Fixed batch complete", readLines(file.path(d, "run.log"), warn = FALSE),
+             fixed = TRUE, value = TRUE)
+  expect_length(bl, 1L)
+  expect_true(endsWith(bl, paste0(": 0/20 simulations with a finite likelihood (0.0%), ",
+                                  "0 with a non-finite likelihood, 20 failed")))
 })
 
 test_that("calibration_diagnostics.json is assembled when no parameter varies or there is no status (C2)", {

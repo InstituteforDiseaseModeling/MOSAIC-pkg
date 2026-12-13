@@ -3670,6 +3670,49 @@
   NULL
 }
 
+#' Count the written rows whose likelihood is not finite on a task's result
+#'
+#' A simulation is complete once its row is on disk, but a row with an NA or
+#' -Inf likelihood carries no posterior weight. The calibration worker and the
+#' chunk wrapper return their success indicator through this, so the batch
+#' tally can tell the two apart (\code{.mosaic_batch_tally()}).
+#'
+#' @param ok The task's success indicator (logical).
+#' @param likelihood The likelihoods of the rows the task wrote (\code{NULL}
+#'   when it wrote none).
+#' @return \code{ok}, with attribute \code{"mosaic_nonfinite"} (integer) when
+#'   any of \code{likelihood} is not finite.
+#' @noRd
+.mosaic_mark_nonfinite <- function(ok, likelihood) {
+  n <- sum(!is.finite(as.numeric(likelihood)))
+  if (n > 0L) attr(ok, "mosaic_nonfinite") <- as.integer(n)
+  ok
+}
+
+#' Tally a calibration batch for the run log
+#'
+#' @param res The list \code{.mosaic_run_batch()} returns.
+#' @param n_sims Simulations in the batch.
+#' @return List: \code{written} (simulations whose row is on disk),
+#'   \code{finite} and \code{nonfinite} (of those, with a finite and a non-finite
+#'   likelihood), \code{failed} (no row: the draw, every write or the worker
+#'   failed) and \code{text}, the log line's account of them.
+#' @noRd
+.mosaic_batch_tally <- function(res, n_sims) {
+  n_sims  <- as.integer(n_sims)
+  written <- as.integer(sum(unlist(res)))
+  nonfinite <- sum(vapply(res, function(r) {
+    n <- attr(r, "mosaic_nonfinite", exact = TRUE)
+    if (is.numeric(n) && length(n) == 1L && is.finite(n)) as.integer(n) else 0L
+  }, integer(1)))
+  finite <- written - nonfinite
+  failed <- n_sims - written
+  list(written = written, finite = finite, nonfinite = nonfinite, failed = failed,
+       text = sprintf(paste0("%d/%d simulations with a finite likelihood (%.1f%%), ",
+                             "%d with a non-finite likelihood, %d failed"),
+                      finite, n_sims, 100 * finite / max(n_sims, 1L), nonfinite, failed))
+}
+
 #' Stop an adaptive run in which no draw has a finite likelihood
 #'
 #' Checked before each adaptive batch. The convergence check needs two draws

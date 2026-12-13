@@ -207,7 +207,10 @@
 #' @param dir_cal_samples Directory to write the shard into.
 #' @param io Control \code{io} list, passed to \code{.mosaic_write_parquet()}.
 #' @param ... Passed through to \code{.mosaic_run_simulation_worker()}.
-#' @return Logical vector, one element per element of \code{sim_ids}.
+#' @return Logical vector, one element per element of \code{sim_ids}: TRUE when
+#'   the simulation's row is in the shard. When some of those rows have a
+#'   non-finite likelihood, their count is attribute \code{"mosaic_nonfinite"}
+#'   (\code{.mosaic_mark_nonfinite()}).
 #' @noRd
 .mosaic_run_simulation_chunk <- function(sim_ids, dir_cal_samples, io, ...) {
 
@@ -253,8 +256,9 @@
 
   # Nothing is successful unless the shard actually landed: a row that was
   # computed but not persisted is not a completed simulation, and claiming it
-  # would let the batch tally drift from what resume can see on disk.
-  ok & written
+  # would let the batch tally drift from what resume can see on disk. Written
+  # rows whose likelihood is not finite are counted on the result.
+  .mosaic_mark_nonfinite(ok & written, if (written) shard$likelihood)
 }
 
 #' Simulation Worker Function
@@ -275,6 +279,10 @@
 #' - Different iterations have different stochastic realizations
 #' - Seeds don't overlap between simulations
 #'
+#' @return With \code{write_shard = TRUE}, TRUE when the simulation's row is
+#'   on disk, with attribute \code{"mosaic_nonfinite"} = 1 when its likelihood
+#'   is not finite (\code{.mosaic_mark_nonfinite()}); FALSE otherwise. With
+#'   \code{write_shard = FALSE}, the row, or NULL when the parameter draw failed.
 #' @noRd
 .mosaic_run_simulation_worker <- function(sim_id, n_iterations, priors, config, PATHS,
                                           dir_cal_samples,
@@ -586,7 +594,8 @@
   # (913 -> 957 MB over 30 sims), which does not move the worker-count budget.
   # Measurements: v0.72.0 NEWS entry.
   if (!isTRUE(write_shard)) return(result_matrix)
-  return(shard_written && file.exists(output_file))
+  written <- shard_written && file.exists(output_file)
+  .mosaic_mark_nonfinite(written, if (written) result_matrix[, "likelihood"])
 }
 
 # =============================================================================
@@ -1730,7 +1739,10 @@ run_MOSAIC <- function(config,
         )
       }
 
-      n_success_batch <- sum(unlist(success_indicators))
+      # A simulation is complete once its row is on disk, which is what resume
+      # counts; the log line separates the rows with a finite likelihood.
+      tally <- .mosaic_batch_tally(success_indicators, length(sim_ids))
+      n_success_batch <- tally$written
       state$first_worker_error <- state$first_worker_error %||%
         .mosaic_batch_first_failure(success_indicators)
       state$total_sims_successful <- state$total_sims_successful + n_success_batch
@@ -1740,9 +1752,7 @@ run_MOSAIC <- function(config,
       state$total_sims_run <- length(all_ids)
 
       batch_runtime <- difftime(Sys.time(), batch_start_time, units = "mins")
-      log_msg("Fixed batch complete: %d/%d successful (%.1f%%) in %.1f minutes",
-              n_success_batch, length(sim_ids), tail(state$batch_success_rates, 1),
-              as.numeric(batch_runtime))
+      log_msg("Fixed batch complete in %.1f minutes: %s", as.numeric(batch_runtime), tally$text)
 
       .mosaic_save_state(state, state_file)
       .mosaic_save_checkpoint(state, checkpoint_file)
@@ -1874,7 +1884,9 @@ run_MOSAIC <- function(config,
         )
       }
 
-      n_success_batch <- sum(unlist(success_indicators))
+      # Complete = row on disk, as in fixed mode; the log separates the finite ones.
+      tally <- .mosaic_batch_tally(success_indicators, length(sim_ids))
+      n_success_batch <- tally$written
       batch_success_rate <- (n_success_batch / length(sim_ids)) * 100
       state$first_worker_error <- state$first_worker_error %||%
         .mosaic_batch_first_failure(success_indicators)
@@ -1886,9 +1898,8 @@ run_MOSAIC <- function(config,
       state$total_sims_run <- batch_end
 
       batch_runtime <- difftime(Sys.time(), batch_start_time, units = "mins")
-      log_msg("Batch %d complete: %d/%d successful (%.1f%%) in %.1f minutes",
-              state$batch_number, n_success_batch, length(sim_ids),
-              batch_success_rate, as.numeric(batch_runtime))
+      log_msg("Batch %d complete in %.1f minutes: %s",
+              state$batch_number, as.numeric(batch_runtime), tally$text)
 
       # Convergence check on every draw so far -- always run, including after
       # the batch that reaches the cap, so the final status describes the
