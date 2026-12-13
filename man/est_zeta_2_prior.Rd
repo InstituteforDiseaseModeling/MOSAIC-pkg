@@ -66,8 +66,8 @@ asymptomatic hosts in their natural-vaccination model. This is
 qualitative and directionally supports a small \code{zeta_2} / large
 \code{zeta_ratio}, but it does not give a quantitative value. It is therefore
 NOT included as a fitted row - treating a qualitative claim as
-quantitative data would masquerade ignorance as evidence. See
-\verb{claude/zeta_priors_update/zeta_sources/12_King_2008_Nature_inapparent.md}.
+quantitative data would masquerade ignorance as evidence. See King et al.
+(2008) under References.
 
 \strong{Leave-Nelson-out sensitivity.} \verb{$sensitivity$leave_nelson_out}
 returns the fit using only the Kaper review rows. This fit has effective

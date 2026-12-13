@@ -139,8 +139,9 @@ size. dugong has 176 cores / 1.5 TiB, so you can run very wide (the wrapper's
   `Rscript`. Use `~/bin/r-mosaic-Rscript` (libexpat preload).
 
 ## Provisioning gotchas (fresh-install lessons, 2026-06-22)
-Install scripts that produced a working node: `claude/dugong_setup/` (`install_dugong*.sh`,
-`build_venv_dugong.sh`, `make_wrappers_dugong.sh`, `smoke_dugong.R`). Three traps, all resolved:
+The install scripts that produced a working node (`install_dugong*.sh`, `build_venv_dugong.sh`,
+`make_wrappers_dugong.sh`, `smoke_dugong.R`) are kept with the owner's private VM notes, outside
+the repository. Three traps, all resolved:
 1. **`fs` 2.1.0 needs libuv** (`uv.h`); dugong lacks `libuv1-dev` and **sudo needs a password**. Build
    `fs` (and its dependents `dtwclust`←`sensitivity`, `shiny`/`ggExtra`) with `export
    USE_BUNDLED_LIBUV=1`. `sensitivity` is a hard Import, so this blocks MOSAIC itself.

@@ -35,7 +35,8 @@ stopifnot(length(mosaic_40) == 40L)
 # MOSAIC-Mozambique/output/clustering/region_map_snf_k5.R (auto-generated
 # 2026-06-07). MDG/SDN in the source 42 are dropped (not in the MOSAIC-40).
 #
-# CAVEAT (plan_v034_RECOMMENDED.md §6 gate 4): snf_k5 is the production-default
+# CAVEAT (gate 4 of the v0.34 lstm_v2 plan, a working note not in the
+# repository): snf_k5 is the production-default
 # region map but is UNVALIDATED as a FiLM region map — the SNF partition is
 # validated only as a clustering (NMI/silhouette), never run through lstm_v2. It
 # ships on the best-motivated hypothesis and MUST be validated head-to-head vs
@@ -70,7 +71,8 @@ snf_k4 <- c(
 
 # ---- Seasonal v1 (toggle) ---------------------------------------------------
 # Provenance: this is the REVIEWED, COMMITTED partition transcribed verbatim
-# from plan_v034_RECOMMENDED.md §6.4 (it is NOT re-derived live here — the
+# from section 6.4 of the v0.34 lstm_v2 plan, a working note not in the
+# repository (it is NOT re-derived live here — the
 # memberships below are the recorded output of a precipitation-seasonality
 # clustering: est_seasonal_dynamics() Fourier-fitted precip -> Ward.D2, k=4 by
 # peak-month phase). The clusters group by precipitation PHASE (affine-normalized

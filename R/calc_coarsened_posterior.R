@@ -136,7 +136,7 @@
 # every valid draw), bounded by [min_members, max_members]. Members carry their
 # coarsened posterior weights. The share of posterior weight inside the subset
 # is m, and KL(ensemble || posterior) = -log(m). See
-# claude/reporting_audit/SPEC_CONVERGENCE.md sections 2 and 4.
+# dev/specs/SPEC_CONVERGENCE.md sections 2 and 4.
 
 #' Best-fit ensemble selection on the coarsened posterior
 #'

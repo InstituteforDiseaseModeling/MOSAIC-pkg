@@ -1,5 +1,6 @@
-# Regression tests for the weighting / posterior review findings
-# (claude/deep_review/groups/weighting.json). Each block names its finding.
+# Regression tests for the weighting / posterior review findings of the
+# 2026-09 deep review (its findings file was a working file and is not in the
+# repository). Each block names its finding.
 
 # ---- weighting-posterior-03: grid search scores the gated weights ------------
 

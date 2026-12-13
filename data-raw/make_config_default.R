@@ -612,7 +612,8 @@ default_args <- list(
      # Death detection rate: probability a true cholera death is captured by
      # surveillance. Mean of the informative Beta(36.95, 51.02) prior (RE
      # meta-analysis of Routh 2017 Tanzania, Shikanga 2009 Kenya, Bwire 2013
-     # Uganda; claude/rho_deaths_research/SYNTHESIS_REPORT.md). PINNED
+     # Uganda; the references are with the rho_deaths prior in
+     # data-raw/make_priors_default.R). PINNED
      # (sample_rho_deaths defaults FALSE): the engine's per-onset fatality
      # probability is mu_jt * rho / (rho_deaths * chi_epidemic) and reported deaths
      # are thinned by rho_deaths, so it cancels exactly from reported deaths and

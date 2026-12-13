@@ -29,8 +29,11 @@ test_that("the Dask/Coiled helpers are gone entirely", {
 test_that("functions removed outright are gone from the namespace", {
   # Deleted after MOSAIC 1.10.0 with no caller left in the package or any
   # sibling repository: the 1.4.0 deprecations, unused utilities, plot_shedding_rate()
-  # (it always errored) and the four stubs that only said "renamed". A name
-  # here coming back means a merge resurrected a deleted file.
+  # (it always errored), the four stubs that only said "renamed", and the two
+  # oracle-dump converters, whose only input came from development scripts that
+  # were not kept (the frozen replay fixtures are documented in
+  # fixtures/ORACLE.md). A name here coming back means a merge resurrected a
+  # deleted file.
   gone <- c(
     "calc_model_convergence_status", "plot_model_convergence_status",
     "calc_bookend_batch_size", "calculate_kl_divergence", "plot_model_parameters",
@@ -41,6 +44,7 @@ test_that("functions removed outright are gone from the namespace", {
     "inv_logit", "get_greek_unicode", "plot_effective_range",
     "get_effective_aic_range", "plot_shedding_rate",
     "run_LASER", "run_laser", "make_LASER_config", "get_default_LASER_config",
+    "sim_convert_oracle_dump", "sim_convert_tier_a_dump",
     # their internal helpers
     ".mosaic_convergence_status_table", ".mosaic_status_table_finish",
     ".mosaic_status_table_v2", ".mosaic_format_status_value",

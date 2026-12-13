@@ -17,8 +17,9 @@ A list with \code{calls}, \code{values}, \code{results} and
 \description{
 Fixtures are frozen recordings of the Python laser-cholera oracle: every
 PRNG call it made, in order, plus the 28 result channels it produced. They
-are generated once by \code{claude/oracle/dump_fixture.py} and committed, so
-the replay tests run in pure R with no Python installed. See
-\code{tests/testthat/fixtures/ORACLE.md} for the oracle provenance.
+were recorded once, during the engine port, by development scripts that were
+not kept, and are committed so the replay tests run in pure R with no Python
+installed. See \code{tests/testthat/fixtures/ORACLE.md} for the oracle
+build, the fixture format and what regenerating them would take.
 }
 \keyword{internal}

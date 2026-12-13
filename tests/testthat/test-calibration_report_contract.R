@@ -1,7 +1,7 @@
 # The 1.5.1 report contract: calibration_diagnostics.json carries every number
 # and display string, inst/extdata/metric_glossary.yml every word, formula and
 # target template, and the renderer reads nothing else
-# (claude/plan_convergence/SCHEMA_v2.md section 2).
+# (dev/specs/SCHEMA_v2.md section 2).
 
 cd_fixture <- function(id) test_path("fixtures", sprintf("calibration_diagnostics_%s.json", id))
 cd_list <- function(id) jsonlite::read_json(cd_fixture(id), simplifyVector = FALSE)

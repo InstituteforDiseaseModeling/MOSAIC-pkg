@@ -1,7 +1,8 @@
 # Outbreak rules for calc_outbreak_onset(): the growth-rate rule (retrospective
 # and real time) and the Zheng et al. rule (retrospective and real time).
 #
-# Ports of the onset-detection handoff (18 November 2026):
+# Ports of the onset-detection handoff (18 November 2026; a Python implementation
+# kept outside the repository, see tests/testthat/fixtures/outbreak_onset/README.md):
 #   growth, retrospective  tune_growth4.py::onset_mask_k, rule_rho and the
 #                          threshold iteration of candidate2_eval.py ("tuned2")
 #   growth, real time      rt_reml21.py::realtime() on the GCV smooth

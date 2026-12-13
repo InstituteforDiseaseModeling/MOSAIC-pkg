@@ -27,6 +27,8 @@ The handoff spread 60 segments over each series. The package's segments have a f
 (`segment_weeks`, default 7.5), so the tests pass `segment_weeks = n / 60`, where `n` is the
 number of analysed weeks, to reproduce its knots.
 
-The full 40-country parity run, and the scripts that built these files, are in the
-maintainer's working directory (`claude/outbreak_onset/scripts/04_parity.R` and
-`05_make_fixture.R`). That directory is not part of the package.
+The full 40-country parity run reproduced the handoff's tables week for week in all 40
+countries: growth full series 96/96 outbreaks, growth real time 89/89, Zheng full series
+71/71, Zheng real time 70/70 (NEWS.md, MOSAIC 1.6.0). That run, and the scripts that
+built these files from the handoff, are kept outside the repository with the handoff:
+the files here cannot be rebuilt from a clone, and are frozen references.

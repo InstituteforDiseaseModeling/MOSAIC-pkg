@@ -92,9 +92,11 @@ cat("Calibration mode:", if (adaptive) "adaptive (--adaptive), cap 150,000 simul
 control$parallel$enable <- TRUE
 control$parallel$n_cores <- parallel::detectCores()-1
 
-# Member caps from WS6 sizing (claude/plan_convergence/ws6/WS6_REPORT.md): national
-# 1000, a multi-country (regional) run 300 (~0.30 TB at 168 workers), the
-# 40-location continental run 108.
+# Member caps from the MOSAIC 1.4.0 memory sizing (workstream WS6; its report is not
+# in the repository): national 1000 (1,000 members x 5 reruns took 2.3 GB on the
+# master and 1.1 GB per worker), a multi-country (regional) run 300 (~0.30 TB at
+# 168 workers), the 40-location continental run 108 (~0.45 TB; 300 members would
+# need ~0.76 TB, only as the machine's sole job).
 control$targets$max_ensemble_members <- if (length(iso_codes) >= 40) 108 else if (length(iso_codes) > 1) 300 else 1000
 
 control$sampling$sample_tau_i <- length(iso_codes) > 1 # Travel probability

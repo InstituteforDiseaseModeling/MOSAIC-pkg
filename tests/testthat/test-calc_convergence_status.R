@@ -1,5 +1,5 @@
 # calc_convergence_status(): the single green / yellow / red rule (MOSAIC 1.4.0,
-# SPEC_CONVERGENCE.md section 5). Every band boundary of every check, the
+# dev/specs/SPEC_CONVERGENCE.md section 5). Every band boundary of every check, the
 # worst-of rule, the reasons and the flags.
 
 st <- function(...) {

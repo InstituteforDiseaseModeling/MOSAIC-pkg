@@ -620,7 +620,7 @@
 #' Write Summary JSON at Run Completion (summary.json schema 2)
 #'
 #' The machine-readable run summary, \code{3_results/summary.json}, in the
-#' MOSAIC 1.4.0 schema 2 (claude/plan_convergence/SCHEMA_v2.md section 1):
+#' MOSAIC 1.4.0 schema 2 (dev/specs/SCHEMA_v2.md section 1):
 #' provenance and counts, the simulation-convergence status
 #' (\code{convergence_status}, reasons, flags, the four checks) with every
 #' quantity behind it, the fit metrics (unchanged), and the deprecated aliases
@@ -1511,7 +1511,7 @@
 #' Assemble calibration_diagnostics.json (schema 2)
 #'
 #' Every number the calibration-diagnostics report and the dashboard show,
-#' computed once (claude/plan_convergence/SCHEMA_v2.md section 2): run
+#' computed once (dev/specs/SCHEMA_v2.md section 2): run
 #' description, the convergence status and its four checks, the sampling
 #' quantities with the ESS and best-fit paths (at most 60 points), per-parameter
 #' Monte Carlo error and prior-to-posterior KL with the prior family, the fit
@@ -1662,7 +1662,10 @@
 #' significant digits (\code{.mosaic_signif_json()}); every scalar in
 #' \code{status}, \code{sampling}, \code{mce_summary}, \code{parameters} and
 #' \code{fit.table} keeps full precision, so the report and summary.json show
-#' the same number (RN2). Size: claude/redteam/swe_r1/p14_size_40loc.R.
+#' the same number (RN2). Size: a synthetic 40-location run (2018-01-01 to
+#' 2026-03-31, cases and deaths, 820 parameters, 35,260 weekly rows) writes
+#' 9.67 MB, against 11.58 MB unrounded (2026-12-12, one-off check not in the
+#' repository).
 #' @param obj \code{.mosaic_calibration_diagnostics()} result.
 #' @param path Destination.
 #' @return \code{path}, invisibly.

@@ -7,8 +7,8 @@
 # with their text, the info rows (ESS growth, budget, ensemble size), the fit
 # table and the sampling details as the report shows them. A display string is
 # rich text: {name} names a glossary token (metric_glossary.yml `tokens`).
-# Contract: inst/extdata/calibration_diagnostics_schema.md (tracked copy of
-# claude/plan_convergence/SCHEMA_v2.md sections 1-2).
+# Contract: inst/extdata/calibration_diagnostics_schema.md (the maintained
+# copy of sections 1-2 of dev/specs/SCHEMA_v2.md).
 
 # Revision of the 1.5.1 additions to schema 2; a file without it is completed
 # (in memory by the report, on disk by render_MOSAIC_figures()).

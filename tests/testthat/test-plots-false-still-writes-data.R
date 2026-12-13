@@ -7,7 +7,8 @@
 # skip-on-CI): it synthesizes fixtures and
 # calls the data-only writers / assembly helper directly, then asserts the CSVs
 # exist with the byte-identical content the plotters used to produce. See
-# CLAUDE.md lessons #2/#9/#10/#13 and PLAN.md Phase 0.
+# CLAUDE.md lessons #2/#9/#10/#13 and Phase 0 of the v0.52.0 plan that
+# separated visualisation from modelling (a working note, not in the repository).
 # =============================================================================
 
 # ---- Fixtures ----------------------------------------------------------------
