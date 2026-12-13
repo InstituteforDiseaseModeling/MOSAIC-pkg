@@ -141,7 +141,8 @@ calc_kl_divergence <- function(samples1,
 #'
 #' The estimate needs a Kish ESS of at least \code{n_bins}. The comparison
 #' allows a relative 1e-9 for rounding, so an ESS that equals \code{n_bins} in
-#' exact arithmetic (n equal weights) passes when it computes a few ulp below.
+#' exact arithmetic passes when it computes a few ulp below (weights
+#' \code{c(40/19, rep(1, 20))} have Kish ESS 20 and compute 19.999999999999989).
 #' Every ESS-against-bins check uses it: \code{calc_kl_divergence()}, the
 #' posterior KL and its warning in \code{calc_model_posterior_quantiles()}, and
 #' the detail-plot subtitle.
