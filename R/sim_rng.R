@@ -366,9 +366,9 @@ sim_draws <- function(mode = c("rng", "replay", "expected"),
 # float32 in the Python engine and double here, and unlike every other float32
 # difference this one FEEDS BACK: the decay draw's rate is `delta_jt * W`, so
 # W's representation error re-enters as a draw parameter and accumulates across
-# ticks. Measured over the 1398-tick 40-patch default config
-# (claude/oracle/a2_required_tolerance.R) the decay rate needs 4.1e-5 where
-# every other site needs 3.6e-7 or less.
+# ticks. Measured over the 1398-tick 40-patch default config (port phase A-2,
+# with a script that was not kept) the decay rate needs 4.1e-5 where every
+# other site needs 3.6e-7 or less.
 #
 # This is a limit on what the oracle can certify, not a correctness bound. What
 # it costs is one weakened cross-check; what is NOT weakened is the part that

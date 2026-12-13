@@ -12,7 +12,8 @@
 #
 # These run in pure R against committed fixtures. laser-cholera is NOT
 # required and is never imported; see tests/testthat/fixtures/ORACLE.md for
-# which oracle build produced them, and claude/oracle/ for the generator.
+# which oracle build produced them, their format, and why they are frozen (the
+# generator was not kept).
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -214,7 +215,8 @@ PORTED <- MOSAIC:::SIM_PIPELINE
 # Scale-aware comparison, matching the replay assertion's criterion:
 #   |r - o| <= rtol * (|o| + max|o|)
 # The max|o| floor is what makes near-zero references (low-season Lambda,
-# empty-reservoir Psi) comparable at all -- see a2_required_tolerance.R.
+# empty-reservoir Psi) comparable at all (measured at port phase A-2 by a
+# script that was not kept; see .SIM_SITE_TOL in R/sim_rng.R).
 #
 # One channel carries its own tolerance, measured rather than chosen:
 #
@@ -288,8 +290,9 @@ test_that("every replay fixture Tier B depends on is present", {
                 "replay_single_location", "replay_full_length")
   missing <- required[!file.exists(vapply(required, fixture_path, ""))]
   expect_equal(missing, character(0),
-               info = paste("regenerate with claude/oracle/dump_fixture.py, or",
-                            "commit them:", paste(missing, collapse = ", ")))
+               info = paste("these frozen fixtures cannot be regenerated",
+                            "(fixtures/ORACLE.md); restore them from git:",
+                            paste(missing, collapse = ", ")))
 })
 
 test_that("Tier B: the full ported pipeline replays the oracle draw-for-draw (40 patches)", {

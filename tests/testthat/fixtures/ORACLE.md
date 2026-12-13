@@ -24,10 +24,11 @@ package and is never imported by the test suite.
 | generated | 2026-09-10, local laptop, `mo` conda env at `/software/conda/envs/mo` |
 
 The commit SHA and source SHA-256 are recorded rather than just the tag: a tag
-can move, and a local editable checkout can drift from the wheel pinned in
-`inst/python/environment.yml`. The entire correctness argument for the port
-rests on these fixtures, so "which build produced this" must stay answerable.
-Each fixture also carries its own copy of this metadata under `$meta$oracle`.
+can move, and a local editable checkout can drift from the released wheel
+(which `inst/python/environment.yml` pinned until MOSAIC 0.69.0). The entire
+correctness argument for the port rests on these fixtures, so "which build
+produced this" must stay answerable. Each fixture also carries its own copy of
+this metadata under `$meta$oracle`.
 
 ## Fixture inventory
 
@@ -44,7 +45,7 @@ channels. They were regenerated when `DerivedValues` was ported (A-3), and the
 draw counts came back **identical** to the nine-component versions — 1,315 and
 30,751 — which is the check that the component consumes no randomness.
 
-**The full-length fixture earns its 5.35 MB.** Two real port bugs survived the
+**The full-length fixture earns its 5.55 MB.** Two real port bugs survived the
 60-tick fixtures and were caught only at full length: a float32 rounding
 difference in the `Vaccinated` dose-one pro-rata split that first moved one
 person between `S` and `V1` at **tick 99**, and the environmental reservoir
@@ -53,55 +54,114 @@ config. A short fixture covers every draw *site* but nothing that *accumulates*.
 
 ## Regenerating
 
-The generator lives in `claude/oracle/` and needs the `mo` conda env. It is a
-historical artefact, not a build step:
+**The fixtures cannot be regenerated from this repository: they are frozen
+references.** The harness that recorded them (Python scripts that wrapped the
+oracle's PRNG, truncated the configs, dumped the records and re-derived the
+draw sites, with R checks run against them) lived in the author's working
+folder during the port and was not kept when the Python engine was retired
+(MOSAIC 0.69.0). The two R converters that turned its dumps into these `.rds`
+files, `sim_convert_oracle_dump()` and `sim_convert_tier_a_dump()`, were
+removed in MOSAIC 2.0.0. The harness's design is in `dev/migrate-laser-r.md`
+(§7, Tier B, and phase A-0 in §8).
+
+Rebuilding a fixture would take:
+
+1. **The oracle build in the table above.** `laser-cholera` 0.16.1 is tag
+   `v0.16.1` (commit `06938c1`) of
+   <https://github.com/InstituteforDiseaseModeling/laser-cholera>. Check the
+   source tree against the SHA-256, and use numpy 2.5.3 and Python 3.13.15.
+2. **The same inputs.** Each fixture embeds the config it ran
+   (`$meta$config_list`) and its seed (`$meta$seed`, 123 for every fixture).
+   Use those, not today's `config_default`. The 60-tick fixtures are the
+   40-location default config of September 2026 and its single-location MOZ
+   version, cut to 2023-01-01 to 2023-03-01; the full-length fixture runs that
+   config's 1,398 ticks, 2023-01-01 to 2026-10-29. A shorter window must still
+   contain an epidemic peak (see "Known oracle quirk").
+3. **A recording harness.** Replace `model.prng` after `Model()` is built and
+   before `model.run()` with a shim that passes every call to the real
+   `np.random.Generator` and records the tick, the phase (component), the draw
+   site (the calling `file.py:line`), the kind (`binomial` or `poisson`) and,
+   per element, the trial count, the probability or rate and the result. The
+   shim must change nothing else: with the same seed, every result channel
+   must be identical with and without it. Dump the record and the result
+   channels in the format below and convert them as the removed converters
+   did.
+4. **The draw-site check** below, before the new fixture is trusted.
+
+## Fixture format
+
+The harness wrote flat little-endian binary files plus a JSON manifest,
+`meta.json`, and the converters read them with `readBin()`. That needed no
+package on either side: the oracle's environment had no `pyarrow`, and base R
+has no HDF5 or parquet reader. The committed `.rds` loads in one call.
+
+**Replay dump** (`replay_*.rds`):
+
+- `meta.json$layout` has one entry per array, keyed `calls/tick`,
+  `calls/phase`, `calls/site`, `calls/kind`, `calls/offset`, `calls/length`,
+  `values/n`, `values/param` and `values/result`, and
+  `meta.json$results_layout` has one per result channel. Each entry gives the
+  `file`, the `readBin()` arguments `what`, `n`, `size` and `signed`, and the
+  array's `shape`. NumPy is row-major, so a 2-D array of shape `c(a, b)` is
+  read into an R matrix of `b` rows and `a` columns and then transposed back
+  to `a x b`; getting this backwards gives a plausible-looking transposed
+  reference. A missing file or a short read is an error.
+- The `calls/*` arrays have one entry per PRNG call. `phase`, `site` and
+  `kind` are 0-based codes into `meta.json$codes$phase`, `$site_id` and
+  `$kind`. `offset` (0-based) and `length` locate the call's elements in the
+  `values/*` arrays.
+- The `values/*` arrays have one entry per drawn element: `n`, the trial count
+  (NaN for a Poisson draw), `param`, the probability or rate, and `result`.
+  Results stay double, because Poisson results reach about 1e12, beyond
+  `int32`.
+- `meta.json` also holds `config_list`, the config the oracle ran (required,
+  so a fixture never depends on a config file that could drift), and the run
+  metadata: `label`, `components`, `config`, `seed`, `nticks`, `npatches`,
+  `n_prng_calls`, `n_draw_elements`, `sites_covered`, `missing_channels`,
+  `channels`, `coverage` (calls per oracle site) and `oracle` (the build table
+  above).
+
+The converter decoded the codes, translated each oracle site to the engine's
+label through `.SIM_ORACLE_SITE_MAP` (an unmapped site stopped it), and saved
+`list(calls, values, results, meta)` with `compress = "xz"`: `calls` with
+`phase`, `site` and `kind` as strings, `results` as one array per channel in
+the oracle's shape, and `meta` as the manifest without the two layouts.
+`sim_read_fixture()` reads a fixture back and checks every site label against
+the engine's registry.
+
+**Tier A dump** (`tier_a_*.rds`): the same manifest, with one `layout` entry
+per matrix: `pi_ij` (`npatches x npatches`) and `beta_jt_human`, `beta_jt_env`
+and `delta_jt` (`nticks x npatches`), all float32 in the oracle. It was saved
+as `list(matrices, meta)`, again with `config_list` required.
+
+## Draw sites
+
+The oracle records draw sites as Python `file:line`. `.SIM_ORACLE_SITE_MAP` in
+`R/sim_fixture.R` maps each of the 22 active sites of the build above to the
+engine's own label, and the tests check it against the engine's registry.
+Those line numbers belong to that build: a recording from another version
+needs the map re-derived first, and a converter must stop on a site the map
+does not name rather than pair it with a neighbouring label.
+
+The site list can be re-derived from the oracle source, in a clone of
+`laser-cholera`:
 
 ```bash
-cd claude/oracle
-python truncate_config.py --in ../../inst/extdata/config_default.json \
-    --nticks 60 --out cfg/default60.json
-python verify_shim.py --config cfg/default60.json          # shim transparency gate
-python dump_fixture.py --config cfg/default60.json \
-    --components Susceptible,Census --out out/a0 \
-    --label replay_susceptible_census
-Rscript -e 'MOSAIC:::sim_convert_oracle_dump("claude/oracle/out/a0", \
-    "tests/testthat/fixtures/replay_susceptible_census.rds")'
+git grep -n "model\.prng\." v0.16.1 -- 'src/laser/cholera/metapop/*.py' \
+    | grep -v -E ':[0-9]+:[[:space:]]*#'
 ```
 
-The three full-pipeline fixtures:
-
-```bash
-cd claude/oracle
-ALL=Susceptible,Exposed,Recovered,Infectious,Vaccinated,Census,HumanToHuman,EnvToHuman,Environmental,DerivedValues
-python dump_fixture.py --config cfg/default60.json --components $ALL \
-    --out out/full60 --label replay_full_pipeline
-python dump_fixture.py --config cfg/moz60.json --components $ALL \
-    --out out/moz60full --label replay_single_location
-python dump_fixture.py --config ../../inst/extdata/config_default.json \
-    --components $ALL --out out/full1398 --label replay_full_length
-```
-
-then convert each with `MOSAIC:::sim_convert_oracle_dump(<dump>, <rds>)`.
-
-Before trusting a regenerated fixture, re-run the draw-site check:
-
-```bash
-python claude/oracle/verify_draw_sites.py
-```
-
-It re-derives the list of active `model.prng` call sites from the oracle source
-and diffs it per site against both R tables. This exists because the first
-version of those tables was built by pairing an ordered list of conceptual steps
-against an ordered list of line numbers: five `infectious.py` labels ended up on
-the wrong line, one real site was missing and one phantom site was invented, and
-because the two errors cancelled, the **count still came to 22** and a
-count-based check passed. See CLAUDE.md lesson #15.
-
-Draw sites are recorded as Python `file:line` and mapped to the engine's own
-site labels by `.SIM_ORACLE_SITE_MAP` in `R/sim_fixture.R`. Those line
-numbers are specific to the build above — regenerating from a different version
-moves them, and the map then raises an unmapped-site error rather than silently
-mispairing sites.
+On 2026-12-12 this listed exactly the 22 `file:line` names in
+`.SIM_ORACLE_SITE_MAP`. It checks the set of sites, not which engine label each
+one carries: that pairing has to be checked call by call against the source.
+The harness's `verify_draw_sites.py` re-derived the list and diffed it per
+site against both R tables (it was not kept either), and the reason it existed
+still applies. The first version of these tables was built by pairing an
+ordered list of conceptual steps against an ordered list of line numbers: five
+`infectious.py` labels ended up on the wrong line, one real site was missing
+and one phantom site was invented, and because the two errors cancelled, the
+**count still came to 22** and a count-based check passed. See CLAUDE.md
+lesson #15.
 
 ## The oracle is single-precision, and where that is observable
 
