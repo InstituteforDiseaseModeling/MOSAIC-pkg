@@ -5,7 +5,8 @@ metadata:
   type: project
 ---
 
-Red-team review of `MOSAIC-pkg/claude/psi_evolve/` at commit `a0d9e1879` (branch
+Red-team review of `MOSAIC-pkg/claude/psi_evolve/` (gone from disk; its files are in tag
+`archive/psi-evolve`, `git show archive/psi-evolve:claude/psi_evolve/<file>`) at commit `a0d9e1879` (branch
 `feature/psi-12wk-evolve`). Facts worth keeping because they are expensive to re-derive.
 
 **Why:** the programme runs 3-4 parallel MAE scorers over the same cells, and two

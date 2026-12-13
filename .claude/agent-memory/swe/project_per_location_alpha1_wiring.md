@@ -41,7 +41,6 @@ applied elementwise in the FOI.
 - validate_sampled_config needed a new `scalar_or_vector` (dual) schema branch — the
   rigid `global`/scalar group HARD-ERRORS on a length-nL value (`is.na(val)` with
   length>1). Don't force a dual-mode param into either the scalar or vector group.
-- R CMD check baseline for this pkg has a PRE-EXISTING 1-ERROR: tests that
-  `source("../../R/...")` (e.g. test-plot_model_parameters.R, test-sample_from_prior.R)
-  fail in the .Rcheck tree ("cannot open the connection"); they only run under
-  devtools::test() (cwd = pkg root). Not a regression.
+- (v0.51.0, since fixed) R CMD check then had a PRE-EXISTING 1-ERROR: tests that
+  `source("../../R/...")` failed in the .Rcheck tree ("cannot open the connection"). No test
+  sources `../../R` now.

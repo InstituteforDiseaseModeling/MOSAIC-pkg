@@ -22,5 +22,6 @@ Defects found (check whether they have been fixed before re-reporting):
 - sample_kappa dual-default drift (TRUE in sample_parameters, FALSE in control) STILL open, as of
   [[v093-release-review]].
 
-**How to apply:** rerun claude/deep_review/x-naming-contract/cmp_cfg.R + cmp_pri.R on any data-object bump;
-diff inventory scale column against names(priors$parameters_location).
+**How to apply:** on any data-object bump, redo the rda-vs-json and engine-read comparisons above (the
+cmp_cfg.R/cmp_pri.R scripts were not kept) and diff the inventory scale column against
+names(priors$parameters_location).

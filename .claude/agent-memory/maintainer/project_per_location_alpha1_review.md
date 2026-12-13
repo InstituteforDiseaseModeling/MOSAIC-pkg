@@ -17,9 +17,7 @@ param** — verified all handle it, use as a checklist for the next such param
   with length>1). Don't force a dual param into scalar OR vector group.
 - `get_param_names.R`: add to `location_params_base`; classification needs length>1 &&
   ==nL for location, else global fallback. (Matrix path is regex-suffix-driven, generic.)
-- `plot_model_parameters.R`: in BOTH `global_params` AND `location_params_base`;
-  case_when checks `%in% global_params` FIRST (a bare scalar col -> Global) then
-  `param_base %in% location_params_base` (alpha_1_<ISO> -> Location-Specific). OK.
+- `plot_model_parameters.R` was a sibling too (removed in 2.0.0).
 - `get_location_config.R`: HARDCODED per-loc subset — must be LENGTH-AWARE
   (`length(out$x)==length(config$location_name)` guard) so a scalar is left untouched
   (subsetting scalar with [sel] -> NAs). **This was the sibling the plan MISSED**,

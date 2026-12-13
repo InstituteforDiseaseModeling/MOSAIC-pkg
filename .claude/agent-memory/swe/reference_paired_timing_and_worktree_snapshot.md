@@ -11,7 +11,7 @@ HEAD `pkgload::load_all()` session: `env_base <- new.env(parent = asNamespace("M
 `.SIM_PHASE_FUNCTIONS` from the phase functions defined before it). `env_base$run_simulation()` reproduced the base
 PROCESS output identical() on 40-loc and 1-loc. Interleave arms in random order per block, time with
 user+sys CPU (robust when the laptop load average is 20-50 from other agents' PSOCK runs), report the median and
-IQR of per-block ratios. Scripts: claude/cfr_v21_review/redteam/swe/perf_setup.R, perf_engine2.R.
+IQR of per-block ratios.
 
 **Worktree snapshot.** Other agents may edit the same worktree mid-review (2026-09-28: a half-applied rewrite
 left `.d7_setup` with a new signature and an old call site → "unused arguments"). Review from

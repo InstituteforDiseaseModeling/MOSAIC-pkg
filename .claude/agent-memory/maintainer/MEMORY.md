@@ -8,9 +8,9 @@
 - [central_method default sites](project_central_method_default_sites.md) — default cases median / deaths mean since v0.101.0; 8 R/ lockstep sites + .claude/inst doc sites (missed, then fixed, in that flip); legacy fallbacks must NOT flip
 - [Staged metapop prior/config ops review](project_staged_metapop_prior_ops_review.md) — ops are name-keyed (pipeline SAFE); landmines: validator checks counts-not-names, getloc_priors vs config ORDER mismatch, df converter drops 400 per-loc params; test gaps listed
 - [R CMD check baseline](project_rcmdcheck_baseline_v048.md) — v0.103.0 full check fails only on the PDF manual (pre-existing, hidden by --no-manual); recipe
-- [Engine tests CI gap](project_engine_tests_ci_gap.md) — CI never installs laser-cholera, so ALL engine-backed parity tests (incl v0.48.0 dask parity guard) SKIP in CI; only run locally/VM
+- [Engine tests CI gap](project_engine_tests_ci_gap.md) — HISTORICAL (Python-engine era); live rule: a test push/PR CI skips must not be a fix's sole guard
 - [sample_parameters tests need root or PATHS](project_sample_parameters_tests_need_root_or_paths.md) — tests calling sample_parameters() w/o PATHS error in get_paths() on clean/CI processes (false-pass on author machine); pass PATHS=list() or skip-on-no-root
-- [plots-gated data writes inventory](project_plots_gated_data_writes.md) — complete set of CSVs/objects trapped behind if(plots) in run_MOSAIC tail (predictions+HSIC+convergence_status); real pred CSV schema; no-worker-writes; test coupling
+- [plots-gated data writes inventory](project_plots_gated_data_writes.md) — HISTORICAL (fixed in 0.52.0): what was trapped behind if(plots) in the run_MOSAIC tail; real pred CSV schema; test coupling
 - [Cori R_eff re-sim CI review (v0.57->0.58, GO)](project_reff_resim_ci_review.md) — PROVEN hot-path grid equivalence (seq.int==modulo for stride>=2, differ only at 1); resim recipe parity sites; missing thread-pin landmine for 27-concurrent batch
 - [R_eff phase-coherent medoid-central review (v0.58.2, GO)](project_reff_medoid_central_review.md) — medoid matches run_MOSAIC for default median; central_method-not-honored gap (8th lockstep site); nS=2 log-median tiebreak picks larger; peak_Rt n_members vs test `n` fixture drift; thread-pin landmine now CLOSED
 - [per-location alpha_1 review (v0.51.0, APPROVED)](project_per_location_alpha1_review.md) — complete sibling set for a dual-mode scalar-OR-length-nL per-loc param + verified engine np.asarray(float32) parity fact (_VECTOR_FIELDS); D1 config seed load-bearing vs round-trip silent-drop
@@ -28,9 +28,9 @@
 - [roxygen escaped-percent trap](reference_roxygen_escaped_percent_trap.md) — a hand-written \% inside \strong{}/\code{} silently DELETES the whole Rd section; bare % is escaped correctly
 - [psi_evolve red-team review](project_psi_evolve_redteam_review.md) — 3 MAE estimators reproduced to 4dp (0.1348/0.1490/0.1494), daily-psi vs weekly-obs index misalignment (seasonal 0.1975 vs 0.1935), block-10 EVAL_GRID cascade, verified fold counts
 - [keras3-R API traps](reference_keras3_r_api_traps.md) — layer_concatenate(name=) raises KeyError:0; axis is 1-based; dim() is zero-length on KerasTensor; a new hyperparameter needs the arch_hp whitelist or it never reaches the model
-- [R_eff route-split review (v0.92.1)](project_reff_route_split_review.md) — PR #126 clean-list; MOSAIC-docs spec rewrite was uncommitted; lazydata exists(asNamespace) skip-guard trap
+- [R_eff route-split code audit (v0.92.1)](project_reff_route_split_code_audit.md) — PR #126 clean-list; MOSAIC-docs spec rewrite was uncommitted; lazydata exists(asNamespace) skip-guard trap
 - [v0.93.0 release review](project_v093_release_review.md) — sample_kappa dual-default drift, undeclared gdistance/malariaAtlas/mipfp, vignette purl hazard, NEWS gaps; reusable static checks
-- [pkgdown root-md publish trap](reference_pkgdown_root_md_publish_trap.md) — every root *.md (CLAUDE.md, plans) goes to public site despite .Rbuildignore; deploy clean:false keeps dead pages
+- [pkgdown root-md publish trap](reference_pkgdown_root_md_publish_trap.md) — every root *.md (CLAUDE.md, plans) goes to public site despite .Rbuildignore; deploy clean:false kept dead pages until 2026-09-29
 - [Packaging-env review v0.99.9](project_packaging_env_review_v0999.md) — attach_mosaic_env in vignette/vm stops w/o Python; sporadic/rare example regimes =0 cases; check_dependencies <<- globalenv leak; roxygen '>=' block-quote
 - [Naming-contract trace (v0.99.9)](project_naming_contract_review_v099.md) — rda/json clean; alpha_1 inventory scale stale, create_sampling_args formals() trap, psi_star all-pinned gate
 - [Integration fixer v0.100.0](project_integration_fixer_v0100.md) — cross-group interaction bugs (medoid selector drift, clear-list vs read-if-exists, two-stage truncation, JSON-lost attrs); data-raw uses INSTALLED pkg under worktree
@@ -42,7 +42,7 @@
 - [weighted-kde-bandwidth-trap](weighted_kde_bandwidth_trap.md) — Kish-n_eff weighted nrd0 bandwidth (.bw_nrd0_weighted, v0.99.11 h5-stats) blows up as n_eff->1 via n_eff/(n_eff-1) SD correction; KL underestimates exactly in the tempered ESS~1 regime
 - [Calibration-freeze verification](reference_calibration_freeze_verification.md) — prove a branch changes no calibration code/data: hash all namespace fns + lazydata in two git-archive trees
 - [v1.0 release prep](project_release_v1_prep.md) — release/v1.0 (merged) was frozen at v0.100.1 code; SUPERSEDED: v1.0 now rests on the 0.101.0 suite (rubric 1.0.1); post-1.0 items still open
-- [Test-suite audit traps](test_suite_audit_traps.md) — CI has no ~/MOSAIC (HOME-less run), root_directory leak, gated integration never in CI, stale installed build in PSOCK workers, mirror tests
+- [Test-suite audit traps](test_suite_audit_traps.md) — CI has no ~/MOSAIC (HOME-less run), gated slow/integration tests run only on manual dispatch, stale installed build in PSOCK workers, mirror tests
 - [v0.101.0 test-adequacy red-team](project_v0101_test_adequacy_review.md) — unpinned run_MOSAIC obs-model wiring (mutants survive); rcv medoid interval asymmetry, weekly NA guard and v6.0 snapshot fixed pre-release; mutate.R harness
 - [glm NB profile convergence trap](reference_glm_nb_profile_convergence_trap.md) — glm(negative.binomial) fails below a theta on bursty series; -1e10-on-failure optimizer reports the boundary as MLE (RWA 2.63 vs 1.37)
 - [UGA cases k floor (v0.101.0)](project_nb_dispersion_uga_floor_v0101.md) — sparse short-outbreak series hit the 0.1 floor whatever the true k; clamped fits now take the panel trend (c939095fc): UGA 0.1 -> 0.964 in all 4 suite scopes
@@ -61,3 +61,4 @@
 - [v1.5.0 post-cal review](project_v150_postcal_review.md) — SIGKILL resume harness, RNGkind worker-rebuild trap, reff_capture 3x RDS, HSIC behind plots (dashboard reads it)
 - [Location-names v1.7.0 review](project_location_names_review_v170.md) — parser sites left outside the split helper (convert_matrix_to_config first-match), O(n*L) split perf, ISO byte-identity recipe
 - [sim expected-mode review (v1.8.0)](project_sim_expected_mode_review_v180.md) — integer-site inventory, ulp-negative pro-rata trap, vacuous cov$calls test, mean-field 69x atto-fox
+- [Shelving red team (v1.9.1)](project_shelving_redteam_v191.md) — check baseline, test traps (closure-env PSOCK timing, macOS worker leak, waldo tracer), MAINT items open at 2.0.0

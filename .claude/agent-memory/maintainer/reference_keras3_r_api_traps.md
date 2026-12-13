@@ -16,7 +16,7 @@ list, reticulate marshals it as a Python dict, and `Concatenate.build()` does
 `input_shape[0]`. Happens for every call form (`list(a,b)`, bare `a, b`, with or without
 `axis`). Workaround: build then apply —
 `layer_concatenate(axis = 2L, name = "x")(list(a, b))`. This is the sole reason
-`claude/psi_evolve/tft/tft_model.R` does not build here; with that one change the smoke
+`claude/psi_evolve/tft/tft_model.R` (tag `archive/psi-evolve`) does not build here; with that one change the smoke
 test reproduces the committed 74,831 params exactly.
 
 **`axis` is 1-BASED in keras3 R.** `layer_concatenate(axis = 2L)` on `(B, T, F)`

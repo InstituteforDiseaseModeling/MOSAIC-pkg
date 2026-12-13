@@ -13,4 +13,4 @@ Verified on the v0.101.0 panel (md5 5bd9956a, 2026-10-01). Anchors were recomput
 - **cases_binary and epidemic peaks are inert for lstm_v2 psi.** The response is target_D, and the output `cases_binary` is just `cases > 0`.
 
 **Why:** an anchor that moves 6-10x silently rescales a country's entire psi level, and nothing in the log flags it.
-**How to apply:** on every panel rebuild, diff the per-country cp99r against the previous panel (`claude/v0101_rebuild/psi/scripts/panel_diff.R`, section 2) and explain any change above 5%. (The ZAF window hand-off to the data-engineer is done: 1cd75b0fd.) Related: [[default-path-target-anchor-leak]], [[psi-refit-v0101]].
+**How to apply:** on every panel rebuild, diff the per-country cp99r against the previous panel (`claude/v0101_rebuild/psi/scripts/panel_diff.R`, section 2, laptop only) and explain any change above 5%. (The ZAF window hand-off to the data-engineer is done: 1cd75b0fd.) Related: [[default-path-target-anchor-leak]], [[psi-refit-v0101]].

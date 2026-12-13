@@ -19,8 +19,8 @@ Per-item length is **monotonically growing**, which is the number to watch:
 #17 + #18 alone are 978 words — 36% of the list, 17% of the whole file. Two incident write-ups.
 
 **Rule: a new entry is 30-40 words — the reusable rule plus one clause of mechanism.** The incident
-narrative (what was measured, which commit, which harness) goes in the commit message, NEWS, or a
-`claude/lessons/` archive. The list's job is to change behaviour on the next task, not to be the
+narrative (what was measured, which commit, which harness) goes in the commit message or NEWS. The
+list's job is to change behaviour on the next task, not to be the
 record.
 
 **What actually earns an always-loaded slot** (judged by whether the rule's *shape* recurs, not by
@@ -41,8 +41,8 @@ no call site, or a call site silently dropped* — and three of them name code t
 `plot_model_fit*` files). Merge to one item with the tags as a bare list.
 
 **Recurring defects in the list itself:** numbering has been transposed (order emitted is
-`1..14, 16, 15, 17, 18`); items outlive their subjects; and #15 points at
-`claude/oracle/verify_draw_sites.py`, which does not exist — a lesson that says "keep the derivation
-runnable" while citing a deleted script teaches the opposite. Check item subjects with
+`1..14, 16, 15, 17, 18`); items outlive their subjects; and #15 pointed at
+`claude/oracle/verify_draw_sites.py`, which no clone ever had (reworded 2026-12-12) — a lesson that says
+"keep the derivation runnable" while citing a lost script teaches the opposite. Check item subjects with
 `grep -rln` against `R/`/`tests/` on every audit, and remember `claude/` is **gitignored**, so
 anything a lesson cites there is unrecoverable once lost.

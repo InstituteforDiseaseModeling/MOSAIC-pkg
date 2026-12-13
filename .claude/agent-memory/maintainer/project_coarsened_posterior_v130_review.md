@@ -15,7 +15,7 @@ Pre-commit review of the 1.3.0 coarsened posterior / AUTO-gate rewrite (branch f
 
 **Saturated "bit-identical to 1.2.1" holds only for some outputs:** fixed-mode best subset, quantiles, posteriors.json, ensembles and medoid. It does NOT hold for weight_all (adaptive-Gibbs became tempered at eta_ref), parameter_ess.csv, summary fields, or the auto-mode gate. Under the new gate, saturated runs go to their budget because the ESS is capped near the subset size. The golden snapshot's keep-list omits weight_all.
 
-**Golden fixture regen recipe (~30 s):** `git archive ba71c4e7d | tar -x -C /tmp/v121`, copy helper-stub-run.R into `/tmp/new/tests/testthat/`, then `Rscript claude/weights_investigation/scripts/19_golden_stub_fixture.R /tmp/v121 /tmp/new`, then compare the RDS with identical(). It was verified identical on 2026-10-13.
+**Golden fixture regen recipe (~30 s):** `git archive ba71c4e7d | tar -x -C /tmp/v121`, copy helper-stub-run.R into `/tmp/new/tests/testthat/`, then `Rscript claude/weights_investigation/scripts/19_golden_stub_fixture.R /tmp/v121 /tmp/new` (script on the laptop only), then compare the RDS with identical(). It was verified identical on 2026-10-13.
 
 Related: [[reviewer-checklist]], [[testthat-runtime-profile]]
 
