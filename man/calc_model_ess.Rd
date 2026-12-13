@@ -12,7 +12,7 @@ calc_model_ess(w, method = c("kish", "perplexity"), na_rm = TRUE)
 \item{method}{Character string specifying the calculation method:
 \code{"kish"} (default) or \code{"perplexity"}.}
 
-\item{na_rm}{Logical; remove non-finite entries in \code{w}. Default \code{TRUE}.}
+\item{na_rm}{Logical; remove non-finite entries in \code{w}. Default \code{TRUE}; with \code{FALSE} an \code{NA} or \code{Inf} weight makes the result \code{NA} or \code{NaN}.}
 }
 \value{
 Numeric scalar: the effective sample size.
@@ -34,6 +34,12 @@ Uses the exponential of the entropy: \eqn{\mathrm{ESS} = \exp(-\sum w_i \log w_i
 where weights are first normalized to sum to 1. This measures the effective number
 of models based on the entropy of the weight distribution. Also known as the
 perplexity or exponential entropy.
+
+Both estimates are invariant to the scale of \code{w}. The positive weights
+are divided by their largest value before either sum is formed, so weights
+of any magnitude (1e200, 1e-200, unnormalised exponentiated log-likelihoods)
+neither overflow nor underflow. A weight that becomes 0 when normalised adds
+nothing to the entropy (\eqn{p \log p \to 0} as \eqn{p \to 0}).
 
 Both methods yield values between 1 (all weight on one model) and \eqn{n}
 (uniform weights), but they measure slightly different aspects of weight
