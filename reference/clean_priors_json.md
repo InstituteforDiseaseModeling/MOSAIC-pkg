@@ -36,12 +36,12 @@ write_model_json(priors_default, priors_file, type = "priors")
 
 # Clean a priors file in place (creates .bak backup)
 clean_priors_json(priors_file)
-#> Created backup: /tmp/RtmpWwZVSD/priors.json.bak
-#> ✓ Cleaned JSON written to: /tmp/RtmpWwZVSD/priors.json
+#> Created backup: /tmp/Rtmp2qezME/priors.json.bak
+#> ✓ Cleaned JSON written to: /tmp/Rtmp2qezME/priors.json
 
 # Clean to a new file without backup
 clean_file <- file.path(tempdir(), "clean_priors.json")
 clean_priors_json(priors_file, clean_file, backup = FALSE)
-#> ✓ Cleaned JSON written to: /tmp/RtmpWwZVSD/clean_priors.json
+#> ✓ Cleaned JSON written to: /tmp/Rtmp2qezME/clean_priors.json
 unlink(c(priors_file, paste0(priors_file, ".bak"), clean_file))
 ```

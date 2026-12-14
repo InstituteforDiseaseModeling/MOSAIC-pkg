@@ -37,9 +37,9 @@ output_file <- file.path(tempdir(), "output.json")
 sample_data <- list(group1 = list(value1 = rnorm(5)),
                     group2 = list(message = "Hello, MOSAIC!"))
 write_list_to_json(sample_data, output_file, compress = FALSE)
-#> JSON file successfully written to: /tmp/RtmpWwZVSD/output.json
+#> JSON file successfully written to: /tmp/Rtmp2qezME/output.json
 write_list_to_json(sample_data, output_file, compress = TRUE)
-#> JSON file successfully written to: /tmp/RtmpWwZVSD/output.json.gz
+#> JSON file successfully written to: /tmp/Rtmp2qezME/output.json.gz
 
 # Read from a plain JSON file.
 data_list <- read_json_to_list(output_file)

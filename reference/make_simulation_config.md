@@ -677,7 +677,7 @@ config <- make_simulation_config(
 #> Validating parameter values...
 #> All parameters have passed config checks.
 #> Cleaning parameter list for output...
-#> JSON file successfully written to: /tmp/RtmpWwZVSD/parameters.json
+#> JSON file successfully written to: /tmp/Rtmp2qezME/parameters.json
 config$location_name
 #> [1] "Location_A" "Location_B"
 dim(config$psi_jt)

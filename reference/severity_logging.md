@@ -45,11 +45,11 @@ pipeline aborted.
 
 ``` r
 log_info("Calibration converged after %d batches", 12L)
-#> [2026-12-13T20:35:23+0000] [INFO] Calibration converged after 12 batches
+#> [2026-12-14T00:02:25+0000] [INFO] Calibration converged after 12 batches
 log_warn("Worker %d returned non-finite likelihood; dropping", 33L)
-#> [2026-12-13T20:35:23+0000] [WARN] Worker 33 returned non-finite likelihood; dropping
+#> [2026-12-14T00:02:25+0000] [WARN] Worker 33 returned non-finite likelihood; dropping
 log_error("client$gather() failed: %s", "ConnectionError")
-#> [2026-12-13T20:35:23+0000] [ERROR] client$gather() failed: ConnectionError
+#> [2026-12-14T00:02:25+0000] [ERROR] client$gather() failed: ConnectionError
 log_fatal("Best-seed sample_parameters failed; cannot continue")
-#> [2026-12-13T20:35:23+0000] [FATAL] Best-seed sample_parameters failed; cannot continue
+#> [2026-12-14T00:02:25+0000] [FATAL] Best-seed sample_parameters failed; cannot continue
 ```
