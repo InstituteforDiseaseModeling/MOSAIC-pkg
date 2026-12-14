@@ -25,7 +25,7 @@ write_json = FALSE, write_gz = FALSE is allowed."><meta property="og:image" cont
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,7 +53,7 @@ write_json = FALSE, write_gz = FALSE is allowed."><meta property="og:image" cont
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Write a list to .json, .json.gz, or both – byte-equal by construction</h1>
-      <small class="dont-index">Source: <a href="https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/blob/v2.0.0/R/write_json_or_gz.R" class="external-link"><code>R/write_json_or_gz.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/blob/main/R/write_json_or_gz.R" class="external-link"><code>R/write_json_or_gz.R</code></a></small>
       <div class="d-none name"><code>write_json_or_gz.Rd</code></div>
     </div>
 
@@ -124,16 +124,16 @@ produce nothing).</p>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Plain JSON only (default)</span></span></span>
 <span class="r-in"><span><span class="fu">write_json_or_gz</span><span class="op">(</span><span class="va">my_config</span>, <span class="va">config_file</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> JSON file successfully written to: /tmp/Rtmp2qezME/config.json</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> JSON file successfully written to: /tmp/RtmpF1ccIh/config.json</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># gzip only</span></span></span>
 <span class="r-in"><span><span class="fu">write_json_or_gz</span><span class="op">(</span><span class="va">my_config</span>, <span class="va">config_file</span>, write_json <span class="op">=</span> <span class="cn">FALSE</span>, write_gz <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Gzipped JSON file successfully written to: /tmp/Rtmp2qezME/config.json.gz</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Gzipped JSON file successfully written to: /tmp/RtmpF1ccIh/config.json.gz</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Both, guaranteed byte-equal</span></span></span>
 <span class="r-in"><span><span class="fu">write_json_or_gz</span><span class="op">(</span><span class="va">my_config</span>, <span class="va">config_file</span>, write_json <span class="op">=</span> <span class="cn">TRUE</span>, write_gz <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> JSON file successfully written to: /tmp/Rtmp2qezME/config.json</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Gzipped JSON file successfully written to: /tmp/Rtmp2qezME/config.json.gz</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> JSON file successfully written to: /tmp/RtmpF1ccIh/config.json</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Gzipped JSON file successfully written to: /tmp/RtmpF1ccIh/config.json.gz</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">config_file</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">config_file</span>, <span class="st">".gz"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>

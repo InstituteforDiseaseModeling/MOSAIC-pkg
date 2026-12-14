@@ -15,7 +15,7 @@ with a single regex."><meta property="og:image" content="https://institutefordis
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,7 +43,7 @@ with a single regex."><meta property="og:image" content="https://institutefordis
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Severity-tagged logging helpers</h1>
-      <small class="dont-index">Source: <a href="https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/blob/v2.0.0/R/log_msg.R" class="external-link"><code>R/log_msg.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/blob/main/R/log_msg.R" class="external-link"><code>R/log_msg.R</code></a></small>
       <div class="d-none name"><code>severity_logging.Rd</code></div>
     </div>
 
@@ -93,13 +93,13 @@ line instead of guessing whether the pipeline aborted.</p>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="fu">log_info</span><span class="op">(</span><span class="st">"Calibration converged after %d batches"</span>, <span class="fl">12L</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [2026-12-14T00:02:25+0000] [INFO] Calibration converged after 12 batches</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2026-12-14T21:25:26+0000] [INFO] Calibration converged after 12 batches</span>
 <span class="r-in"><span><span class="fu">log_warn</span><span class="op">(</span><span class="st">"Worker %d returned non-finite likelihood; dropping"</span>, <span class="fl">33L</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [2026-12-14T00:02:25+0000] [WARN] Worker 33 returned non-finite likelihood; dropping</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2026-12-14T21:25:26+0000] [WARN] Worker 33 returned non-finite likelihood; dropping</span>
 <span class="r-in"><span><span class="fu">log_error</span><span class="op">(</span><span class="st">"client$gather() failed: %s"</span>, <span class="st">"ConnectionError"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [2026-12-14T00:02:25+0000] [ERROR] client$gather() failed: ConnectionError</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2026-12-14T21:25:26+0000] [ERROR] client$gather() failed: ConnectionError</span>
 <span class="r-in"><span><span class="fu">log_fatal</span><span class="op">(</span><span class="st">"Best-seed sample_parameters failed; cannot continue"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [2026-12-14T00:02:25+0000] [FATAL] Best-seed sample_parameters failed; cannot continue</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2026-12-14T21:25:26+0000] [FATAL] Best-seed sample_parameters failed; cannot continue</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

@@ -30,7 +30,7 @@ TRUE if valid (invisibly), otherwise stops with error
 priors_file <- file.path(tempdir(), "priors.json")
 write_model_json(priors_default, priors_file, type = "priors")
 validate_priors_json(priors_file)
-#> Reading priors from: /tmp/Rtmp2qezME/priors.json
+#> Reading priors from: /tmp/RtmpF1ccIh/priors.json
 #> ✓ Priors JSON structure is valid and well-formatted
 unlink(priors_file)
 

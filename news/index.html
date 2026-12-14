@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">MOSAIC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,9 +35,21 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/blob/v2.0.0/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/InstituteforDiseaseModeling/MOSAIC-pkg/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="2.0.1" id="mosaic-201">MOSAIC 2.0.1<a class="anchor" aria-label="anchor" href="#mosaic-201"></a></h2>
+<p>Repository housekeeping after the shelf review. No function, argument, data object or default changes; the installed package is the same as 2.0.0 apart from the version number. Everything removed below is still in git at tag <code>v2.0.0</code>.</p>
+<ul><li>
+<code>model/input/</code>: 31 orphaned files removed. No function in <code>R/</code> writes or reads them and nothing in <code>data-raw/</code>, <code>inst/</code>, the tests or the sibling MOSAIC repos refers to them; they are the outputs of functions since removed or renamed (the old mobility, immune-decay and vaccine-effectiveness file names, <code>pred_seasonal_dynamics_{week,month}</code>, <code>pred_psi_suitability_day_extended</code>, <code>WASH_data_weights.csv</code>, and others), last committed 2024-09 to 2025-09.</li>
+<li>
+<code>man/figures/logo_border.png</code> and <code>logo.002.png</code> removed (unused; the README and the site use <code>logo.png</code>).</li>
+<li>
+<code>dev/migrate-laser-r.md</code> and <code>dev/pipeline-performance-plan.md</code> removed: both plans are complete. Their citations in the source, <code>tests/testthat/fixtures/ORACLE.md</code> and the agent files now point at tag <code>v2.0.0</code>. <code>dev/specs/</code> and <code>dev/fixtures/</code> stay.</li>
+<li>
+<code>inst/bench/</code> (the manual benchmark suite) removed, together with <code>tests/testthat/test-bench-harness.R</code>, which only guarded it. <code>.Rbuildignore</code> drops <code>^inst/bench$</code> and, like <code>.gitignore</code>, now ignores a local <code>archive/</code> directory.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2.0.0" id="mosaic-200">MOSAIC 2.0.0<a class="anchor" aria-label="anchor" href="#mosaic-200"></a></h2>
 <p>Fixes from the December 2026 red-team review, made before the package is shelved. This is a major release because 26 exported functions that nothing used any more are removed (see Removed functions). The default data objects are unchanged except <code>epidemic_peaks</code>, which drops two Nepal rows; <code>config_default</code> v8.0, <code>priors_default</code> v19.0 and the shipped psi (psi E) are the same. Caches of psi fits built before 2.0.0 are no longer reused (see Environmental suitability).</p>

@@ -58,18 +58,18 @@ log_file <- file.path(tempdir(), "run.log")
 options(MOSAIC.log_file = log_file)
 
 log_msg("Starting analysis")
-#> [2026-12-14T00:02:07+0000] Starting analysis
+#> [2026-12-14T21:25:11+0000] Starting analysis
 log_msg("Processing %d simulations with %d cores", 100, 8)
-#> [2026-12-14T00:02:07+0000] Processing 100 simulations with 8 cores
+#> [2026-12-14T21:25:11+0000] Processing 100 simulations with 8 cores
 log_warn("Worker %d failed: %s", 17L, "OOM")
-#> [2026-12-14T00:02:07+0000] [WARN] Worker 17 failed: OOM
+#> [2026-12-14T21:25:11+0000] [WARN] Worker 17 failed: OOM
 log_fatal("Aborting - convergence target unreachable")
-#> [2026-12-14T00:02:07+0000] [FATAL] Aborting - convergence target unreachable
+#> [2026-12-14T21:25:11+0000] [FATAL] Aborting - convergence target unreachable
 readLines(log_file)
-#> [1] "[2026-12-14T00:02:07+0000] Starting analysis"                                
-#> [2] "[2026-12-14T00:02:07+0000] Processing 100 simulations with 8 cores"          
-#> [3] "[2026-12-14T00:02:07+0000] [WARN] Worker 17 failed: OOM"                     
-#> [4] "[2026-12-14T00:02:07+0000] [FATAL] Aborting - convergence target unreachable"
+#> [1] "[2026-12-14T21:25:11+0000] Starting analysis"                                
+#> [2] "[2026-12-14T21:25:11+0000] Processing 100 simulations with 8 cores"          
+#> [3] "[2026-12-14T21:25:11+0000] [WARN] Worker 17 failed: OOM"                     
+#> [4] "[2026-12-14T21:25:11+0000] [FATAL] Aborting - convergence target unreachable"
 
 options(MOSAIC.log_file = NULL)
 unlink(log_file)
