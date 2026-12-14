@@ -83,7 +83,7 @@ sim_params <- function(config, components = SIM_PIPELINE, mode = c("rng", "repla
      # `-expm1(-d_jt)` once at check() time (susceptible.py:100-103) as a
      # float32 matrix, and seven draw sites read it. Precompute the same thing
      # in double here -- see the float32 discussion in dev/migrate-laser-r.md
-     # section 4.5; Tier B pins the difference rather than assuming it away.
+     # (at tag v2.0.0) section 4.5; Tier B pins the difference rather than assuming it away.
      par$non_disease_death_prob_jt <- -expm1(-par$d_jt)
 
      # -- initial conditions ---------------------------------------------------
@@ -335,7 +335,7 @@ sim_params <- function(config, components = SIM_PIPELINE, mode = c("rng", "repla
 # single. R has no float32 type, so this is the only faithful way to reproduce a
 # value the Python engine *stores* as float32.
 #
-# Used sparingly and deliberately. The rule (see dev/migrate-laser-r.md section 4.5):
+# Used sparingly and deliberately. The rule (see dev/migrate-laser-r.md at tag v2.0.0, section 4.5):
 #
 #   * Where the oracle's single precision only reaches a FLOAT output channel,
 #     the R engine stays in double -- it is the more accurate of the two, and

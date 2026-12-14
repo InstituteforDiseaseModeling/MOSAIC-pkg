@@ -72,7 +72,7 @@ eyes and the janitor of the shared infra, not a gate you hand authoring to.
   ignored.
 - **There is one transmission engine: `run_simulation()`, in R.** The Python `laser-cholera` engine and
   the reticulate bridge to it were removed in v0.68.0, and the dependency itself in v0.69.0 — see
-  `dev/migrate-laser-r.md`. Nothing on the simulation or calibration path touches Python; `reticulate`
+  `dev/migrate-laser-r.md` at tag v2.0.0. Nothing on the simulation or calibration path touches Python; `reticulate`
   survives only for the keras3 suitability model. A worker that imports Python is a bug.
 - Temp/exploratory files go in `claude/`. Never modify the read-only repos (laser-cholera/,
   ees-cholera-mapping/, jhu_cholera_data/) or `MOSAIC-data/raw/`.

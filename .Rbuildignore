@@ -2,6 +2,7 @@
 ^\.Rproj\.user$
 ^data-raw$
 ^local$
+^archive$
 ^model$
 ^docs$
 ^pkgdown$
@@ -28,4 +29,3 @@ __pycache__$
 ^output$
 ^deprecated$
 ^dev$
-^inst/bench$

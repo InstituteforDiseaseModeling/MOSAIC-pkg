@@ -1,3 +1,12 @@
+# MOSAIC 2.0.1
+
+Repository housekeeping after the shelf review. No function, argument, data object or default changes; the installed package is the same as 2.0.0 apart from the version number. Everything removed below is still in git at tag `v2.0.0`.
+
+- `model/input/`: 31 orphaned files removed. No function in `R/` writes or reads them and nothing in `data-raw/`, `inst/`, the tests or the sibling MOSAIC repos refers to them; they are the outputs of functions since removed or renamed (the old mobility, immune-decay and vaccine-effectiveness file names, `pred_seasonal_dynamics_{week,month}`, `pred_psi_suitability_day_extended`, `WASH_data_weights.csv`, and others), last committed 2024-09 to 2025-09.
+- `man/figures/logo_border.png` and `logo.002.png` removed (unused; the README and the site use `logo.png`).
+- `dev/migrate-laser-r.md` and `dev/pipeline-performance-plan.md` removed: both plans are complete. Their citations in the source, `tests/testthat/fixtures/ORACLE.md` and the agent files now point at tag `v2.0.0`. `dev/specs/` and `dev/fixtures/` stay.
+- `inst/bench/` (the manual benchmark suite) removed, together with `tests/testthat/test-bench-harness.R`, which only guarded it. `.Rbuildignore` drops `^inst/bench$` and, like `.gitignore`, now ignores a local `archive/` directory.
+
 # MOSAIC 2.0.0
 
 Fixes from the December 2026 red-team review, made before the package is shelved. This is a major release because 26 exported functions that nothing used any more are removed (see Removed functions). The default data objects are unchanged except `epidemic_peaks`, which drops two Nepal rows; `config_default` v8.0, `priors_default` v19.0 and the shipped psi (psi E) are the same. Caches of psi fits built before 2.0.0 are no longer reused (see Environmental suitability).

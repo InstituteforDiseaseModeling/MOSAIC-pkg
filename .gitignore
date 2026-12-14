@@ -4,6 +4,7 @@
 .RData
 .Ruserdata
 local/
+archive/
 inst/py/mosaic-python-env
 model/LAUNCH.R
 model/output/

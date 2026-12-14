@@ -2,7 +2,7 @@
 
 The `replay_*.rds` fixtures in this directory are frozen recordings of the
 **Python `laser-cholera` transmission engine**, used to validate the pure-R
-port (Tier B parity — see `dev/migrate-laser-r.md` §7).
+port (Tier B parity — see `dev/migrate-laser-r.md` §7, at tag v2.0.0).
 
 Each fixture holds every PRNG call the oracle made, in order — tick, phase,
 draw site, kind, trial count, probability/rate, and result — plus the result
@@ -61,8 +61,8 @@ draw sites, with R checks run against them) lived in the author's working
 folder during the port and was not kept when the Python engine was retired
 (MOSAIC 0.69.0). The two R converters that turned its dumps into these `.rds`
 files, `sim_convert_oracle_dump()` and `sim_convert_tier_a_dump()`, were
-removed in MOSAIC 2.0.0. The harness's design is in `dev/migrate-laser-r.md`
-(§7, Tier B, and phase A-0 in §8).
+removed in MOSAIC 2.0.0. The harness's design is in `dev/migrate-laser-r.md` at tag
+v2.0.0 (§7, Tier B, and phase A-0 in §8).
 
 Rebuilding a fixture would take:
 
